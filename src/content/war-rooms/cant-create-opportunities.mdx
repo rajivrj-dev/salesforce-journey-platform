@@ -1,29 +1,86 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Incident report
 
-What users are saying, when it started, and how many are affected.
+**Monday, 9:12 AM.** The sales director messages the support channel:
+
+> "Since this morning, nobody on my team can save a new Opportunity. Editing existing ones works fine. It's the last week of the quarter. Please fix this now."
+
+By 9:30, 14 tickets say the same thing. Two admins report that **they** can create Opportunities without a problem.
 
 ## Evidence
 
-Screenshots, debug log excerpts and relevant metadata.
+**1. What sales reps see when they click Save**
+
+```text
+We can't save this record because the "Opportunity - After Save" process failed.
+Give your Salesforce admin these details.
+An unhandled fault has occurred in this flow.
+Error element Create_Follow_Up_Task (FlowRecordCreate).
+This error occurred: FIELD_CUSTOM_VALIDATION_EXCEPTION:
+Please set a due date for every task.
+```
+
+**2. Debug log excerpt (sales rep, failed save)**
+
+```text
+09:14:02.117 FLOW_START_INTERVIEW_BEGIN Opportunity_After_Save
+09:14:02.140 FLOW_ELEMENT_BEGIN FlowRecordCreate Create_Follow_Up_Task
+09:14:02.152 VALIDATION_RULE Task.Task_Due_Date_Required
+09:14:02.152 VALIDATION_FORMULA ISBLANK(ActivityDate) && NOT($Permission.Bypass_Validation)
+09:14:02.153 VALIDATION_FAIL
+09:14:02.160 FLOW_ELEMENT_ERROR Create_Follow_Up_Task
+```
+
+**3. Deployment history**
+
+| Deployed | By | Contents |
+| --- | --- | --- |
+| Friday, 6:05 PM | Service Cloud team | Validation rule **Task_Due_Date_Required** on Task |
+| Two weeks ago | Sales Ops | Flow **Opportunity_After_Save** (creates a follow-up Task for each new Opportunity) |
+
+**4. Other facts**
+
+- No profiles, permission sets or Opportunity fields changed in the last month.
+- The org has no Apex triggers on Opportunity.
+- Admins have the **Bypass_Validation** custom permission.
 
 ## Possible causes
 
-The options the learner must choose between.
+<ChoiceQuiz
+  question="What is stopping sales reps from creating Opportunities?"
+  choices={[
+    { label: "A validation rule on Opportunity", verdict: "wrong", explanation: "Close: a validation rule did fire, but it is on Task, not Opportunity. Read the rule name in the debug log: Task.Task_Due_Date_Required." },
+    { label: "A flow that creates a related record, now failing because of a new rule", verdict: "best", explanation: "Right. The Opportunity flow creates a Task with no due date. Friday's new Task validation rule rejects it, the flow fails, and the whole Opportunity save is rolled back." },
+    { label: "An Apex trigger", verdict: "wrong", explanation: "There are no Apex triggers on Opportunity, and the error names a flow element, not a class." },
+    { label: "Field-level security on an Opportunity field", verdict: "wrong", explanation: "Nothing changed in field security, and hidden fields don't produce a validation error. Editing existing Opportunities also still works." },
+    { label: "Sales reps lost Create permission on Opportunity", verdict: "wrong", explanation: "Permissions haven't changed, and a missing permission would hide the New button or show an insufficient access error, not a flow fault." }
+  ]}
+/>
 
 ## Guided investigation
 
-Step-by-step questions that rule each cause in or out.
+Work through these questions before opening the root cause.
 
-## Root cause
+1. **Who is affected, and who isn't?** Everyone except admins. What do admins have that reps don't? (Check the validation formula.)
+2. **What exactly fails?** Creating, not editing. Which automation runs only on create?
+3. **What does the error actually say?** Ignore the friendly wrapper. Find the element name and the underlying error.
+4. **What changed?** Nothing on Opportunity. But something changed on a related object on Friday evening.
 
-The answer, revealed after the learner commits to a diagnosis.
+<Reveal label="Show the root cause">
+
+**Root cause:** on Friday the Service Cloud team deployed a validation rule requiring a due date on every Task. Sales Ops' Opportunity flow creates a follow-up Task without a due date. From Monday morning, every new Opportunity triggers the flow, the Task is rejected, and the whole save is rolled back. Admins weren't affected because they can bypass validation rules, which is why testing "as an admin" looked fine.
+
+**Immediate fix (minutes):** update the flow to set the Task's due date, for example to three days after today, and activate the new version. If that can't be done quickly, temporarily deactivate the validation rule while the flow is fixed.
+
+**Proper fix (this week):** add a **fault path** to the flow so a failed Task never blocks the Opportunity, and alert the admin team instead.
+
+</Reveal>
 
 ## Prevention lesson
 
 <Callout type="architect">
-What process or design change stops this happening again.
+Two teams each made a reasonable change, and together they broke sales in the last week of the quarter. Prevent this with three habits:
+
+- **Impact analysis:** before deploying a rule on a shared object like Task, check every flow, trigger and integration that creates those records.
+- **Test as real users:** run regression tests as a sales rep, not as an admin with bypass permissions.
+- **Fault paths:** every flow that creates related records needs a fault path, so a side effect never blocks the main business action.
 </Callout>

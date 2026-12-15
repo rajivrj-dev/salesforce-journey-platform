@@ -1,23 +1,42 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Business requirement
 
-What the business is asking for, in their words.
+The operations director says:
+
+> "Every new supplier contract over $250,000 needs approval from 15 people: department heads, legal, finance and the regional directors. It has to be fully auditable."
 
 ## Constraints
 
-Volume, number of users, budget, timeline, skills on the team.
+- About 30 contracts a month need this approval.
+- The 15 approvers are always the same roles, but the people in those roles change a few times a year.
+- Legal and finance must approve before the regional directors see it. Within each group, order doesn't matter.
+- The team has two admins and no full-time developer.
+- Auditors need a history of who approved what, and when.
 
 ## Options
 
-Option A, Option B, Option C.
+<ChoiceQuiz
+  question="Which solution would you recommend?"
+  choices={[
+    { label: "Option A: Approval Process", verdict: "possible", explanation: "Standard, auditable and familiar. Steps can run one after another, and a step can go to several approvers at once with unanimous approval required. It works, but maintaining 15 named approvers across steps is fiddly, and it is Salesforce's older approvals technology." },
+    { label: "Option B: Flow-based approvals (Approval Orchestration)", verdict: "best", explanation: "Salesforce's newer approvals approach handles stages that run in sequence with parallel approvers inside each stage, which matches legal and finance first, then the directors. Approvers can come from roles or groups, so staff changes need no rework, and admins can maintain it without code." },
+    { label: "Option C: Custom UI (Lightning Web Component and Apex)", verdict: "wrong", explanation: "Fully flexible, but you would rebuild routing, record locking, reminders and the audit trail yourself, and a team with no developer can't maintain it. Custom is right only when no standard tool can meet the requirement." }
+  ]}
+/>
 
 ## Verdict per option
 
-Why an architect would or would not pick each option.
+| Option | Fit | Effort to build | Effort to maintain | Audit trail |
+| --- | --- | --- | --- | --- |
+| Approval Process | Meets the requirement | Low | Medium: approvers spread across steps | Built in |
+| Flow-based approvals | Best match for staged, parallel approvals | Low to medium | Low with roles or groups | Built in |
+| Custom UI | Can do anything | High | High, needs a developer | Must be built |
 
 ## What would change the answer
 
-The conditions under which a different option becomes the right one.
+- **If approvals were strictly one after another with no parallel stages**, a classic Approval Process would be just as good, and many admins already know it.
+- **If approvals had to happen outside Salesforce** (for example, approvers who have no Salesforce licence), you might need email approvals, an Experience Cloud page or an integration.
+- **If the requirement itself is questioned**, the best answer may be fewer approvers. An architect asks: does this contract really need 15 people, or would 4 accountable approvers plus notifications to the rest be safer and faster? Fifteen approvers often means nobody feels responsible.
+
+<Callout type="architect">
+The best architects challenge the requirement before choosing the tool. "We need 15 approvers" is a solution someone proposed. The real requirement is "contracts over $250,000 must be reviewed by the right people, with a record of it". Start there.
+</Callout>
