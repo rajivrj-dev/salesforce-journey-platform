@@ -1,0 +1,16 @@
+{/* Scenario set template. Copy to src/content/scenarios/<slug>.mdx and add an entry (with difficulty Beginner, Intermediate or Expert) to scenarioSets in src/content/registry.ts. */}
+
+One short paragraph: which company and systems the questions are about, and which module to read first.
+
+### 1. Short question title
+
+Describe the real situation in two or three sentences. Add a code snippet or log excerpt if the question is about reading evidence.
+
+<ChoiceQuiz
+  question="The question the learner answers"
+  choices={[
+    { label: "A wrong but tempting answer", verdict: "wrong", explanation: "Why it's tempting, and why it's wrong." },
+    { label: "The best answer", verdict: "best", explanation: "Why it's right, plus the practical fix." },
+    { label: "An answer that's right in some situations", verdict: "possible", explanation: "When it would be right, and why it isn't the best here." }
+  ]}
+/>

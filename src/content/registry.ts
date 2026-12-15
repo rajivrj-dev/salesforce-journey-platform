@@ -26,12 +26,21 @@ export type ErrorEntry = {
   slug: string;
   code: string;
   summary: string;
-  category: "Data" | "Security" | "Automation" | "Apex" | "Locking";
+  category: "Data" | "Security" | "Automation" | "Apex" | "Locking" | "Integration";
 };
 
 export type WarRoom = {
   slug: string;
   number: number;
+  title: string;
+  summary: string;
+};
+
+export type Difficulty = "Beginner" | "Intermediate" | "Expert";
+
+export type ScenarioSet = {
+  slug: string;
+  difficulty: Difficulty;
   title: string;
   summary: string;
 };
@@ -46,7 +55,7 @@ export const levels: Level[] = [
   { number: 0, slug: "fundamentals", title: "Salesforce Fundamentals", summary: "CRM basics, multi-tenancy and the metadata-driven platform.", status: "available" },
   { number: 1, slug: "admin", title: "Salesforce Admin", summary: "Data model, security and automation, taught through real production issues.", status: "available" },
   { number: 2, slug: "platform-developer-1", title: "Platform Developer 1", summary: "Apex, triggers, SOQL, governor limits and test classes.", status: "coming-soon" },
-  { number: 3, slug: "platform-developer-2", title: "Platform Developer 2 and Integration", summary: "Async Apex, large data volumes, REST, Platform Events and CDC.", status: "coming-soon" },
+  { number: 3, slug: "platform-developer-2", title: "Platform Developer 2 and Integration", summary: "Async Apex, large data volumes, REST, Platform Events and CDC.", status: "available" },
   { number: 4, slug: "architect-thinking", title: "Architect Thinking", summary: "Stop asking how to build it. Start asking whether you should.", status: "coming-soon" },
   { number: 5, slug: "war-rooms", title: "Production War Rooms", summary: "Diagnose real incidents from screenshots, logs and metadata.", status: "coming-soon" },
   { number: 6, slug: "domain-architectures", title: "Domain Architectures", summary: "Sales, Service, Experience Cloud, CPQ and Agentforce.", status: "coming-soon" },
@@ -58,6 +67,7 @@ export const modules: Module[] = [
   { slug: "data-model", level: "admin", number: 2, title: "Data Model", summary: "Design an ERD for Customers, Orders and Products, and fix broken relationships." },
   { slug: "security", level: "admin", number: 3, title: "Security", summary: "\"I can't see this Account\": trace visibility from OWD to Apex managed sharing." },
   { slug: "automation", level: "admin", number: 4, title: "Automation", summary: "Flows and approvals, plus the loops and duplicates they cause in production." },
+  { slug: "erp-payment-integration", level: "platform-developer-2", number: 5, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
 ];
 
 export const errors: ErrorEntry[] = [
@@ -71,14 +81,32 @@ export const errors: ErrorEntry[] = [
   { slug: "apex-cpu-time-limit-exceeded", code: "Apex CPU time limit exceeded", category: "Apex", summary: "The transaction used more than its CPU time limit." },
   { slug: "too-many-soql-queries-101", code: "Too many SOQL queries: 101", category: "Apex", summary: "A transaction ran more than 100 SOQL queries." },
   { slug: "mixed-dml-operation", code: "MIXED_DML_OPERATION", category: "Apex", summary: "Setup and non-setup objects were changed in the same transaction." },
+  { slug: "callout-from-trigger", code: "Callout from triggers are currently not supported", category: "Integration", summary: "A trigger tried to call an external system in the middle of a save." },
+  { slug: "uncommitted-work-pending", code: "You have uncommitted work pending", category: "Integration", summary: "Apex made a callout after changing data in the same transaction." },
+  { slug: "unauthorized-endpoint", code: "Unauthorized endpoint", category: "Integration", summary: "Apex called a URL that Salesforce hasn't been told to trust." },
+  { slug: "callout-read-timed-out", code: "System.CalloutException: Read timed out", category: "Integration", summary: "The external system took longer to answer than the callout timeout." },
+  { slug: "callout-unauthorized-401", code: "401 Unauthorized (invalid or expired token)", category: "Integration", summary: "The external API rejected the access token Salesforce sent." },
+  { slug: "list-has-no-rows", code: "List has no rows for assignment to SObject", category: "Apex", summary: "A query that must return one record returned none." },
 ];
 
 export const warRooms: WarRoom[] = [
   { slug: "cant-create-opportunities", number: 1, title: "Users can't create Opportunities", summary: "Sales is blocked in the last week of the quarter. Find the cause." },
+  { slug: "customers-charged-twice", number: 2, title: "Customers charged twice", summary: "Black Friday morning, and the payment gateway shows two charges for dozens of orders." },
+  { slug: "sandbox-orders-in-production-erp", number: 3, title: "Test orders reached the production ERP", summary: "Finance finds orders for \"Test Customer 1\" in the real ERP the day after a sandbox refresh." },
+  { slug: "products-stopped-syncing", number: 4, title: "Products stopped syncing to the ERP", summary: "A data load of 5,000 products succeeds in Salesforce, but none of them reach the ERP." },
 ];
 
 export const decisions: Decision[] = [
   { slug: "approval-from-15-people", title: "Approval from 15 people", summary: "Approval Process, Flow or a custom UI: which would an architect choose?" },
+  { slug: "sync-products-to-erp", title: "Sending product changes to the ERP", summary: "Trigger callout, Queueable, Platform Events, Change Data Capture or middleware?" },
+  { slug: "where-to-store-integration-secrets", title: "Where to keep integration secrets", summary: "Custom metadata, custom settings or Named and External Credentials?" },
+  { slug: "show-payment-transactions", title: "Showing payment transactions in Salesforce", summary: "External objects, a copied object, or a live lookup in a component?" },
+];
+
+export const scenarioSets: ScenarioSet[] = [
+  { slug: "integration-beginner", difficulty: "Beginner", title: "Integration basics at GlobalMart", summary: "What connects to what, where credentials live and how to read an integration log." },
+  { slug: "integration-intermediate", difficulty: "Intermediate", title: "Debugging GlobalMart's ERP and payment code", summary: "Read real Apex, LWC and test code and find what breaks in production." },
+  { slug: "integration-expert", difficulty: "Expert", title: "Designing GlobalMart's integration architecture", summary: "Idempotency, reconciliation, sandbox safety, bidirectional sync and PCI scope." },
 ];
 
 export const getLevel = (slug: string) => levels.find((l) => l.slug === slug);

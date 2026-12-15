@@ -21,12 +21,15 @@ export default function Home() {
           Most courses teach features. This one teaches decision-making, debugging, architecture and the production
           incidents that turn developers into architects.
         </p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Link href="/path/fundamentals/crm-basics" className="rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800">
             Start Level 0
           </Link>
           <Link href="/errors" className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900">
             Browse errors
+          </Link>
+          <Link href="/scenarios" className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900">
+            Try scenario questions
           </Link>
         </div>
       </section>

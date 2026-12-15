@@ -1,0 +1,75 @@
+## Incident report
+
+**Tuesday, 10:05 AM.** The finance controller emails the Salesforce team:
+
+> Why are there 37 sales orders in SAP for customers called "Test Customer 1", "QA Account" and "asdf"? Two of them have already gone to the warehouse for picking. Also, PayPal shows six $1.00 payments from cards belonging to people in your QA team.
+
+## Evidence
+
+**1. Sandbox history**
+
+| When | Event |
+| --- | --- |
+| Monday, 6:00 AM | Full sandbox `UAT` refreshed from production |
+| Monday, 9:30 AM | QA started regression testing of the Opportunity to sales order flow, and the phone payment flow |
+
+**2. Custom metadata record in the UAT sandbox: `SAP_Connection_Setting__mdt.Default`**
+
+| Field | Value |
+| --- | --- |
+| Base_URL__c | `https://erp.globalmart.example` (the production SAP host) |
+| Client_ID__c | `gm-prod-sf-client` |
+| Client_Secret__c | (a real value, visible to anyone with View Setup) |
+| Is_Active__c | true |
+
+**3. `Payment_Connection_Setting__mdt.Default` in UAT** points at `https://api.paypal.com` (PayPal's live API, not its sandbox API) with production client credentials.
+
+**4. Post-refresh checklist (wiki page, last edited 14 months ago)**
+
+> 1. Mask email addresses. 2. Reset integration user password. 3. Update Named Credential SAP_Credential to the QA host.
+
+**5. Code**
+
+```apex
+// SAPIntegrationService.makeCallout (simplified)
+req.setEndpoint(SAPConfig.getBaseURL() + path);  // uses custom metadata, not the Named Credential
+```
+
+## Possible causes
+
+<ChoiceQuiz
+  question="Why did QA's test orders and payments reach production SAP and PayPal?"
+  choices={[
+    { label: "Someone forgot to update the Named Credential after the refresh", verdict: "possible", explanation: "The checklist step may have been missed, but it wouldn't matter: the code builds its URL from the custom metadata record, not from the Named Credential. Updating the Named Credential alone would not have prevented this." },
+    { label: "The sandbox copied production URLs, secrets and Is_Active = true from custom metadata, and the code uses those values", verdict: "best", explanation: "Right. Custom metadata records are copied on refresh. The code reads the base URL and credentials from them, so the sandbox is a fully working production client the moment it's created." },
+    { label: "SAP and PayPal accept calls from any Salesforce org", verdict: "wrong", explanation: "They accept calls from anyone holding valid credentials, and production credentials were copied into the sandbox. That's the problem to fix on the Salesforce side." },
+    { label: "A QA tester ran the tests in production by mistake", verdict: "wrong", explanation: "The debug logs and record ids are from the UAT sandbox, and the orders were created there first." }
+  ]}
+/>
+
+## Guided investigation
+
+1. **Where does the code get its URL?** Compare `SAPConfig.getBaseURL()` with the Named Credential `SAP_Credential`.
+2. **What does a refresh copy?** Custom metadata records, custom settings, Named Credential definitions and all Apex come across.
+3. **Why do the secrets matter beyond this incident?** Who can see a non-protected custom metadata field in setup, in production and in every sandbox?
+4. **Why is the checklist wrong?** When was the code changed to stop using the Named Credential?
+
+<Reveal label="Show the root cause">
+
+**Root cause:** the integration reads its endpoint, client id, client secret and on/off switch from custom metadata. Refreshing UAT copied all of them, so the sandbox started calling production SAP and live PayPal as soon as QA began testing. The post-refresh checklist updated a Named Credential the code no longer uses.
+
+**Immediate fix (within the hour):** set `Is_Active__c` to false in every sandbox. Ask SAP's team to cancel the 37 orders and stop the two picks. Refund the six PayPal payments. **Rotate** the SAP and PayPal client secrets, because they've been readable in setup and in every sandbox for months.
+
+**Proper fix (this sprint):**
+- Use Named Credentials with External Credentials for both systems, and remove URLs and secrets from custom metadata.
+- Write a `SandboxPostCopy` Apex class that runs on every refresh: switch integrations off, point Named Credentials at test systems.
+- Default the on/off switch to off in sandboxes; turning it on must be a deliberate step.
+- Show the target environment ("SAP: QA" or "SAP: PRODUCTION") on the integration LWC.
+
+</Reveal>
+
+## Prevention lesson
+
+<Callout type="architect">
+A sandbox is a copy of production, so anything production can do, a fresh sandbox can do too, until you stop it. Keep environment-specific values (hosts, secrets, switches) out of metadata that is deployed or copied, automate the post-refresh steps, and make the safe state the default. Treat leaked secrets as compromised: rotate them, even if "nobody used them".
+</Callout>

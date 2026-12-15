@@ -1,0 +1,97 @@
+## Incident report
+
+**Friday, 8:40 AM. Black Friday.** The customer service lead posts in the support channel:
+
+> Customers are calling to say they were charged twice. Agents say the Process Payment button shows an error, so they click it again. Finance can see duplicate charges in PayPal. We have 400 phone orders queued today.
+
+By 9:15, finance counts 63 orders with two PayPal payments each, and a few with three.
+
+## Evidence
+
+**1. What the agent sees on the Order page after clicking Process Payment**
+
+```text
+Error
+Failed to process payment: You have uncommitted work pending.
+Please commit or rollback before calling out
+```
+
+**2. The PayPal dashboard for order GM-100482**
+
+| Time | Payment id | Amount | Status |
+| --- | --- | --- | --- |
+| 08:31:07 | PAYID-AAA111 | $249.00 | Approved |
+| 08:31:19 | PAYID-BBB222 | $249.00 | Approved |
+
+**3. `Payment_Log__c` records for order GM-100482**
+
+*No records found.*
+
+**4. The service method (simplified)**
+
+```apex
+public static String processPayment(Id orderId, Decimal amount, String currencyCode) {
+    try {
+        HttpResponse paypalResponse = makePayPalCallout('POST', '/v1/payments/payment', request);
+        if (paypalResponse.getStatusCode() == 200 || paypalResponse.getStatusCode() == 201) {
+            String paymentId = (String) responseMap.get('id');
+            updateOrderWithPaymentId(orderId, paymentId);   // update Order__c
+            syncPaymentToSAP(orderId, paymentId);           // callout to SAP
+            logPayment('INFO', 'Payment processed successfully', 'Payment', orderId);
+            return paymentId;
+        }
+        throw new IntegrationException('PayPal API returned error: ' + paypalResponse.getBody());
+    } catch (Exception e) {
+        logPayment('ERROR', e.getMessage(), 'Payment', orderId);
+        throw new IntegrationException('Failed to process payment: ' + e.getMessage());
+    }
+}
+```
+
+**5. Deployment history**
+
+| Deployed | Contents |
+| --- | --- |
+| Thursday, 7:00 PM | "Notify SAP immediately when an order is paid" (added `syncPaymentToSAP`). Previously a nightly batch told SAP. Test coverage 78%; the new test only mocks a PayPal error response. |
+
+## Possible causes
+
+<ChoiceQuiz
+  question="Why are customers being charged twice?"
+  choices={[
+    { label: "PayPal is processing duplicate requests because of Black Friday load", verdict: "wrong", explanation: "PayPal received two separate requests, 12 seconds apart, and correctly processed both. The duplicates come from Salesforce." },
+    { label: "The payment succeeds at PayPal, then the SAP callout fails after DML, the transaction rolls back, and the agent retries", verdict: "best", explanation: "Right. PayPal charges the card, the Order update is DML, the SAP callout after it throws 'uncommitted work pending', everything in Salesforce rolls back (including the payment id and the log), and the agent sees an error and clicks again." },
+    { label: "The LWC button allows a double click", verdict: "possible", explanation: "The button is disabled while loading, so a fast double click isn't the cause here. The 12-second gap matches an agent reading an error and trying again. Still, server-side protection is needed because the UI can't be trusted." },
+    { label: "A trigger on Payment_Transaction__c sends the payment twice", verdict: "wrong", explanation: "Nothing is ever saved: the log is empty and the Order has no payment id. A trigger can't fire for records that were rolled back." }
+  ]}
+/>
+
+## Guided investigation
+
+1. **Why is the log empty?** The code logs in the catch block and then throws. What happens to DML when an exception reaches the LWC?
+2. **What did the error actually say?** It's not a PayPal error. Which line runs a callout after a DML statement?
+3. **What changed?** Thursday's release added an immediate SAP call after the Order update.
+4. **Why didn't testing catch it?** Which path does the only new test exercise?
+
+<Reveal label="Show the root cause">
+
+**Root cause:** Thursday's release added `syncPaymentToSAP` after `updateOrderWithPaymentId`. Every successful PayPal payment is now followed by DML and then a callout, which Salesforce refuses. The exception rolls back the whole transaction: the Order loses its payment id and the ERROR log disappears. The agent sees "Failed to process payment", the customer is on the phone, so the agent clicks again. PayPal has no way to know it's a retry, because no idempotency key is sent, so it charges again.
+
+**Immediate fix (minutes):** roll back Thursday's deployment or deactivate the SAP step with the integration's settings, tell agents not to retry failed payments, and pause the phone queue's payment step.
+
+**Customer fix (today):** export PayPal's payments for the day, match them to orders, and refund every duplicate. Write to affected customers.
+
+**Proper fix (this sprint):**
+- Order the work as callouts first, DML last, and notify SAP from a Queueable after the payment is committed.
+- Move to PayPal's Orders v2 API and send `PayPal-Request-Id` set from the Order id, so a retry returns the original payment.
+- Before charging, check whether the Order already has a payment, server-side.
+- Write logs through a Platform Event published immediately, so failures are recorded even when the transaction rolls back.
+- Tests for the success path, the SAP failure path and a timeout.
+
+</Reveal>
+
+## Prevention lesson
+
+<Callout type="architect">
+Money-moving integrations need three guarantees: **a retry can never charge twice** (idempotency), **a failure is always recorded** (logs that survive rollback), and **someone checks the totals** (daily reconciliation). And no release that touches payments ships the day before the busiest day of the year without a test of the happy path.
+</Callout>

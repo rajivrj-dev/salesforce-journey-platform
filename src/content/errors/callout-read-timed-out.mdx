@@ -1,0 +1,46 @@
+## Error message as shown
+
+```text
+System.CalloutException: Read timed out
+Class.SAPPayPalIntegrationService.makePayPalCallout: line 115, column 1
+```
+
+## What it means
+
+Salesforce connected to the other system and sent the request, but no response arrived before the callout's timeout. The default timeout is 10 seconds, and you can raise it to 120 seconds with `setTimeout`. A timeout tells you **nothing** about whether the other system did the work.
+
+## Common causes
+
+- The other system is slow or overloaded (for example, an ERP running month-end jobs).
+- A large request or response, such as syncing every material in one call.
+- The timeout was never set, so it's still 10 seconds.
+- Network or firewall problems between Salesforce and an on-premise system.
+
+## How to reproduce
+
+Point a Named Credential at a test endpoint that waits before answering (many request-testing services let you add a delay), then:
+
+```apex
+HttpRequest req = new HttpRequest();
+req.setEndpoint('callout:Slow_Test/delay/15');
+req.setMethod('GET');
+req.setTimeout(5000);
+new Http().send(req); // Read timed out
+```
+
+## How to fix
+
+1. Set a deliberate timeout for each call, based on what the other system promises.
+2. **Don't blindly retry writes.** For a payment or a sales order, first ask the other system whether the request was processed, or send an idempotency key (for PayPal, the `PayPal-Request-Id` header) so a retry can't create a duplicate.
+3. Page large reads (fetch materials in pages, not all at once) and move them to Batch Apex.
+4. Retry from an asynchronous job with increasing delays, and stop after a few attempts with a clear "Failed" status.
+
+## Architect recommendation
+
+<Callout type="architect">
+Treat every timeout as "unknown outcome". For reads, retrying is safe. For writes, the design must make retries safe through idempotency keys and correlation ids, and a reconciliation job must catch what slips through. Showing the user "Payment failed" after a timeout is how customers get charged twice.
+</Callout>
+
+## Related
+
+- War room: [Customers charged twice](/war-rooms/customers-charged-twice)

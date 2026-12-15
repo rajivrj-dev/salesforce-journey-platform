@@ -1,0 +1,190 @@
+These questions use GlobalMart's real integration code: Apex services, a trigger handler, Lightning Web Components and test classes. Read each snippet as if you were reviewing a pull request.
+
+### 1. The product trigger
+
+```apex
+trigger ProductTrigger on Product2 (after insert, after update) {
+    ProductSAPSyncHandler.handleAfterInsertUpdate(Trigger.new, Trigger.oldMap);
+}
+// in the handler:
+for (Product2 product : productsToSync) {
+    SAPIntegrationService.syncProductToSAP(product); // makes an HTTP callout
+}
+```
+
+<ChoiceQuiz
+  question="What happens when a user creates a product?"
+  choices={[
+    { label: "It syncs to SAP immediately", verdict: "wrong", explanation: "Salesforce never allows a callout inside a trigger's transaction." },
+    { label: "The save fails with 'Callout from triggers are currently not supported'", verdict: "best", explanation: "Right. Move the callout into a Queueable that implements Database.AllowsCallouts, enqueued once for all changed records." },
+    { label: "It works for one record but fails for bulk loads", verdict: "wrong", explanation: "It fails for one record too. (Bulk loads would also hit the 100-callout limit, a second bug.)" },
+    { label: "It works because the handler is 'with sharing'", verdict: "wrong", explanation: "Sharing has nothing to do with callouts." }
+  ]}
+/>
+
+### 2. Pay, save, then tell SAP
+
+```apex
+HttpResponse paypalResponse = makePayPalCallout('POST', '/v1/payments/payment', req);
+String paymentId = (String) responseMap.get('id');
+updateOrderWithPaymentId(orderId, paymentId); // update Order__c
+syncPaymentToSAP(orderId, paymentId);          // callout to SAP
+```
+
+<ChoiceQuiz
+  question="What goes wrong, and what's the simplest fix?"
+  choices={[
+    { label: "Nothing; two callouts are allowed", verdict: "wrong", explanation: "Two callouts are fine. A callout after DML isn't." },
+    { label: "'You have uncommitted work pending' on the SAP call; make both callouts first and the update last, or notify SAP from a Queueable", verdict: "best", explanation: "Right. And note the money has already moved at PayPal when this fails. See War Room 2." },
+    { label: "MIXED_DML_OPERATION", verdict: "wrong", explanation: "That's about setup and non-setup objects, not callouts." },
+    { label: "The PayPal token expires between the calls", verdict: "wrong", explanation: "The calls are milliseconds apart." }
+  ]}
+/>
+
+### 3. The vanishing log
+
+```apex
+} catch (Exception e) {
+    logPayment('ERROR', e.getMessage(), 'Payment', orderId); // inserts Payment_Log__c
+    throw new IntegrationException('Failed to process payment: ' + e.getMessage());
+}
+```
+
+The controller turns this into an `AuraHandledException` for the LWC. Support says there are never ERROR logs for failed payments.
+
+<ChoiceQuiz
+  question="Why?"
+  choices={[
+    { label: "The log level is set to INFO", verdict: "wrong", explanation: "logPayment doesn't check the level for ERRORs here. The record is inserted, then lost." },
+    { label: "The exception rolls back the whole transaction, including the log insert", verdict: "best", explanation: "Right. Return an error result instead of throwing, or publish the log as a Platform Event set to Publish Immediately, which survives the rollback." },
+    { label: "Users lack create access on Payment_Log__c", verdict: "possible", explanation: "Worth checking (the class is 'with sharing' and Apex doesn't check object permissions by default), but it wouldn't explain missing logs for admins too." },
+    { label: "Logs are deleted by the scheduled clean-up job", verdict: "wrong", explanation: "Clean-up removes old logs, not today's." }
+  ]}
+/>
+
+### 4. The LWC import
+
+```javascript
+import syncMaterials from '@salesforce/apex/SAPIntegrationService.syncMaterialsFromSAP';
+```
+
+`SAPIntegrationService.syncMaterialsFromSAP` is `public static` but not `@AuraEnabled`. The controller has an `@AuraEnabled` method with the same name.
+
+<ChoiceQuiz
+  question="What happens?"
+  choices={[
+    { label: "It works; any public static method can be imported", verdict: "wrong", explanation: "LWC can only import @AuraEnabled methods." },
+    { label: "The component fails to deploy or save, because the import must point at an @AuraEnabled method; import from SAPIntegrationController instead", verdict: "best", explanation: "Right. Keep LWCs talking to thin controllers, never directly to services." },
+    { label: "It works but without sharing rules", verdict: "wrong", explanation: "It doesn't get that far." },
+    { label: "The button does nothing and no error appears", verdict: "wrong", explanation: "The problem appears at deployment, not at click time." }
+  ]}
+/>
+
+### 5. Rendering errors
+
+```html
+<template if:true={error}>
+  <h2>{error}</h2>
+</template>
+```
+```javascript
+.catch(error => {
+  this.error = error;
+  this.showToast('Error', error.body.message, 'error');
+})
+```
+
+<ChoiceQuiz
+  question="What will users see when the sync fails?"
+  choices={[
+    { label: "A clear error message", verdict: "wrong", explanation: "The template renders the whole error object." },
+    { label: "'[object Object]' in the alert, and for some errors (like a network failure) the toast itself throws because error.body is undefined", verdict: "best", explanation: "Right. Write a reduceErrors helper that turns any error shape into a string, and render that. Also note `if:true` is the older directive; new code uses `lwc:if`." },
+    { label: "Nothing, because errors are caught", verdict: "wrong", explanation: "They're caught and then displayed badly." },
+    { label: "The spinner keeps spinning forever", verdict: "wrong", explanation: "`.finally` resets isLoading." }
+  ]}
+/>
+
+### 6. The test that tests nothing
+
+```apex
+@TestSetup
+static void setup() {
+    SAP_Connection_Setting__mdt settings = new SAP_Connection_Setting__mdt(
+        DeveloperName = 'Test_Settings', Base_URL__c = 'https://test.sap.com', Is_Active__c = true);
+}
+```
+
+The test passes in the developer's sandbox but fails in a new scratch org with *List has no rows for assignment to SObject*.
+
+<ChoiceQuiz
+  question="Why?"
+  choices={[
+    { label: "Custom metadata can't be inserted in tests; the record is built in memory and thrown away, so SAPConfig queries the real org record, which the scratch org doesn't have", verdict: "best", explanation: "Right. Let the config class accept an injected record in tests (a @TestVisible static), and make getSettings return 'inactive' instead of throwing when no record exists." },
+    { label: "@TestSetup doesn't run in scratch orgs", verdict: "wrong", explanation: "It does." },
+    { label: "Tests need SeeAllData=true for custom metadata", verdict: "wrong", explanation: "Custom metadata is visible to tests without SeeAllData. The problem is the record doesn't exist in that org." },
+    { label: "The mock isn't registered", verdict: "wrong", explanation: "The failure happens at the query, before any callout." }
+  ]}
+/>
+
+### 7. The Opportunity test
+
+```apex
+Test.setMock(HttpCalloutMock.class, new SAPIntegrationMock());
+opp.StageName = 'Closed Won';
+update opp;
+opp = [SELECT SAP_Order_ID__c FROM Opportunity WHERE Id = :opp.Id];
+System.assertNotEquals(null, opp.SAP_Order_ID__c);
+```
+
+You've fixed the trigger so it enqueues a Queueable. Now this test fails: SAP_Order_ID__c is null.
+
+<ChoiceQuiz
+  question="What's missing?"
+  choices={[
+    { label: "Test.startTest() before the update and Test.stopTest() after it, so the queued job runs before the assertion", verdict: "best", explanation: "Right. Asynchronous work in tests runs when Test.stopTest() is called." },
+    { label: "A second setMock call", verdict: "wrong", explanation: "One mock is enough if it handles every request." },
+    { label: "SeeAllData=true", verdict: "wrong", explanation: "Never needed for this." },
+    { label: "The test must run as the integration user", verdict: "possible", explanation: "Good practice for permission tests, but not why the field is null." }
+  ]}
+/>
+
+### 8. Token cache
+
+```apex
+String newToken = requestNewToken();
+orgPartition.put(TOKEN_CACHE_KEY, newToken, 3600); // Cache for 1 hour
+```
+
+SAP's security team shortens token lifetime to 30 minutes. What happens?
+
+<ChoiceQuiz
+  question="Pick the most accurate answer."
+  choices={[
+    { label: "Nothing, the token refreshes automatically", verdict: "wrong", explanation: "Nothing refreshes it; the cache keeps returning it for an hour." },
+    { label: "For roughly the second half of each hour, every SAP call fails with 401", verdict: "best", explanation: "Right. Cache for expires_in minus a buffer, evict and retry once on a 401, or better, let a Named Credential with an External Credential manage tokens." },
+    { label: "Platform Cache evicts it after 30 minutes", verdict: "wrong", explanation: "Platform Cache doesn't know the token's real lifetime." },
+    { label: "SAP extends the token while it's in use", verdict: "wrong", explanation: "Client-credential access tokens don't extend themselves." }
+  ]}
+/>
+
+### 9. Security of the log viewer
+
+```apex
+@AuraEnabled
+public static List<Payment_Log__c> getRecentLogs(Integer limitCount) {
+    return [SELECT Id, Message__c, Payment_Status__c, Transaction_ID__c FROM Payment_Log__c
+            ORDER BY Timestamp__c DESC LIMIT :limitCount];
+}
+```
+
+A service agent without access to the Transaction ID field can still see it in the component.
+
+<ChoiceQuiz
+  question="What's the fix?"
+  choices={[
+    { label: "Query WITH USER_MODE (or strip fields with Security.stripInaccessible), so object and field permissions are enforced", verdict: "best", explanation: "Right. 'with sharing' only applies record sharing. Apex runs in system mode for object and field permissions unless you ask otherwise." },
+    { label: "Change 'with sharing' to 'inherited sharing'", verdict: "wrong", explanation: "Still only about record sharing." },
+    { label: "Hide the column in the LWC", verdict: "wrong", explanation: "The data is still sent to the browser and visible to anyone who looks." },
+    { label: "Add a validation rule", verdict: "wrong", explanation: "Validation rules run on save, not on read." }
+  ]}
+/>
