@@ -1,37 +1,39 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Error message as shown
 
 ```text
-Paste the exact error text a user or developer sees.
+System.LimitException: Apex CPU time limit exceeded
 ```
 
 ## What it means
 
-One or two plain-English sentences.
+The transaction used more processing time than Salesforce allows: 10 seconds for synchronous work, 60 seconds for asynchronous work. Time spent in flows, triggers and validation all counts.
 
 ## Common causes
 
-- Cause one
-- Cause two
+- Loops inside loops over large lists.
+- Too much automation on one object: several flows and triggers all running on the same save.
+- A flow or trigger that re-triggers itself.
+- Heavy work done synchronously that could run in the background.
 
 ## How to reproduce
 
-1. Step one
-2. Step two
+1. Create an after-save flow on Opportunity that updates the same Opportunity on every update.
+2. Update 200 Opportunities at once with Data Loader. The batch fails with this error.
 
 ## How to fix
 
-Step-by-step fix for each cause.
+1. Get a debug log and find which flow or class used the most time.
+2. Replace nested loops with **maps** for lookups.
+3. Remove duplicate or self-triggering automation, and use before-save flows for same-record updates.
+4. Move heavy, non-urgent work to asynchronous Apex (Queueable or Batch).
 
 ## Architect recommendation
 
 <Callout type="architect">
-How to design so this does not happen again.
+CPU time is a shared budget for everything that runs on a save. Treat each object's automation as one system with an owner, and test every change with 200 records at once, not one.
 </Callout>
 
 ## Related
 
-- Related errors and modules
+- Module: [Automation](/path/admin/automation)
+- Error: [Too many SOQL queries: 101](/errors/too-many-soql-queries-101)

@@ -1,37 +1,37 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Error message as shown
 
 ```text
-Paste the exact error text a user or developer sees.
+FIELD_CUSTOM_VALIDATION_EXCEPTION: Close Date cannot be in the past for open opportunities.
 ```
 
 ## What it means
 
-One or two plain-English sentences.
+A **validation rule** you or your team created evaluated to true, so Salesforce blocked the save and showed the rule's error message.
 
 ## Common causes
 
-- Cause one
-- Cause two
+- A user entered data that breaks a business rule. This is the rule working as intended.
+- A Flow, Apex trigger or integration updates the record and doesn't meet the rule.
+- A new validation rule was added, and old records that don't meet it can no longer be edited at all.
 
 ## How to reproduce
 
-1. Step one
-2. Step two
+1. Create a validation rule on Opportunity: `AND(NOT(IsClosed), CloseDate < TODAY())`.
+2. Edit an open Opportunity and set the Close Date to last month. The save is blocked.
 
 ## How to fix
 
-Step-by-step fix for each cause.
+1. The text after the code is the rule's own error message. Search for it in **Object Manager > Validation Rules**.
+2. If the data is wrong, correct it.
+3. If an automated process must bypass the rule, add a condition using a custom permission, for example `NOT($Permission.Bypass_Validation)`, and assign it only to the integration user.
 
 ## Architect recommendation
 
 <Callout type="architect">
-How to design so this does not happen again.
+Write every validation rule's message so a user knows exactly what to change. Before activating a rule, check how many existing records already break it, and design a bypass for integrations and data loads from day one.
 </Callout>
 
 ## Related
 
-- Related errors and modules
+- War room: [Users can't create Opportunities](/war-rooms/cant-create-opportunities)
+- Error: [REQUIRED_FIELD_MISSING](/errors/required-field-missing)

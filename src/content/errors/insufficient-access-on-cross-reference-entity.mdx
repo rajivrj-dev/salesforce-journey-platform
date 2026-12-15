@@ -1,37 +1,37 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Error message as shown
 
 ```text
-Paste the exact error text a user or developer sees.
+INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY: insufficient access rights on cross-reference id: 001...
 ```
 
 ## What it means
 
-One or two plain-English sentences.
+The record being saved points to **another** record (through a lookup, master-detail or owner field), and the user doesn't have the access needed on that other record.
 
 ## Common causes
 
-- Cause one
-- Cause two
+- Creating a Contact under an Account the user can't see.
+- Creating a detail record when the master-detail sharing setting is Read/Write and the user only has Read on the master.
+- Assigning a record to an owner or queue that the user isn't allowed to assign to.
+- An ID from another org or sandbox was used, so the referenced record doesn't exist here.
 
 ## How to reproduce
 
-1. Step one
-2. Step two
+1. Set Account OWD to **Private**.
+2. As User A, create an Account. As User B, try to insert a Contact with that Account's ID. The insert fails.
 
 ## How to fix
 
-Step-by-step fix for each cause.
+1. Find the ID in the message. Its first three characters tell you the object (001 is Account, 003 is Contact, 005 is User).
+2. Check whether the user can see, and if needed edit, that referenced record.
+3. Check that the ID is valid in this org, especially after a sandbox refresh or data migration.
 
 ## Architect recommendation
 
 <Callout type="architect">
-How to design so this does not happen again.
+When designing relationships, think about access to both sides. Master-detail ties the child's access to the parent: if users must create children on records they can't edit, either change the sharing setting or use a lookup.
 </Callout>
 
 ## Related
 
-- Related errors and modules
+- Modules: [Security](/path/admin/security), [Data Model](/path/admin/data-model)

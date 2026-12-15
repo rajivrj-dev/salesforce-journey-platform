@@ -1,37 +1,38 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Error message as shown
 
 ```text
-Paste the exact error text a user or developer sees.
+CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY: OpportunityTrigger: execution of AfterInsert
+caused by: System.NullPointerException: Attempt to de-reference a null object
 ```
 
 ## What it means
 
-One or two plain-English sentences.
+The save itself was fine, but **automation that runs during the save** (an Apex trigger or a flow) failed, so the whole save was rolled back. This code is a wrapper: the real problem is in the message that follows it.
 
 ## Common causes
 
-- Cause one
-- Cause two
+- An Apex trigger hit an exception (null pointer, a limit, a failed query).
+- A flow failed, often on a record it tried to create or update.
+- Automation on a **related** object failed, for example a trigger on Account that runs when a Contact is saved.
 
 ## How to reproduce
 
-1. Step one
-2. Step two
+1. Create a trigger on Opportunity that reads a field from the related Account without checking whether AccountId is empty.
+2. Create an Opportunity with no Account. The save fails with this error.
 
 ## How to fix
 
-Step-by-step fix for each cause.
+1. Read past the code. Find the trigger or flow name and the underlying exception.
+2. Open a **debug log** for the user and reproduce the save to see the exact line or flow element.
+3. Fix the automation, for example by handling empty values and bulk data.
 
 ## Architect recommendation
 
 <Callout type="architect">
-How to design so this does not happen again.
+Automation errors should never reach end users as raw stack traces. Handle expected failures inside your triggers and flows, show users a clear message with `addError`, and log the technical detail somewhere support can find it.
 </Callout>
 
 ## Related
 
-- Related errors and modules
+- Module: [Automation](/path/admin/automation)
+- War room: [Users can't create Opportunities](/war-rooms/cant-create-opportunities)

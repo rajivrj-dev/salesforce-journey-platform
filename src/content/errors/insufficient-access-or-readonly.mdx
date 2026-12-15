@@ -1,37 +1,39 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Error message as shown
 
 ```text
-Paste the exact error text a user or developer sees.
+INSUFFICIENT_ACCESS_OR_READONLY: insufficient access rights on object id
 ```
 
 ## What it means
 
-One or two plain-English sentences.
+The user (or the process running as that user) tried to change a record they are not allowed to change.
 
 ## Common causes
 
-- Cause one
-- Cause two
+- The user can see the record but only has **Read** access to it through sharing.
+- The user's profile or permission sets don't grant **Edit** (or Create, or Delete) on the object.
+- The record is **locked** by an approval process.
+- An integration user is missing a permission that a human user has.
 
 ## How to reproduce
 
-1. Step one
-2. Step two
+1. Set Account OWD to **Public Read Only**.
+2. As a user who doesn't own an Account, try to edit it through Data Loader. The update fails.
 
 ## How to fix
 
-Step-by-step fix for each cause.
+1. Check object permissions first: does the user have Edit on this object?
+2. Check record access: use the **Sharing** button or **View Sharing Hierarchy** on the record.
+3. Check whether the record is in an approval process and locked.
+4. Grant the minimum access needed, through a permission set or sharing rule.
 
 ## Architect recommendation
 
 <Callout type="architect">
-How to design so this does not happen again.
+Give integrations their own dedicated users with permission sets designed for exactly what they do. Never fix this error by making the user a System Administrator.
 </Callout>
 
 ## Related
 
-- Related errors and modules
+- Module: [Security](/path/admin/security)
+- Error: [INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY](/errors/insufficient-access-on-cross-reference-entity)

@@ -1,37 +1,38 @@
-<Callout type="note" title="Draft in progress">
-This page uses the template below. Full content is being written.
-</Callout>
-
 ## Error message as shown
 
 ```text
-Paste the exact error text a user or developer sees.
+UNABLE_TO_LOCK_ROW: unable to obtain exclusive access to this record or 1 records
 ```
 
 ## What it means
 
-One or two plain-English sentences.
+Salesforce locks a record while it is being saved. Another transaction held the lock for too long, so this one gave up waiting.
 
 ## Common causes
 
-- Cause one
-- Cause two
+- Two processes update the **same record** at the same time, for example a batch job and a user.
+- **Data skew:** many child records under one parent. Saving a child briefly locks its parent, so thousands of children under one Account contend for one lock.
+- Data Loader running in **parallel mode** with records that share parents.
+- Several integrations updating the same records at once.
 
 ## How to reproduce
 
-1. Step one
-2. Step two
+1. Put 20,000 Contacts under one Account.
+2. Update all of them with Data Loader in parallel mode. Some batches fail with this error.
 
 ## How to fix
 
-Step-by-step fix for each cause.
+1. Retry the failed records: the error is often temporary.
+2. For bulk loads, use **serial mode**, or sort records by parent ID so each batch touches different parents.
+3. Fix data skew: spread child records across more parents, and avoid having one placeholder Account own everything.
+4. Schedule heavy jobs so they don't overlap.
 
 ## Architect recommendation
 
 <Callout type="architect">
-How to design so this does not happen again.
+Locking is a design problem, not a bad-luck problem. Avoid parents with more than about 10,000 children, design integrations to retry with a delay, and plan when batch jobs run so they don't fight each other.
 </Callout>
 
 ## Related
 
-- Related errors and modules
+- Error: [Apex CPU time limit exceeded](/errors/apex-cpu-time-limit-exceeded)
