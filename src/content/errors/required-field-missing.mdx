@@ -1,0 +1,40 @@
+## Error message as shown
+
+```text
+REQUIRED_FIELD_MISSING: Required fields are missing: [LastName, Company]
+```
+
+## What it means
+
+Salesforce refused to save a record because a field that must always have a value was empty.
+
+## Common causes
+
+- A standard required field was left blank, such as Last Name and Company on Lead, or Name on Account.
+- A custom field was marked **Required** in its field definition.
+- An integration or Data Loader file didn't map the column, so the value never arrived.
+- A Flow or Apex creates a record without setting every required field.
+
+Note: fields marked required only on a **page layout** are enforced in the user interface, not in the API. Fields required in the **field definition** are enforced everywhere.
+
+## How to reproduce
+
+1. In Data Loader, insert a Lead with a First Name and Email but no Last Name.
+2. The row fails with REQUIRED_FIELD_MISSING: [LastName].
+
+## How to fix
+
+1. Read the field names in the square brackets: they tell you exactly what is missing.
+2. For imports, fix the mapping or fill the missing values in the file.
+3. For integrations, Flows or Apex, set the field before the record is saved, or use a sensible default.
+
+## Architect recommendation
+
+<Callout type="architect">
+Make a field universally required only when no process, anywhere, should ever save the record without it. Otherwise integrations and bulk loads break. For "required in the screen only", use page layout or Dynamic Forms requirements, or a validation rule that applies to specific record types.
+</Callout>
+
+## Related
+
+- Module: [CRM Basics](/path/fundamentals/crm-basics)
+- Error: [FIELD_CUSTOM_VALIDATION_EXCEPTION](/errors/field-custom-validation-exception)

@@ -1,0 +1,112 @@
+## Topics
+
+- Profiles
+- Permission sets and permission set groups
+- Organization-Wide Defaults (OWD)
+- Role hierarchy
+- Sharing rules
+- Manual sharing and Apex managed sharing
+
+## Concept explanation
+
+Salesforce security answers two separate questions. Mixing them up causes most visibility bugs.
+
+| Question | Controlled by | Example |
+| --- | --- | --- |
+| **What** can this user do with this type of record? | Profiles and permission sets (object and field permissions) | Can read and edit Accounts, cannot see the Credit Limit field |
+| **Which** records of that type can they reach? | OWD, role hierarchy, sharing rules, manual and Apex sharing | Can see Accounts they own and those of their team |
+
+A user needs **both**: permission on the object, and access to the specific record.
+
+### Profiles and permission sets
+
+Every user has exactly one **profile**, which sets their baseline: login hours, page layouts, default apps and basic object permissions. **Permission sets** add permissions on top, and you can assign several to one user. **Permission set groups** bundle permission sets for a job role, such as "Sales Rep".
+
+Salesforce's recommended pattern today: keep profiles minimal, and grant real permissions through permission sets and groups. It is easier to audit and to change.
+
+### Organization-Wide Defaults
+
+OWD is the **most restrictive** baseline access for each object: Private, Public Read Only, Public Read/Write, or Controlled by Parent. Everything after this only **opens** access. Nothing in the sharing model can take access away below the OWD.
+
+### Role hierarchy
+
+Roles mirror the reporting structure. Users higher up the hierarchy can access records owned by users below them, so a Sales Manager sees everything their reps own.
+
+### Sharing rules
+
+Sharing rules open access to groups of users automatically, either based on who owns a record (owner-based) or on field values (criteria-based). For example: share all Accounts where Region = EMEA with the EMEA Support role.
+
+### Manual sharing and Apex managed sharing
+
+**Manual sharing** lets a record owner share one record with a specific user or group using the Sharing button. **Apex managed sharing** creates share records in code, for complex rules that declarative tools can't express, such as "share with whoever is named in the Project Lead field".
+
+## Real project scenario
+
+**Company:** Apex Logistics (a freight company, no relation to the programming language).
+
+**The ticket:** a support agent writes: *"I can't see the Account for Harbor Foods. My colleague can. I need it today."*
+
+An admin's instinct is to give the agent the System Administrator profile. An architect's instinct is to find **which layer** is blocking access, and open only that.
+
+## Lab
+
+<Callout type="lab" title="Fix a visibility issue">
+Set up the problem in your Developer Edition org:
+
+1. Set Account OWD to **Private**.
+2. Create two users: *Rep A* (role: Sales Rep, UK) and *Agent B* (role: Support Agent).
+3. As Rep A, create the Account *Harbor Foods*.
+4. Log in as Agent B (use **Login As**) and confirm Harbor Foods is not visible.
+
+Now fix it the right way:
+
+5. Use the debug flow below to find what is missing.
+6. Create a **criteria-based sharing rule**: share Accounts where Type = Customer with the Support Agent role, Read Only.
+7. Log in as Agent B again and confirm the Account is visible but not editable.
+
+**Expected result:** Agent B can see customer Accounts, without being given any access they don't need.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="OWD set more open than intended">
+**Symptom:** a new hire in a junior role can see every Opportunity in the company, including confidential deals.
+
+**Root cause:** Opportunity OWD was set to Public Read Only during the project "to make testing easier" and never changed back.
+
+**Fix:** set OWD to Private and open access deliberately with roles and sharing rules. Review OWD for every object before go-live.
+</Callout>
+
+<Callout type="bug" title="Record is shared, but the user still can't open it">
+**Symptom:** a sharing rule clearly includes the user, but they get *Insufficient Privileges*.
+
+**Root cause:** the user's profile and permission sets don't grant **Read** on the object. Record access alone isn't enough.
+
+**Fix:** assign a permission set with Read on that object. Always check object permission before investigating sharing.
+</Callout>
+
+<Callout type="bug" title="User has no role">
+**Symptom:** a manager can't see their team's records, even though the role hierarchy looks right.
+
+**Root cause:** the manager's user record has **no role assigned**, so the hierarchy doesn't apply to them.
+
+**Fix:** assign the correct role. Use **View Sharing Hierarchy** on a record (or the Sharing button) to see exactly why each user does or doesn't have access.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="&quot;I can't see this record&quot;: check in this order" steps={["Object permission: does their profile or permission set grant Read?", "OWD: what is the baseline for this object?", "Role hierarchy: do they have a role above the owner?", "Sharing rule: does any rule include them?", "Manual share: has the owner shared it with them?", "Apex managed share: does custom code share it?"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Start closed and open deliberately. Set OWD to the most restrictive level any user needs, then grant access in layers, each with a clear reason. Never fix a visibility ticket by giving someone a more powerful profile: it solves one ticket and creates a security hole that no one will notice until an audit.
+</Callout>
+
+## Quick quiz
+
+1. What is the difference between object permissions and record access?
+2. Can a sharing rule make a record less visible than the OWD allows?
+3. A user is included in a sharing rule but sees *Insufficient Privileges*. What do you check first?
+4. When would you need Apex managed sharing instead of a sharing rule?
+5. Why is giving the user the System Administrator profile the wrong fix?

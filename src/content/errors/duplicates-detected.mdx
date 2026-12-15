@@ -1,0 +1,37 @@
+## Error message as shown
+
+```text
+DUPLICATES_DETECTED: Use one of these records?
+```
+
+## What it means
+
+An active **duplicate rule** found a record that matches the one being saved, and the rule is set to block it.
+
+## Common causes
+
+- A duplicate rule's action is **Block** on create or edit.
+- A rule's action is **Alert**: users in the browser can choose to save anyway, but API calls (integrations, Data Loader) are blocked unless they explicitly allow saving duplicates.
+- A matching rule is too broad, for example matching on company name alone.
+
+## How to reproduce
+
+1. Activate the standard Lead duplicate rule with action **Block**.
+2. Create a Lead for *Jane Smith, jane@example.com*.
+3. Create a second Lead with the same name and email. The save is blocked.
+
+## How to fix
+
+1. Open the matching record and decide: update it instead, or merge the two.
+2. If the match is wrong, tighten the **matching rule** (add email or phone, use exact rather than fuzzy matching).
+3. For integrations that must save anyway, set the API's duplicate rule header to allow saves, and log the duplicates for review.
+
+## Architect recommendation
+
+<Callout type="architect">
+Decide duplicate strategy before go-live, not after the first complaint. Use **Alert** in the user interface so people learn, **Block** only where duplicates cause real harm, and make every integration's duplicate behaviour an explicit design decision.
+</Callout>
+
+## Related
+
+- Module: [CRM Basics](/path/fundamentals/crm-basics)

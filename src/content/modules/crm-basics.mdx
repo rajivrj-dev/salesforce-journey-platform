@@ -1,0 +1,125 @@
+## Topics
+
+- What CRM is, and why companies outgrow spreadsheets
+- Why Salesforce: cloud, configurable, one platform for sales, service and more
+- Multi-tenant architecture
+- The metadata-driven platform
+- The MVC pattern in Salesforce terms
+
+## Concept explanation
+
+### What is CRM?
+
+Customer Relationship Management (CRM) is a system that keeps every interaction with a customer in one place: who they are, what they have bought, what they have asked for and who on your team is talking to them. A spreadsheet can list customers. A CRM also knows the relationships between them, enforces rules on the data, controls who can see what, and automates the work that follows each change.
+
+### Why Salesforce?
+
+Salesforce is a CRM delivered as a cloud service. Nothing is installed on a company's servers, upgrades arrive automatically three times a year, and most changes are made by configuring the platform in a browser rather than writing code. The same platform hosts sales (Sales Cloud), support (Service Cloud), portals (Experience Cloud) and custom apps, so data is shared instead of copied between systems.
+
+### Multi-tenant architecture
+
+Thousands of companies run on the same Salesforce infrastructure, the way tenants share one apartment building but each has a locked flat. Each company's environment is called an **org**. Its data is kept separate from every other org, but compute, database and storage are shared.
+
+This is the reason **governor limits** exist. Because resources are shared, Salesforce caps what one transaction can use (queries, CPU time, records changed) so that one org cannot slow down its neighbours. You will meet these limits again in every level of this journey.
+
+### The metadata-driven platform
+
+In Salesforce, almost everything you build is stored as **metadata**: data that describes your org. When you create a custom field, a page layout or a validation rule, you are not changing the database structure. You are adding a metadata record that tells the platform how to behave.
+
+Two consequences matter in real projects:
+
+1. Configuration can be moved between orgs (sandbox to production) as metadata, which is how deployments work.
+2. Upgrades rarely break your org, because your customisations live in metadata separate from Salesforce's own code.
+
+### MVC in Salesforce terms
+
+Model-View-Controller is a way of separating an application into three layers. Salesforce maps to it like this:
+
+| Layer | What it does | Salesforce examples |
+| --- | --- | --- |
+| Model | Stores the data and its rules | Objects, fields, relationships, validation rules |
+| View | Shows the data to users | Lightning pages, page layouts, Lightning Web Components |
+| Controller | Handles logic between the two | Flows, Apex classes and triggers |
+
+When something goes wrong, asking "which layer is this in?" is the first step of good debugging.
+
+## Real project scenario
+
+**Company:** BrightPath Solar, a 40-person company that sells home solar installations.
+
+**Today:** Sales reps track leads in a shared Excel file with 6,000 rows, and opportunities in a second file. Nobody knows which leads are already being worked, the same customer appears three times with different spellings, and the sales manager builds the weekly forecast by hand every Monday.
+
+**Your task:** move BrightPath into Salesforce so that every lead lives in one place, duplicates are caught, and each lead follows the same stages from first contact to qualified.
+
+Before importing anything, an experienced consultant asks:
+
+- Which columns are actually used, and which map to standard Salesforce fields?
+- Which fields must always be filled in?
+- How will we spot duplicates, both in the file and in future?
+- Who owns each lead after import?
+
+## Lab
+
+<Callout type="lab" title="Create a Sales app and a Lead process">
+You need a free Salesforce Developer Edition org.
+
+1. In Setup, open **App Manager** and click **New Lightning App**. Name it *BrightPath Sales*, and add the Home, Leads, Accounts, Contacts, Opportunities and Reports tabs.
+2. In **Object Manager**, open **Lead**, then **Fields & Relationships**, then **Lead Status**. Set the values to *New*, *Contacted*, *Site Survey Booked*, *Qualified* and *Unqualified*.
+3. In Setup, open **Lead Processes** and create a process called *Residential Solar* that uses those status values.
+4. On the Lead object, create a **Record Type** called *Residential* that uses the *Residential Solar* lead process, and assign it to your profile.
+5. Create two test leads and move one through each status.
+
+**Expected result:** the BrightPath Sales app appears in the App Launcher, and new Residential leads only offer the five statuses above.
+</Callout>
+
+<Callout type="lab" title="Import the spreadsheet">
+1. Clean the file first: one row per lead, consistent company names, a valid email in every row where possible.
+2. Use the **Data Import Wizard** to import leads (it handles up to 50,000 records and can match on email or name to skip duplicates).
+3. For opportunities, use **Data Loader**: the Data Import Wizard does not support the Opportunity object.
+
+**Expected result:** about 6,000 leads in Salesforce, each with an owner, a status and no obvious duplicates.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Duplicates everywhere after the import">
+**Symptom:** a week after go-live, reps find the same person as two or three leads.
+
+**Root cause:** the file was imported without matching, and no duplicate rules were active, so reps kept creating new records instead of finding existing ones.
+
+**Fix:** activate a **Matching Rule** and **Duplicate Rule** for Leads (the standard ones are a good start), then merge existing duplicates. Next time, clean and match before importing.
+</Callout>
+
+<Callout type="bug" title="Data quality problems">
+**Symptom:** reports show leads from "UK", "U.K.", "United Kingdom" and "England" as four different countries.
+
+**Root cause:** free-text fields with no standard values.
+
+**Fix:** turn on **State and Country/Territory Picklists**, convert the existing values, and use picklists instead of text wherever the set of answers is known.
+</Callout>
+
+<Callout type="bug" title="Import fails on missing required fields">
+**Symptom:** the import finishes with hundreds of rows rejected with REQUIRED_FIELD_MISSING.
+
+**Root cause:** Last Name and Company are required on Lead, and some rows had neither.
+
+**Fix:** fill or remove those rows before importing, or set a default value such as *Unknown Company* and flag those leads for follow-up.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When imported data looks wrong, check in this order" steps={["Was the source file clean?", "Were columns mapped to the right fields?", "Did required fields and validation rules reject rows?", "Was duplicate matching turned on?", "Who owns the records now?"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+A migration is a data quality project, not a copy-and-paste. Most problems in a new Salesforce org were imported on day one. Decide the field mapping, required fields, duplicate rules and record ownership **before** the first record goes in, because fixing 6,000 bad records afterwards costs far more than preventing them.
+</Callout>
+
+## Quick quiz
+
+1. Why does Salesforce enforce governor limits?
+2. You add a custom field to Lead. Have you changed the database structure or added metadata?
+3. Which tool would you use to import 20,000 opportunities, and why not the Data Import Wizard?
+4. A Flow updates a field when a lead is saved. Which MVC layer is that?
+5. Name two things to decide before importing a spreadsheet into Salesforce.

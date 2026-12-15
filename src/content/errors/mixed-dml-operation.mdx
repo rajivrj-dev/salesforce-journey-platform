@@ -1,0 +1,41 @@
+## Error message as shown
+
+```text
+MIXED_DML_OPERATION: DML operation on setup object is not permitted after you have updated
+a non-setup object (or vice versa): Group, original object: Account
+```
+
+## What it means
+
+In one transaction, the code changed both a **setup object** (one that affects security, such as User, Group, Group Member or Permission Set Assignment) and a regular **data object** (such as Account). Salesforce doesn't allow both in the same transaction, because security changes must be applied separately.
+
+## Common causes
+
+- A trigger on Account that also creates a User or adds someone to a public group.
+- Onboarding automation that creates a Contact and assigns a permission set in one go.
+- Test classes that insert a User and then insert data, without separating them.
+
+## How to reproduce
+
+```apex
+Account acc = new Account(Name = 'Test');
+insert acc;
+Group g = new Group(Name = 'Test Group');
+insert g; // throws MIXED_DML_OPERATION
+```
+
+## How to fix
+
+1. Move the setup-object change into **asynchronous** Apex (a Queueable or `@future` method), so it runs in its own transaction.
+2. In test classes, wrap one of the operations in `System.runAs(user)`, which separates them.
+3. In flows, put the setup-object step in a separate path that runs asynchronously.
+
+## Architect recommendation
+
+<Callout type="architect">
+Keep security changes (users, groups, permissions) in their own process, separate from business data. Onboarding flows that create users should do it asynchronously, with error handling and a way to retry.
+</Callout>
+
+## Related
+
+- Error: [CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY](/errors/cannot-insert-update-activate-entity)
