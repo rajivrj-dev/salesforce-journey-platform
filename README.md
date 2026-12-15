@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Salesforce Journey Platform
 
-## Getting Started
+Learn Salesforce the way consultants, developers, architects and production support teams actually work: from complete beginner to Architect through real projects, real bugs, production war rooms and architect decision-making.
 
-First, run the development server:
+## Running locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev     # http://localhost:3000
+npm run build   # production build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## How content works
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+All content is MDX, one file per piece, laid out by a fixed template.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Type | Body file | Template |
+| --- | --- | --- |
+| Module | `src/content/modules/<slug>.mdx` | `content-templates/module.mdx` |
+| Error entry | `src/content/errors/<slug>.mdx` | `content-templates/error.mdx` |
+| War room | `src/content/war-rooms/<slug>.mdx` | `content-templates/war-room.mdx` |
+| Decision question | `src/content/decisions/<slug>.mdx` | `content-templates/decision.mdx` |
 
-## Learn More
+To add a piece: copy its template into the right folder, then add an entry (slug, title, summary) to `src/content/registry.ts`. The page, navigation and static route are generated from the registry.
 
-To learn more about Next.js, take a look at the following resources:
+MDX files can use these components without importing them:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `<Callout type="bug|architect|lab|note" title="...">` for real bugs, architect lessons and labs
+- `<DebugFlow title="..." steps={["...", "..."]} />` for step-by-step diagnosis paths
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Stack
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js (App Router), TypeScript, Tailwind CSS, MDX. No backend in v1; deploy to Vercel.
