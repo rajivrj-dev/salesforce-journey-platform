@@ -1,0 +1,237 @@
+## Topics
+
+- Why Salesforce integrates with an ERP and a payment gateway
+- The GlobalMart integration landscape: Salesforce, SAP and PayPal
+- Callouts, Named Credentials, External Credentials and Remote Site Settings
+- OAuth 2.0 client credentials and token caching
+- Synchronous vs asynchronous callouts (Queueable, `@future`, Platform Events)
+- The two transaction rules every integration developer breaks once: no callouts from triggers, no callouts after DML
+- Integration logging that survives a rollback
+- Idempotency, retries and reconciliation
+- Testing callouts with `HttpCalloutMock`
+- Environment safety: sandboxes, endpoints and secrets
+
+## Concept explanation
+
+### Why integrate at all?
+
+Salesforce is where GlobalMart **sells**: Accounts, Opportunities, Products and Orders. But it is not where GlobalMart **runs the business**:
+
+- **SAP (the ERP)** is the system of record for materials, stock, prices, sales orders, invoices and the general ledger. Finance trusts SAP, not Salesforce.
+- **PayPal (the payment gateway)** actually moves money. It is the system of record for whether a customer has paid.
+
+So data must flow between the three. The skill is not "making an HTTP call". It's deciding **who owns each piece of data**, **which direction it flows**, **how fast it needs to arrive**, and **what happens when the call fails halfway**.
+
+### The GlobalMart integration landscape
+
+| Flow | Direction | Trigger | Why |
+| --- | --- | --- | --- |
+| Product to material | Salesforce to SAP | Product created or changed | Sales creates new products; SAP needs a material for each |
+| Material sync | SAP to Salesforce | User clicks "Sync Materials", or a schedule | SAP owns prices and stock |
+| Opportunity to sales order | Salesforce to SAP | Opportunity reaches Closed Won | Fulfilment and invoicing happen in SAP |
+| Order sync | SAP to Salesforce | Button or schedule | Orders created directly in SAP must be visible to sales |
+| Payment | Salesforce to PayPal, then to SAP | Agent clicks "Process Payment" | Take the money, then tell the ERP it was paid |
+| Reconciliation | PayPal to Salesforce | Nightly scheduled job | Prove every payment matches an order, and find those that don't |
+
+The code is organised in layers, a pattern you will see in almost every real project:
+
+1. **Lightning Web Component** (`sapIntegration`, `paymentIntegration`): buttons and a log table.
+2. **Controller** (`SAPIntegrationController`, `PaymentIntegrationController`): thin `@AuraEnabled` methods that call the service and turn exceptions into `AuraHandledException`.
+3. **Service** (`SAPIntegrationService`, `SAPPayPalIntegrationService`): the business logic and the HTTP callouts.
+4. **Config** (`SAPConfig`, `PaymentConfig`): reads a custom metadata record holding base URLs, an "Is Active" switch and a log level.
+5. **OAuth manager** (`SAPOAuthManager`, `PayPalOAuthManager`): gets an access token and caches it in Platform Cache.
+6. **Trigger handler** (`ProductSAPSyncHandler`, `PaymentSyncHandler`): sends records to SAP when they change.
+7. **Log object** (`Integration_Log__c`, `Payment_Log__c`): one row per call, with level, message, record id and timestamp.
+
+### Callouts and where the URL and secret live
+
+A **callout** is Apex calling an external HTTP endpoint:
+
+```apex
+HttpRequest req = new HttpRequest();
+req.setEndpoint('callout:SAP_Credential/api/salesorders');
+req.setMethod('POST');
+req.setHeader('Content-Type', 'application/json');
+req.setBody(JSON.serialize(body));
+req.setTimeout(20000); // milliseconds; the default is 10 seconds
+HttpResponse res = new Http().send(req);
+```
+
+`callout:SAP_Credential` tells Salesforce to use a **Named Credential**. That one line gives you three things:
+
+- **The URL** lives in configuration, not in code, so each sandbox can point at a different SAP system.
+- **Authentication** is handled by Salesforce. In the current model, the Named Credential holds the URL and points to an **External Credential**, which holds the OAuth or API key details. Users or integration users get access to it through a **permission set**.
+- **No Remote Site Setting is needed.** Remote Site Settings are only for code that calls a raw URL.
+
+<Callout type="note" title="What the original project did">
+GlobalMart's first version stored the client id and client secret in a custom metadata type with `protected` set to false, alongside the Named Credential, and also created Remote Site Settings. That works, but the secrets are readable by anyone who can view setup, they're deployed with metadata, and they're copied into every sandbox. See the decision [Where to keep integration secrets](/decisions/where-to-store-integration-secrets).
+</Callout>
+
+### OAuth 2.0 client credentials and token caching
+
+Both SAP and PayPal use OAuth 2.0 **client credentials**: Salesforce sends a client id and secret to a token endpoint and gets back an **access token** that expires (the response says when, in `expires_in`). Each API call sends that token in an `Authorization: Bearer` header.
+
+Asking for a new token on every call is slow and can hit the provider's rate limits, so GlobalMart's `OAuthManager` classes cache the token in **Platform Cache** for an hour. Two lessons hide in that code:
+
+- The cache lifetime is hard-coded to 3,600 seconds instead of following `expires_in`, and a "5 minutes buffer" constant is declared but never used. If the provider's tokens live less than an hour, or a token is revoked, every call fails with `401 Unauthorized` until the cache entry expires.
+- If you use a Named Credential with an External Credential, **Salesforce manages the token for you**. The hand-written token manager is then code you don't need.
+
+### Synchronous vs asynchronous
+
+| Style | When it runs | Callouts allowed? | Good for |
+| --- | --- | --- | --- |
+| Synchronous, from an LWC button | While the user waits | Yes, if no DML happened first | A user action that needs an immediate answer, like "Process Payment" |
+| Synchronous, from a trigger | During the record save | **No** | Nothing. This is the classic mistake |
+| `@future(callout=true)` | Shortly after the transaction commits | Yes | Simple fire-and-forget calls, but no chaining and no complex parameters |
+| Queueable with `Database.AllowsCallouts` | After commit, in its own transaction | Yes | Most "send this record to SAP" work, with retries and chaining |
+| Platform Event plus a subscriber | After the event is published | From a Queueable started by the subscriber | Decoupling, many listeners, events that survive a rollback |
+| Change Data Capture to middleware | Outside Salesforce | Middleware calls SAP | High volume, many systems, enterprise integration platforms |
+
+### Two transaction rules you must know by heart
+
+1. **No callouts from a trigger's own transaction.** A callout holds the database transaction open while waiting for another system. Salesforce refuses: *Callout from triggers are currently not supported.* Move the call to a Queueable.
+2. **No callouts after DML in the same transaction.** Once you have inserted, updated or deleted anything, Salesforce won't let you call out until the transaction commits: *You have uncommitted work pending. Please commit or rollback before calling out.* Do every callout first, then all the DML, or split the work across transactions.
+
+GlobalMart's payment code breaks rule 2: it calls PayPal, updates the order with the payment id (DML), then calls SAP. That third step can never succeed in the same transaction. See [War Room 2](/war-rooms/customers-charged-twice) for what it does in production.
+
+### Logging that survives failure
+
+GlobalMart writes a log record in every `catch` block, then throws an exception. When that exception reaches the LWC, the **whole transaction rolls back, including the log record**. The error that most needed logging is the one that disappears.
+
+Fixes, from simplest to best:
+
+- Return an error result to the LWC instead of throwing, so the transaction (and the log) commits.
+- Publish a **Platform Event** configured to *Publish Immediately*. Immediately published events are delivered even if the transaction rolls back. A trigger on the event writes the log record.
+- Never write a log with DML **before** a callout in the same transaction, or you trigger rule 2 yourself.
+
+### Idempotency, retries and reconciliation
+
+A call is **idempotent** when sending it twice has the same effect as sending it once. Payments are the clearest case where this matters: if a request times out, you don't know whether PayPal charged the customer.
+
+- PayPal's current Orders v2 API accepts a `PayPal-Request-Id` header. Send the same id on a retry and PayPal returns the original result instead of charging again. Use something stable, such as the Salesforce Order id plus an attempt counter you control.
+- GlobalMart's code calls `/v1/payments/payment`, an older API that PayPal has replaced. Part of any real project is noticing deprecated endpoints.
+- **Reconciliation** is the safety net: a scheduled job fetches the day's PayPal transactions, matches them to orders, and logs every mismatch (paid but no order, order marked paid but no payment, amounts that differ). Finance relies on this report, not on the integration being perfect.
+
+### Testing callouts
+
+Apex tests can't call real endpoints. You register a mock:
+
+```apex
+Test.setMock(HttpCalloutMock.class, new SAPIntegrationMock());
+Test.startTest();
+insert product;          // the trigger enqueues a Queueable
+Test.stopTest();         // async work runs here, using the mock
+```
+
+Things GlobalMart's tests get wrong, which you'll fix in the lab:
+
+- They build a custom metadata record in memory (`new SAP_Connection_Setting__mdt(...)`) but never use it. You can't insert custom metadata in a test, and `SAPConfig` queries the real record. In an org without one, the query fails with *List has no rows for assignment to SObject*.
+- The Opportunity test updates the record without `Test.startTest()` and `Test.stopTest()`, so any asynchronous callout never runs before the assertions.
+- No test checks a failure path: a 500 from SAP, a timeout, or an expired token.
+
+### Environment safety
+
+Every sandbox refresh copies production's configuration. If production URLs, secrets and an `Is_Active__c = true` flag live in custom metadata, a fresh sandbox talks to **production SAP and production PayPal**. Protect yourself with:
+
+- Named and External Credentials whose secrets you set separately in each environment.
+- A `SandboxPostCopy` Apex class that switches integrations off and points them at test systems after every refresh.
+- A visible "Integration: OFF / TEST / PRODUCTION" banner in the integration LWC.
+
+See [War Room 3](/war-rooms/sandbox-orders-in-production-erp).
+
+## Real project scenario
+
+**Company:** GlobalMart, a retailer selling online and through a B2B sales team.
+
+**Situation:** Salesforce has been live for a year. Finance still re-types every Closed Won deal into SAP, and the service team takes card payments over the phone through PayPal's website, then emails finance. Mistakes cost GlobalMart about 40 hours of manual reconciliation a month.
+
+**Your brief as the integration developer:**
+
+1. When an Opportunity is Closed Won, create a sales order in SAP and store the SAP order number on the Opportunity.
+2. Keep products and materials in step in both directions without creating an infinite loop.
+3. Let a service agent take a PayPal payment from the Order page, and tell SAP the order is paid.
+4. Run a nightly reconciliation between PayPal and Salesforce orders.
+5. Make sure no sandbox can ever reach production SAP or PayPal.
+
+The first developer's code is in production and mostly works. Your job, across this module, the scenarios and the war rooms, is to find out where it doesn't.
+
+## Lab
+
+<Callout type="lab" title="Build a safe outbound sync in a Developer Edition org">
+You don't need SAP or PayPal. Use a free request-capturing service (any public "webhook tester" site) as the fake ERP.
+
+1. Create an **External Credential** (authentication protocol: *No Authentication* is fine for the lab) and a **Named Credential** called `Fake_ERP` pointing at your test URL. Give yourself access through a permission set.
+2. Add a text field `ERP_Material_Id__c` to Product.
+3. Write a **Queueable** class `ProductErpSyncJob` that implements `Database.AllowsCallouts`, takes a list of Product ids, sends them in **one** callout, and writes the returned ids back.
+4. Write a Product trigger that, on insert or when Name, ProductCode, Description or IsActive change, enqueues **one** job for all the changed records.
+5. Load 200 products with Data Import Wizard. Check the request service: you should see **one** request, not 200.
+6. Write a test with an `HttpCalloutMock` that returns a JSON body, and assert the field is set after `Test.stopTest()`.
+7. Add a second mock that returns a 500, and assert a log record exists after the failure.
+
+**Expected result:** bulk loads cause one callout per batch, saves never fail because SAP is down, and every failure leaves a log.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Callout from a trigger">
+**Symptom:** saving any Product fails with *Callout from triggers are currently not supported*, or (after someone wrapped it in try/catch) saves succeed and nothing reaches SAP.
+
+**Root cause:** `ProductSAPSyncHandler` calls `SAPIntegrationService.syncProductToSAP` directly, inside the trigger's transaction.
+
+**Fix:** enqueue a Queueable that sends the whole batch. See the [error entry](/errors/callout-from-trigger) and [War Room 4](/war-rooms/products-stopped-syncing).
+</Callout>
+
+<Callout type="bug" title="Callout after DML">
+**Symptom:** *You have uncommitted work pending. Please commit or rollback before calling out* when processing a payment.
+
+**Root cause:** the service updates the Order with the PayPal payment id, then calls SAP in the same transaction.
+
+**Fix:** do both callouts first and the DML last, or commit the payment and notify SAP from a Queueable. See the [error entry](/errors/uncommitted-work-pending).
+</Callout>
+
+<Callout type="bug" title="Ping-pong sync">
+**Symptom:** after "Sync Materials from SAP", hundreds of products are immediately sent back to SAP, and SAP's change log shows every material edited twice.
+
+**Root cause:** updating Products from SAP fires the Product trigger, which sends them to SAP. The static `isRecursive` flag only protects the handler from itself, not from the material sync.
+
+**Fix:** mark inbound updates (for example a static flag set by the inbound sync, or a "Last Synced From" field) and skip outbound sync for them. Only send fields Salesforce owns.
+</Callout>
+
+<Callout type="bug" title="The LWC shows [object Object]">
+**Symptom:** when a sync fails, the red alert shows *[object Object]*, and sometimes the toast itself throws.
+
+**Root cause:** the template renders `{error}`, which is the whole error object, and the toast reads `error.body.message`, which doesn't exist for every kind of error.
+
+**Fix:** reduce errors to a string with a helper that handles `body.message`, `body.pageErrors` and network errors, and render that.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When an integration call fails, check in this order" steps={["Read the integration log for the record (and notice if it is missing: that means a rollback)", "Reproduce with a debug log and find the CALLOUT_REQUEST and CALLOUT_RESPONSE lines", "Status code: 401/403 is auth, 404 is URL or path, 4xx is your payload, 5xx or timeout is the other system", "Check the Named Credential, External Credential and the permission set that grants it", "Check transaction context: trigger, DML before the callout, callout count", "Check the other system's logs with the request time and correlation id"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+An integration is a contract between systems that fail independently. Design for failure first:
+
+- **Decide the owner of every field.** SAP owns price and stock; Salesforce owns the sales stage; PayPal owns "paid". Only the owner writes it.
+- **Never make a user's save depend on another system being up.** Save locally, send asynchronously, retry, and show the sync status on the record.
+- **Make every write idempotent** and keep a correlation id on both sides.
+- **Reconcile.** Assume messages get lost, and build the report that finds them.
+- **Keep configuration per environment** and make "which system am I talking to?" impossible to get wrong.
+
+Point-to-point Apex is fine for two or three flows. When GlobalMart adds a warehouse system, a tax engine and an e-commerce site, the conversation moves to middleware (MuleSoft or another integration platform) and event-driven patterns. Knowing when to make that move is architect work.
+</Callout>
+
+## Quick quiz
+
+1. Why can't a trigger make a callout directly, and what do you use instead?
+2. What does *You have uncommitted work pending* mean, and how do you reorder the code to avoid it?
+3. What does a Named Credential give you that a Remote Site Setting doesn't?
+4. A payment request times out. How do you retry it without charging the customer twice?
+5. Why can a log record written in a `catch` block disappear?
+6. Products synced from SAP are immediately sent back to SAP. What is happening, and how do you stop it?
+7. Why is storing a client secret in a non-protected custom metadata type risky?
+8. What should happen to integrations right after a sandbox refresh?
+
+Practise with the [scenario questions](/scenarios), from beginner to expert.

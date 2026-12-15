@@ -16,6 +16,7 @@ const nav = [
   { href: "/path", label: "Learning path" },
   { href: "/errors", label: "Error Encyclopedia" },
   { href: "/war-rooms", label: "War Rooms" },
+  { href: "/scenarios", label: "Scenarios" },
   { href: "/decisions", label: "Decisions" },
 ];
 

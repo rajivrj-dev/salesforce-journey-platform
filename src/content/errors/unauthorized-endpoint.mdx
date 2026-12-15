@@ -1,0 +1,44 @@
+## Error message as shown
+
+```text
+System.CalloutException: Unauthorized endpoint, please check Setup->Security->Remote site settings.
+endpoint = https://erp-qa.globalmart.example/api/orders
+```
+
+## What it means
+
+Apex called a URL directly, and that URL's host is neither in a Remote Site Setting nor reached through a Named Credential. Salesforce blocks calls to hosts it hasn't been told to trust.
+
+## Common causes
+
+- The code builds the URL from a custom metadata or custom setting value (`SAP_Base_URL__c + '/api/orders'`), and someone changed that value to a new host without adding a Remote Site Setting.
+- A new sandbox points at a QA system, but only the production host was added as a Remote Site Setting.
+- The Remote Site Setting exists but is inactive, or uses `http` while the code calls `https`.
+
+## How to reproduce
+
+1. In Setup, make sure no Remote Site Setting or Named Credential covers `https://example.org`.
+2. Run in Anonymous Apex:
+
+```apex
+HttpRequest req = new HttpRequest();
+req.setEndpoint('https://example.org/');
+req.setMethod('GET');
+new Http().send(req);
+```
+
+## How to fix
+
+1. Best: switch the code to a **Named Credential** (`callout:SAP_Credential/api/orders`). Named Credentials don't need Remote Site Settings, and each environment can point at its own host.
+2. Quick: add a Remote Site Setting for the exact protocol and host, and make sure it's active.
+3. Check what URL the code actually built: the full endpoint is in the error message and in the debug log's `CALLOUT_REQUEST` line.
+
+## Architect recommendation
+
+<Callout type="architect">
+Don't keep endpoint URLs in code or in deployable metadata that gets copied between environments. Named Credentials keep the URL in one place per org and remove the need for Remote Site Settings. If you see both a Named Credential and a Remote Site Setting for the same host, the code is probably bypassing the Named Credential somewhere.
+</Callout>
+
+## Related
+
+- Decision: [Where to keep integration secrets](/decisions/where-to-store-integration-secrets)

@@ -1,0 +1,49 @@
+## Error message as shown
+
+```text
+System.CalloutException: Callout from triggers are currently not supported.
+Class.SAPIntegrationService.makeCallout: line 88, column 1
+Class.SAPIntegrationService.syncProductToSAP: line 41, column 1
+Class.ProductSAPSyncHandler.handleAfterInsertUpdate: line 19, column 1
+Trigger.ProductTrigger: line 3, column 1
+```
+
+## What it means
+
+Code running inside a trigger tried to call an external system. A trigger runs while the record is being saved, and Salesforce won't hold that database transaction open while it waits for SAP or any other system to answer.
+
+## Common causes
+
+- A trigger handler that calls an integration service directly, as GlobalMart's `ProductSAPSyncHandler` does.
+- A record-triggered flow calling an Apex action that makes a callout, in the synchronous (non-async) path.
+- A "helper" method that is safe from a button but is later reused from a trigger.
+
+## How to reproduce
+
+```apex
+trigger ProductTrigger on Product2 (after insert) {
+    HttpRequest req = new HttpRequest();
+    req.setEndpoint('callout:Fake_ERP/materials');
+    req.setMethod('POST');
+    new Http().send(req); // fails when any Product is inserted
+}
+```
+
+## How to fix
+
+1. Move the callout into a **Queueable** class that implements `Database.AllowsCallouts`, and enqueue it from the trigger with the ids of the changed records.
+2. Send the records in **one** request per batch, not one request per record, so a 200-record data load makes one callout.
+3. For a flow, use an **asynchronous path** on the record-triggered flow for the Apex action.
+4. Never "fix" it by wrapping the call in try/catch and swallowing the exception. The save then succeeds, but nothing reaches the other system. See [War Room 4](/war-rooms/products-stopped-syncing).
+
+## Architect recommendation
+
+<Callout type="architect">
+A user's save should never depend on another system being available. Save in Salesforce first, then sync asynchronously, record the sync status on the record (Pending, Synced, Failed) and retry failures. For high volumes or many target systems, publish Platform Events or use Change Data Capture and let middleware deliver the data.
+</Callout>
+
+## Related
+
+- Module: [ERP and Payment Integration](/path/platform-developer-2/erp-payment-integration)
+- Error: [You have uncommitted work pending](/errors/uncommitted-work-pending)
+- Decision: [Sending product changes to the ERP](/decisions/sync-products-to-erp)
