@@ -74,7 +74,7 @@ export const errors: ErrorEntry[] = [
 ];
 
 export const warRooms: WarRoom[] = [
-  { slug: "cant-create-opportunities", number: 1, title: "Users can't create Opportunities", summary: "Sales is blocked on the last day of the quarter. Find the cause." },
+  { slug: "cant-create-opportunities", number: 1, title: "Users can't create Opportunities", summary: "Sales is blocked in the last week of the quarter. Find the cause." },
 ];
 
 export const decisions: Decision[] = [
