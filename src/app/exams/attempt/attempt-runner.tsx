@@ -323,7 +323,7 @@ function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
             ? "The attempt wasn't submitted before the timer ran out, so it counts as a fail."
             : result.passed
               ? `You earned ${XP.exam} XP${signedIn ? " and the exam now counts toward your level badge and rank" : ""}.`
-              : "Review the explanations below, revisit your weakest topics, then try again after a short cooldown."}
+              : "Your weakest topics are below. Right answers stay hidden until you pass, so revisit those modules, then try again after a short cooldown."}
         </p>
       </header>
 
@@ -356,7 +356,7 @@ function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
       ) : (
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ink-900">Answers and explanations</h2>
+          <h2 className="text-lg font-semibold text-ink-900">{result.passed ? "Answers and explanations" : "Your answers"}</h2>
           <label className="flex items-center gap-2 text-sm text-ink-500">
             <input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} /> Only show mistakes
           </label>
@@ -397,6 +397,11 @@ function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
                   );
                 })}
               </ul>
+              {r.correct === -1 && (
+                <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  The right answer unlocks when you pass this exam. Topic: {q.topics.join(", ") || "General"}.
+                </p>
+              )}
               {r.takeaway && (
                 <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
                   <strong>Remember:</strong> {r.takeaway}

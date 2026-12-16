@@ -180,7 +180,7 @@ export type AttemptResult = {
     id: string;
     /** Shown-order index the learner picked, or null. */
     picked: number | null;
-    /** Shown-order index of the right answer. */
+    /** Shown-order index of the right answer; -1 when held back (wrong answer in a failed attempt). */
     correct: number;
     /** Explanations in shown order. */
     explanations: string[];
@@ -242,12 +242,15 @@ function resultFor(a: AttemptRow): AttemptResult | null {
       if (picked === correct) s.correct++;
       topics.set(t, s);
     }
+    // After a fail, a wrong answer shows as wrong but the right option stays secret,
+    // so the small exam pools can't be memorised from one attempt to the next.
+    const reveal = Boolean(a.passed) || picked === correct;
     return {
       id: aq.id,
       picked,
-      correct,
-      explanations: q ? aq.order.map((orig) => q.choices[orig].explanation) : [],
-      takeaway: q?.takeaway ?? "",
+      correct: reveal ? correct : -1,
+      explanations: q && reveal ? aq.order.map((orig) => q.choices[orig].explanation) : [],
+      takeaway: reveal ? (q?.takeaway ?? "") : "",
     };
   });
   return {
