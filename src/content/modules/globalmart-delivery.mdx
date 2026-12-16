@@ -1,0 +1,108 @@
+## Topics
+
+- Planning releases and sprints
+- Building in parallel: environments, branches and integration
+- Testing: unit, system, integration, UAT, performance, regression
+- Data migration rehearsals
+- Cutover and go-live
+- Hypercare and handover to support
+
+## Concept explanation
+
+### From design to delivery
+
+With the solution design agreed, the GlobalMart programme runs in **two-week sprints** across three teams: Service, Franchise Portal and Integration. Each sprint delivers tested stories to a shared integration sandbox; every month a release goes to UAT.
+
+<Mermaid caption="Nine months at a glance" chart={`gantt
+  title GlobalMart Phase 1
+  dateFormat  YYYY-MM-DD
+  section Discovery and design
+  Discovery           :d1, 2027-01-04, 6w
+  Solution design     :d2, after d1, 4w
+  section Build
+  Sprints 1 to 8      :b1, after d2, 16w
+  section Test
+  System and integration test :t1, 2027-05-03, 12w
+  UAT                 :t2, after b1, 4w
+  Performance test    :t3, after b1, 2w
+  section Go-live
+  Migration rehearsals :m1, 2027-07-05, 6w
+  Cutover             :milestone, c1, 2027-09-04, 0d
+  Hypercare           :h1, 2027-09-06, 4w`} />
+
+### Testing layers
+
+| Layer | Who | Proves |
+| --- | --- | --- |
+| Apex unit tests | Developers | Code behaves, including bulk and error cases |
+| System test | QA | Stories meet acceptance criteria |
+| Integration test | QA + other system teams | End-to-end flows with SAP, payments, warehouse |
+| UAT | Business users | The solution works for real work |
+| Performance | Architects, QA | NFRs hold at peak volumes (Full Copy sandbox) |
+| Regression | Automated where possible | Nothing that worked before broke |
+
+### Data migration
+
+Migrations are rehearsed **at least three times** in a Full Copy sandbox, with timings, reconciliation reports and sign-off by data owners. Each rehearsal improves scripts and shortens the cutover window.
+
+### Cutover and go-live
+
+The cutover plan is a minute-by-minute runbook for the go-live weekend, with go/no-go checkpoints and a rollback plan.
+
+<DeepDive slug="go-live-cutover-plan" />
+
+### Hypercare
+
+For 2 to 6 weeks after go-live, the project team supports users directly, fixes defects quickly, watches integrations and limits, and gradually hands over to the support team with runbooks and knowledge articles.
+
+## Real project scenario
+
+**Situation:** it's week 30. UAT is finishing with 14 open defects (2 high), the final migration rehearsal took 31 hours against a 24-hour window, and the payment team wants to deploy a gateway upgrade the same weekend as go-live.
+
+**Your task:** decide and justify: go or no-go for the planned date; how to cut migration time (parallel loads, deferred sharing, bypassing automation, pre-loading history); what to do with the payment upgrade; which defects must be fixed before go-live and which can wait; and the hypercare plan.
+
+## Lab
+
+<Callout type="lab" title="Write a mini cutover runbook">
+1. Using the deep dive's template, write a cutover plan for deploying the Level 2 trigger and handler you built, plus loading 1,000 Orders with Data Loader.
+2. Include: pre-checks, freeze, backups, deployment, data load, smoke tests, go/no-go point and rollback steps.
+3. Rehearse it in a sandbox and time every step.
+4. Update the runbook with what actually happened.
+
+**Expected result:** a runbook someone else could follow at 2 a.m.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Go-live with a migration that was never rehearsed end to end">
+**Symptom:** on go-live night, order lines fail to load because a validation rule added in UAT rejects legacy data.
+
+**Root cause:** the last full rehearsal ran before that rule was deployed.
+
+**Fix:** freeze configuration before the final rehearsal, and rehearse with the exact release going to production.
+</Callout>
+
+<Callout type="bug" title="Everyone goes on holiday after go-live">
+**Symptom:** week one brings 300 tickets and nobody on the project team is available.
+
+**Root cause:** no hypercare plan.
+
+**Fix:** a staffed hypercare rota, daily defect triage, and exit criteria for handing over to support.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="Go / no-go checklist" steps={["All critical and high defects closed or accepted with workarounds", "UAT signed off by business owners", "Performance tests met the NFRs", "Final migration rehearsal within the window and reconciled", "Rollback plan tested, support and hypercare staffed"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Go-live isn't the finish line; it's the moment real users start finding what you missed. The projects that succeed are the ones that rehearsed, measured and planned for the first month of real life as carefully as the build.
+</Callout>
+
+## Quick quiz
+
+1. Why rehearse a migration several times?
+2. What's the difference between system testing and UAT?
+3. What does a go/no-go checkpoint decide?
+4. What should hypercare exit criteria include?

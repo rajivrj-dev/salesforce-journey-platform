@@ -1,0 +1,70 @@
+## Why it exists
+
+Large companies rarely start with one plan. Regions buy their own Salesforce, acquisitions bring their own orgs, and a new business line wants "a clean start". Eventually someone asks: **should we be on one org or several?** The answer shapes integration, licences, reporting and team structure for years, and reversing it (merging orgs) is one of the most expensive projects in the Salesforce world.
+
+## Mental model
+
+<Compare
+  left={{ title: "Single org: one house", points: ["One customer view, shared reports", "Shared processes and data model", "One set of limits for everyone", "Teams must agree on standards and releases", "Changes by one team can affect others"] }}
+  right={{ title: "Multi-org: several houses", points: ["Autonomy per business or region", "Isolation of data, limits and releases", "Customer view needs integration", "Duplicated effort and licences", "Harder cross-business reporting"] }}
+/>
+
+<Mermaid caption="Key questions that point one way or the other" chart={`flowchart TD
+  A{Do the businesses share customers?} -->|Mostly yes| B{Are processes broadly similar?}
+  A -->|Rarely| M[Lean multi-org]
+  B -->|Yes| S[Lean single org]
+  B -->|Very different| C{Must data be isolated by law or contract?}
+  C -->|Yes| M
+  C -->|No| D{Can teams accept shared governance?}
+  D -->|Yes| S
+  D -->|No| M`} />
+
+## Factors to weigh
+
+| Factor | Points to single org | Points to multi-org |
+| --- | --- | --- |
+| Customer overlap | High: one view needed | Low |
+| Process similarity | Similar sales and service models | Fundamentally different |
+| Data isolation | Sharing model is enough | Legal or contractual separation, different regions |
+| Scale | Comfortably within limits | Near limits on objects, data, API calls |
+| Release cadence | Teams can share a calendar | Teams need independent release cycles |
+| Organisation | Central IT and design authority | Autonomous business units |
+| Budget | Avoids duplicate licences and integration | Accepts extra cost for autonomy |
+
+## Hybrid approaches
+
+- **Hub and spoke**: a central org holds the master customer record; spoke orgs run specialised processes and sync with the hub.
+- **Single org with strong separation**: record types, separate apps, business-unit sharing and permission set groups per unit.
+- **Data Cloud / customer data platform** above several orgs to build a unified profile without merging the orgs themselves.
+
+## When NOT to merge orgs
+
+<Callout type="bug" title="Merging because 'one org is best practice'">
+Merging two heavily customised orgs with different processes and little customer overlap can cost years and gain little. Merge for business outcomes (single customer view, shared processes), not tidiness.
+</Callout>
+
+<Callout type="bug" title="A new org for every new team">
+Spinning up orgs for convenience creates islands that later need expensive integration to answer "who are our customers?".
+</Callout>
+
+## Interview questions
+
+<Reveal label="What are the main drivers for a multi-org strategy?">
+Little customer overlap, very different processes, legal or regional data isolation, scale beyond one org's limits, and business units that need independent release cycles and governance.
+</Reveal>
+
+<Reveal label="How can you provide a single customer view across several orgs?">
+Through integration to a hub org or master data management system, Salesforce-to-Salesforce style syncs via APIs or middleware, or a customer data platform such as Data Cloud that unifies profiles from multiple orgs.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="GlobalMart (retail) acquires a B2B industrial supplier. They share almost no customers, sell very differently, and the supplier is in a regulated sector. What do you recommend initially?"
+  choices={[
+    { label: "Keep separate orgs, integrate only where there's real shared value (finance, identity)", verdict: "best", explanation: "Low overlap, different processes and regulatory isolation all point to multi-org." },
+    { label: "Merge the supplier into GlobalMart's org immediately", verdict: "wrong", explanation: "High cost and risk with little shared value, and possible compliance problems." },
+    { label: "Build a new org for both", verdict: "wrong", explanation: "Re-implements two working businesses for no clear benefit." },
+    { label: "Decide after a discovery on overlap and future plans", verdict: "possible", explanation: "Sensible if the strategy might change, for example cross-selling plans. Start separate meanwhile." }
+  ]}
+/>
