@@ -49,9 +49,9 @@ The QA lead says "but sandbox emails are switched off after a refresh". The admi
       explanation: "Then QA can't test the Flow they were asked to test, and any other alert or Apex email still goes out if deliverability is on.",
     },
     {
-      label: "Mask customer emails after each refresh and keep deliverability on System email only",
+      label: "Mask customer emails after each refresh, and only then switch deliverability to All email",
       verdict: "best",
-      explanation: "Masking (with Data Mask or a post-refresh script) means even a wrong deliverability setting reaches nobody real. QA tests email using their own test Contacts with their own addresses.",
+      explanation: "Masking (with Data Mask or a post-refresh script) first means that when email is switched on, it reaches nobody real. QA tests email using their own test Contacts with their own addresses.",
     },
     {
       label: "Use Developer sandboxes for all email testing, because they never contain real records",

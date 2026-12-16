@@ -70,8 +70,15 @@ if (res.getStatusCode() == 200) {
       summary: "Parse the body and map each documented decision. Build mocks from the provider's documented examples or recorded sandbox responses: approved, declined, referred, malformed body, timeout. Have someone other than the code's author (or a separate prompt fed with the API docs only) write the contract tests.",
       code: {
         lang: "apex",
-        source: `Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(res.getBody());
-String decision = res.getStatusCode() == 200 ? (String) body.get('decision') : null;
+        source: `String decision;
+if (res.getStatusCode() == 200) {
+  try {
+    Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(res.getBody());
+    decision = (String) body.get('decision');
+  } catch (Exception e) {
+    decision = null;   // malformed body: log it, then fall through to Review
+  }
+}
 order.Credit_Status__c = decision == 'APPROVED' ? 'Approved'
   : decision == 'DECLINED' ? 'Declined'
   : 'Review';   // unknown or missing decision never auto-approves`,

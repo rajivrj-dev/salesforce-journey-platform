@@ -4,7 +4,7 @@ export const lab: LabBody = {
   slug: "agent-retry-loop-cost",
   context: `Monday 09:20. GlobalMart's order-status agent is slow: average reply time went from 4 seconds to 31, many chats time out, and the AI usage bill for the weekend is six times normal.
 
-Nothing was deployed. On Friday the warehouse system changed order numbers from \`GM-55102\` to \`GM-055102\`. You open a slow session in Agentforce Observability.`,
+Nothing was deployed. On Friday the warehouse system renumbered orders from \`GM-55102\` to \`GM-055102\`, and Salesforce now stores the new format. Customers' confirmation emails still show the old one. You open a slow session in Agentforce Observability.`,
   evidence: [
     {
       kind: "steps",
@@ -13,7 +13,7 @@ Nothing was deployed. On Friday the warehouse system changed order numbers from 
         "Action: Get Order Status (orderNumber: GM-55102) → \"Error: something went wrong\"",
         "Action: Get Order Status (orderNumber: GM55102) → \"Error: something went wrong\"",
         "Action: Get Order Status (orderNumber: 55102) → \"Error: something went wrong\"",
-        "Action: Get Order Status (orderNumber: GM-055102) → \"Error: something went wrong\"",
+        "Action: Get Order Status (orderNumber: gm-55102) → \"Error: something went wrong\"",
         "… 7 more calls with other variations …",
         "Session timed out",
       ],

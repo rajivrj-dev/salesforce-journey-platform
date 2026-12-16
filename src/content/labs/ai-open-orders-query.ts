@@ -34,7 +34,7 @@ Consider an indexed filter or contact salesforce.com about custom indexing.`,
       rows: [
         ["Account__c", "Yes (lookup)", "Most accounts have under 200 orders"],
         ["Status__c", "No", "88% of rows are Closed"],
-        ["Notes__c", "No", "Long text area"],
+        ["Notes__c", "No", "Text (255)"],
         ["CreatedDate", "Yes (standard)", ""],
       ],
     },

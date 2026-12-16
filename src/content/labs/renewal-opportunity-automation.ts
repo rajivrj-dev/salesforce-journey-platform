@@ -66,7 +66,7 @@ You are the only admin. A developer on another team offers to "just write a trig
       "Building in retired tools means a migration project later, and mixing tools on one object makes the order of execution hard to predict.",
     ],
     saferDesign: {
-      summary: "Record-triggered Flow on Opportunity, after save, on update. Entry conditions: StageName = Closed Won AND Type = Contract, run 'only when a record is updated to meet the condition requirements'. Create Records: Opportunity with AccountId, OwnerId, Type = Renewal and CloseDate = ADDMONTHS(CloseDate, 11). Add a fault path that emails the admin.",
+      summary: "Record-triggered Flow on Opportunity, after save, when a record is created or updated. Entry conditions: StageName = Closed Won AND Type is Contract or Renewal (so each renewal creates next year's), run 'only when a record is updated to meet the condition requirements'. Create Records: Opportunity with Name (Account name + next year + ' Renewal'), StageName = the first open stage, AccountId, OwnerId, Type = Renewal and CloseDate = ADDMONTHS(CloseDate, 11). Add a fault path that emails the admin.",
     },
     tradeoffs: [
       "Flow is maintainable by admins, but complex Flows get hard to read. Split big logic into subflows.",
