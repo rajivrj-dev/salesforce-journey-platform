@@ -265,9 +265,11 @@ export async function updateAnswer(userId: string, id: string, input: { body?: u
   must(checkBody(body));
   const admin = await isAdmin(userId);
   await getDb().transaction(async (tx) => {
-    const { a } = await loadAnswer(tx, id);
+    const { a, p } = await loadAnswer(tx, id);
     if (a.authorId !== userId && !admin) fail(403, "You can only edit your own answers.");
     if (a.approved && !admin) fail(409, "Approved solutions are locked.");
+    // Closing reveals every solution, so later edits could copy a winning one.
+    if (p.kind === "challenge" && p.status === "closed" && !admin) fail(409, "This challenge is closed, so solutions are locked.");
     await checkLinks(tx, a.authorId, body);
     await tx.update(answer).set({ body, updatedAt: new Date() }).where(eq(answer.id, id));
   });
