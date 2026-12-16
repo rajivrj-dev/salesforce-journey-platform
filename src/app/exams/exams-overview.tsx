@@ -41,7 +41,7 @@ export default function ExamsOverview() {
     setError(null);
     const res = await fetch(`/api/exams/${level}/start`, { method: "POST" });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
-    if (res.ok && body.id) router.push(`/exams/attempt/${body.id}`);
+    if (res.ok && body.id) router.push(`/exams/attempt?id=${body.id}`);
     else {
       setBusy(null);
       setError(body.message ?? "Couldn't start the exam.");
@@ -115,7 +115,7 @@ export default function ExamsOverview() {
                 {!exams ? (
                   <span className="text-sm text-ink-500">{signedIn ? "Loading…" : ""}</span>
                 ) : s?.openAttemptId ? (
-                  <Link href={`/exams/attempt/${s.openAttemptId}`} className="inline-block rounded-full bg-gold-400 px-5 py-2.5 text-sm font-semibold text-ink-900">
+                  <Link href={`/exams/attempt?id=${s.openAttemptId}`} className="inline-block rounded-full bg-gold-400 px-5 py-2.5 text-sm font-semibold text-ink-900">
                     Resume attempt (timer is running)
                   </Link>
                 ) : !s?.available ? (
@@ -136,7 +136,7 @@ export default function ExamsOverview() {
                 <ul className="mt-5 divide-y divide-ink-100 border-t border-ink-100 text-sm">
                   {s.history.map((h) => (
                     <li key={h.id}>
-                      <Link href={`/exams/attempt/${h.id}`} className="flex items-center justify-between py-2 hover:text-brand-700">
+                      <Link href={`/exams/attempt?id=${h.id}`} className="flex items-center justify-between py-2 hover:text-brand-700">
                         <span className="text-ink-500">{when(h.startedAt)}</span>
                         <span className={`font-semibold tabular-nums ${h.passed ? "text-emerald-700" : "text-red-600"}`}>
                           {h.late ? "Time ran out" : `${h.pct}%`} · Review →

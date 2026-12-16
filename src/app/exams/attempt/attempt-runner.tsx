@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { levels } from "@/content/registry";
 import { useProgress } from "@/components/progress-provider";
@@ -38,6 +38,8 @@ type Attempt = {
   passPct: number;
   questions: PublicQuestion[];
   result: Result | null;
+  /** Server clock minus device clock, measured when loaded, so a wrong device clock can't stretch the timer. */
+  offsetMs?: number;
 };
 
 const letter = (i: number) => String.fromCharCode(65 + i);
@@ -54,7 +56,7 @@ function readSaved(id: string, n: number): { answers: (number | null)[]; flags: 
 }
 
 export default function AttemptRunner() {
-  const { id } = useParams<{ id: string }>();
+  const id = useSearchParams().get("id") ?? "";
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +65,7 @@ export default function AttemptRunner() {
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(body.message ?? "Couldn't load this attempt.");
-        setAttempt(body);
+        setAttempt({ ...body, offsetMs: new Date(body.serverNow).getTime() - Date.now() });
       })
       .catch((e: Error) => setError(e.message));
   }, [id]);
@@ -82,25 +84,18 @@ export default function AttemptRunner() {
 
 function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt) => void }) {
   const n = attempt.questions.length;
-  const [answers, setAnswers] = useState<(number | null)[]>(() => Array(n).fill(null));
-  const [flags, setFlags] = useState<boolean[]>(() => Array(n).fill(false));
+  // Restored from this browser after a refresh.
+  const [answers, setAnswers] = useState<(number | null)[]>(() => readSaved(attempt.id, n).answers);
+  const [flags, setFlags] = useState<boolean[]>(() => readSaved(attempt.id, n).flags);
   const [current, setCurrent] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // Server clock offset, so a wrong device clock can't stretch the timer.
-  const offset = useRef(new Date(attempt.serverNow).getTime() - Date.now());
+  const offset = attempt.offsetMs ?? 0;
   const deadline = new Date(attempt.expiresAt).getTime();
-  const [left, setLeft] = useState(() => Math.max(0, deadline - (Date.now() + offset.current)));
+  const [left, setLeft] = useState<number | null>(null);
   const submitted = useRef(false);
   const lvl = levels.find((l) => l.slug === attempt.level);
-
-  // Restore answers after a refresh.
-  useEffect(() => {
-    const saved = readSaved(attempt.id, n);
-    setAnswers(saved.answers);
-    setFlags(saved.flags);
-  }, [attempt.id, n]);
 
   useEffect(() => {
     localStorage.setItem(storeKey(attempt.id), JSON.stringify({ answers, flags }));
@@ -130,13 +125,14 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
   }, [answers, attempt.id, onGraded]);
 
   useEffect(() => {
-    const t = setInterval(() => {
-      const ms = Math.max(0, deadline - (Date.now() + offset.current));
+    const tick = () => {
+      const ms = Math.max(0, deadline - (Date.now() + offset));
       setLeft(ms);
       if (ms === 0) void submit();
-    }, 500);
+    };
+    const t = setInterval(tick, 500);
     return () => clearInterval(t);
-  }, [deadline, submit]);
+  }, [deadline, offset, submit]);
 
   // Warn before leaving mid-exam.
   useEffect(() => {
@@ -149,9 +145,9 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
 
   const q = attempt.questions[current];
   const answered = answers.filter((a) => a !== null).length;
-  const mins = Math.floor(left / 60000);
-  const secs = Math.floor((left % 60000) / 1000);
-  const low = left < 120_000;
+  const mins = left === null ? null : Math.floor(left / 60000);
+  const secs = left === null ? null : Math.floor((left % 60000) / 1000);
+  const low = left !== null && left < 120_000;
 
   return (
     <div className="space-y-6">
@@ -167,7 +163,7 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
           aria-live="off"
           aria-label="Time left"
         >
-          {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
+          {mins === null ? "--:--" : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`}
         </p>
       </div>
 
