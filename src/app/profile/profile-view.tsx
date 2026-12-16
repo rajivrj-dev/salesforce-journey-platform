@@ -46,9 +46,10 @@ export default function ProfileView() {
           Career ladder
         </h2>
         <div className="h-2 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-100">
-          <div className="h-full rounded-full bg-brand-600" style={{ width: `${p.toNext * 100}%` }} />
+          <div className={`h-full rounded-full ${p.examGate !== null ? "bg-gold-500" : "bg-brand-600"}`} style={{ width: `${p.toNext * 100}%` }} />
         </div>
         <p className="mt-2 text-sm text-ink-500 dark:text-ink-500">
+          {p.examGate !== null && <span aria-hidden>🔒 </span>}
           {nextRankHint(p)}
         </p>
         <ol className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">

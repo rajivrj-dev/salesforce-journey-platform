@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { JourneyLevel } from "./types";
 import { useProgress } from "@/lib/progress";
+import { nextRankHint } from "@/lib/gamification";
 
 const CampusScene = dynamic(() => import("./campus-scene"), {
   ssr: false,
@@ -73,12 +74,12 @@ export default function JourneyExplorer({ levels }: { levels: JourneyLevel[] }) 
           <div className="w-48">
             <div className="flex justify-between text-[11px] text-ink-500">
               <span className="font-semibold text-ink-900">{p.rank.name}</span>
-              <span>
-                {p.xp} / {p.next?.xp ?? p.xp} XP
+              <span title={nextRankHint(p)}>
+                {p.examGate !== null ? `🔒 Level ${p.examGate} exam` : `${p.xp} / ${p.next?.xp ?? p.xp} XP`}
               </span>
             </div>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-ink-100">
-              <div className="h-full rounded-full bg-gradient-to-r from-brand-600 to-gold-400 transition-[width] duration-700" style={{ width: `${p.toNext * 100}%` }} />
+              <div className={`h-full rounded-full transition-[width] duration-700 ${p.examGate !== null ? "bg-gold-500" : "bg-gradient-to-r from-brand-600 to-gold-400"}`} style={{ width: `${p.toNext * 100}%` }} />
             </div>
           </div>
           {webgl && (

@@ -20,7 +20,7 @@ export function ProgressChip() {
       <span className="hidden flex-col leading-tight sm:flex">
         <span className="text-xs font-semibold text-ink-900">{p.rank.name}</span>
         <span className="mt-0.5 h-1 w-16 overflow-hidden rounded-full bg-ink-100">
-          <span className="block h-full rounded-full bg-brand-600 transition-[width] duration-700" style={{ width: `${Math.round(p.toNext * 100)}%` }} />
+          <span className={`block h-full rounded-full transition-[width] duration-700 ${p.examGate !== null ? "bg-gold-500" : "bg-brand-600"}`} style={{ width: `${Math.round(p.toNext * 100)}%` }} />
         </span>
       </span>
       <span className="text-xs font-semibold tabular-nums text-brand-700">{p.xp} XP</span>
