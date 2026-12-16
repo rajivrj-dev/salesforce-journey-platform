@@ -1,3 +1,4 @@
+import CompleteButton from "@/components/complete-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,6 +33,7 @@ export default async function DetailPage({ params }: Props) {
       <div className="prose prose-zinc max-w-none dark:prose-invert">
         <Body />
       </div>
+      <CompleteButton id={`scenario:${item.slug}`} />
     </article>
   );
 }

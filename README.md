@@ -34,3 +34,21 @@ MDX files can use these components without importing them:
 ## Stack
 
 Next.js (App Router), TypeScript, Tailwind CSS, MDX. No backend in v1; deploy to Vercel.
+
+## Accounts, XP, badges and the leaderboard
+
+- **Auth:** [Better Auth](https://www.better-auth.com) (email + password; Google and GitHub buttons appear automatically when their keys are set). Routes: `/login`, `/profile`, `/leaderboard`, API at `/api/auth/*` and `/api/progress`.
+- **Database:** any Postgres via Drizzle ORM (we use Neon's free plan through the Vercel Marketplace). Schema in `src/db/schema.ts`, SQL migrations in `drizzle/`. `npm run build` applies migrations first when `DATABASE_URL` is set.
+- **Rules:** XP values, the rank ladder and every badge live in `src/lib/gamification.ts`. UI reads them through `useProgress()` from `src/components/progress-provider.tsx`.
+- **Guests:** progress is kept in the browser and merged into the account on sign-in.
+- **Without a database** the site still builds and works; sign-in buttons are hidden and progress stays in the browser.
+
+Environment variables (Vercel → Project → Settings → Environment Variables):
+
+| Name | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | Added for you by the Neon integration. Use the pooled connection string. |
+| `BETTER_AUTH_SECRET` | yes | 32+ random characters, e.g. `openssl rand -base64 32`. |
+| `BETTER_AUTH_URL` | no | Defaults to `https://salesforce-journey-platform.vercel.app`. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables "Continue with Google". Redirect URI: `<site>/api/auth/callback/google`. |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | no | Enables "Continue with GitHub". Callback: `<site>/api/auth/callback/github`. |

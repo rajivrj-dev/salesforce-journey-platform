@@ -1,0 +1,105 @@
+import "server-only";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { earnedBadges, isKnownActivity, parseActivity, XP, rankFor, type BadgeTone } from "@/lib/gamification";
+
+const { completion, user } = schema;
+
+/** XP is recomputed from the activity kind so rule changes apply to everyone. */
+const xpExpr = sql<number>`coalesce(sum(case ${completion.kind} ${sql.join(
+  Object.entries(XP).map(([k, v]) => sql`when ${k} then ${v}`),
+  sql` `,
+)} else 0 end), 0)::int`;
+
+export async function listCompletions(userId: string) {
+  const rows = await getDb()
+    .select({ id: completion.activityId })
+    .from(completion)
+    .where(eq(completion.userId, userId));
+  return rows.map((r) => r.id).filter(isKnownActivity);
+}
+
+export async function addCompletions(userId: string, ids: string[]) {
+  const valid = [...new Set(ids)].filter(isKnownActivity).slice(0, 500);
+  if (!valid.length) return;
+  await getDb()
+    .insert(completion)
+    .values(
+      valid.map((id) => {
+        const kind = parseActivity(id)!.kind;
+        return { userId, activityId: id, kind, xp: XP[kind] };
+      }),
+    )
+    .onConflictDoNothing();
+}
+
+export async function removeCompletion(userId: string, id: string) {
+  await getDb()
+    .delete(completion)
+    .where(and(eq(completion.userId, userId), eq(completion.activityId, id)));
+}
+
+/** Where a learner stands: 1-based position among everyone with XP, and the total. */
+export async function globalPosition(userId: string) {
+  const db = getDb();
+  const totals = db
+    .select({ userId: completion.userId, xp: xpExpr.as("xp") })
+    .from(completion)
+    .groupBy(completion.userId)
+    .as("totals");
+  const [mine] = await db.select({ xp: totals.xp }).from(totals).where(eq(totals.userId, userId));
+  const [{ ahead, learners }] = await db
+    .select({
+      ahead: sql<number>`count(*) filter (where ${totals.xp} > ${mine?.xp ?? 0})::int`,
+      learners: sql<number>`count(*)::int`,
+    })
+    .from(totals);
+  return { position: mine ? ahead + 1 : null, learners };
+}
+
+export type LeaderboardRow = {
+  position: number;
+  userId: string;
+  name: string;
+  image: string | null;
+  xp: number;
+  rank: string;
+  badges: { id: string; name: string; icon: string; tone: BadgeTone }[];
+};
+
+export async function leaderboard(limit = 50): Promise<LeaderboardRow[]> {
+  const db = getDb();
+  const top = await db
+    .select({ userId: completion.userId, name: user.name, image: user.image, xp: xpExpr })
+    .from(completion)
+    .innerJoin(user, eq(user.id, completion.userId))
+    .groupBy(completion.userId, user.name, user.image)
+    .orderBy(sql`4 desc`, sql`min(${completion.completedAt}) asc`)
+    .limit(limit);
+  if (!top.length) return [];
+
+  const rows = await db
+    .select({ userId: completion.userId, id: completion.activityId })
+    .from(completion)
+    .where(inArray(completion.userId, top.map((t) => t.userId)));
+  const done = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!done.has(r.userId)) done.set(r.userId, new Set());
+    done.get(r.userId)!.add(r.id);
+  }
+
+  // Standard competition ranking: ties share a position (1, 2, 2, 4).
+  let position = 0;
+  return top.map((t, i) => {
+    if (i === 0 || t.xp !== top[i - 1].xp) position = i + 1;
+    return {
+      position,
+      userId: t.userId,
+      name: t.name,
+      image: t.image,
+      xp: t.xp,
+      rank: rankFor(t.xp).rank.name,
+      badges: earnedBadges(done.get(t.userId) ?? new Set()).map(({ id, name, icon, tone }) => ({ id, name, icon, tone })),
+    };
+  });
+}
