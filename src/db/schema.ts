@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, integer, primaryKey, index, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, integer, primaryKey, index, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
 
 /* Better Auth core tables (user, session, account, verification). */
 
@@ -94,4 +94,125 @@ export const examAttempt = pgTable(
     submittedAt: timestamp("submitted_at"),
   },
   (t) => [index("exam_attempt_user_level_idx").on(t.userId, t.level)],
+);
+
+/* ---------- Community: questions, challenges, answers, comments, votes, points ---------- */
+
+const userRef = () => text("user_id").notNull().references(() => user.id, { onDelete: "cascade" });
+
+/** A question someone needs help with, or an official challenge (written by admins, solved for points). */
+export const post = pgTable(
+  "post",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").$type<"question" | "challenge">().notNull(),
+    authorId: userRef(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    tags: text("tags").array().notNull().default([]),
+    /** question: open | solved. challenge: open | closed (closed shows every solution). */
+    status: text("status").$type<"open" | "solved" | "closed">().notNull().default("open"),
+    difficulty: text("difficulty").$type<"easy" | "medium" | "hard" | "expert">(),
+    points: integer("points"),
+    acceptedAnswerId: text("accepted_answer_id"),
+    score: integer("score").notNull().default(0),
+    answerCount: integer("answer_count").notNull().default(0),
+    /** Hidden by member flags until an admin reviews it. */
+    hidden: boolean("hidden").notNull().default(false),
+    deletedAt: timestamp("deleted_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    lastActivityAt: timestamp("last_activity_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("post_kind_activity_idx").on(t.kind, t.lastActivityAt),
+    index("post_author_idx").on(t.authorId, t.createdAt),
+  ],
+);
+
+/** An answer to a question, or a solution to a challenge (one per member per challenge). */
+export const answer = pgTable(
+  "answer",
+  {
+    id: text("id").primaryKey(),
+    postId: text("post_id")
+      .notNull()
+      .references(() => post.id, { onDelete: "cascade" }),
+    authorId: userRef(),
+    body: text("body").notNull(),
+    score: integer("score").notNull().default(0),
+    /** Challenge solutions only: approved by an admin, which awards the challenge's points. */
+    approved: boolean("approved").notNull().default(false),
+    hidden: boolean("hidden").notNull().default(false),
+    deletedAt: timestamp("deleted_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("answer_post_idx").on(t.postId), index("answer_author_idx").on(t.authorId, t.createdAt)],
+);
+
+export type CommunityTarget = "post" | "answer" | "comment";
+
+export const comment = pgTable(
+  "comment",
+  {
+    id: text("id").primaryKey(),
+    targetType: text("target_type").$type<"post" | "answer">().notNull(),
+    targetId: text("target_id").notNull(),
+    authorId: userRef(),
+    body: text("body").notNull(),
+    hidden: boolean("hidden").notNull().default(false),
+    deletedAt: timestamp("deleted_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("comment_target_idx").on(t.targetType, t.targetId), index("comment_author_idx").on(t.authorId, t.createdAt)],
+);
+
+export const vote = pgTable(
+  "vote",
+  {
+    userId: userRef(),
+    targetType: text("target_type").$type<"post" | "answer">().notNull(),
+    targetId: text("target_id").notNull(),
+    value: integer("value").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.targetType, t.targetId] }), index("vote_user_idx").on(t.userId, t.createdAt)],
+);
+
+/**
+ * Community points ledger. A member's points are the sum of their rows, so undoing
+ * a vote or removing a post deletes exactly the rows it created.
+ */
+export const repEvent = pgTable(
+  "rep_event",
+  {
+    id: serial("id").primaryKey(),
+    userId: userRef(),
+    reason: text("reason").notNull(),
+    /** The post or answer that earned it. */
+    refId: text("ref_id").notNull(),
+    /** Who caused it (the voter); "" for system awards. */
+    actorId: text("actor_id").notNull().default(""),
+    points: integer("points").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("rep_event_once_idx").on(t.userId, t.reason, t.refId, t.actorId),
+    index("rep_event_user_idx").on(t.userId, t.createdAt),
+    index("rep_event_ref_idx").on(t.refId),
+  ],
+);
+
+export const report = pgTable(
+  "report",
+  {
+    reporterId: userRef(),
+    targetType: text("target_type").$type<CommunityTarget>().notNull(),
+    targetId: text("target_id").notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at"),
+  },
+  (t) => [primaryKey({ columns: [t.reporterId, t.targetType, t.targetId] }), index("report_target_idx").on(t.targetType, t.targetId)],
 );

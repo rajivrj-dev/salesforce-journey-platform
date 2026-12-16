@@ -15,6 +15,13 @@
       "when": 1797403915309,
       "tag": "0001_exam_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797432310483,
+      "tag": "0002_community",
+      "breakpoints": true
     }
   ]
 }
