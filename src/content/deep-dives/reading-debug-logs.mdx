@@ -1,0 +1,91 @@
+## Why it exists
+
+When something fails in Salesforce, the debug log is the closest thing to a flight recorder. It shows every query, every DML, every trigger and flow, validation rules, callouts and the limits used, in order. Most beginners open a log, see 8,000 lines and close it again. Knowing **what to search for** turns a log into a five-minute diagnosis.
+
+## Mental model
+
+A log is a **story of one transaction**, told in nested chapters. Each `CODE_UNIT_STARTED` opens a chapter (a trigger, a flow, a validation), and `CODE_UNIT_FINISHED` closes it. Errors appear where the story breaks; the limits summary is the epilogue.
+
+<Mermaid caption="Anatomy of a log for one Order save" chart={`flowchart TD
+  H[Header: API version and log levels] --> E[EXECUTION_STARTED]
+  E --> V[CODE_UNIT_STARTED Validation:Order__c]
+  V --> T[CODE_UNIT_STARTED OrderTrigger BeforeUpdate]
+  T --> Q[SOQL_EXECUTE_BEGIN ... SOQL_EXECUTE_END Rows:200]
+  T --> D[DML_BEGIN Op:Update Type:Product2 Rows:12]
+  D --> X[EXCEPTION_THROWN / FATAL_ERROR]
+  X --> L[LIMIT_USAGE_FOR_NS: queries, DML, CPU, heap]
+  L --> F[EXECUTION_FINISHED]`} />
+
+## Setting it up
+
+1. **Trace flag** on the right entity: the affected user, the integration user, the **Automated Process** user (platform event triggers, some async), or the Apex class itself.
+2. **Debug level**: start with Apex Code DEBUG, Database INFO, Workflow INFO, Callout INFO, System DEBUG, everything else NONE. Raise one category only when you need its detail.
+3. Reproduce with **as few records as possible**.
+
+## What to search for
+
+| Search | Tells you |
+| --- | --- |
+| `FATAL_ERROR` | The exception that ended the transaction, with stack trace |
+| `EXCEPTION_THROWN` | Every exception, including caught ones |
+| `CODE_UNIT_STARTED` | Which triggers, flows, validations ran, in order |
+| `SOQL_EXECUTE_BEGIN` | Each query and how many rows it returned |
+| `DML_BEGIN` | Each save: operation, object, row count |
+| `FLOW_ELEMENT_ERROR` / `FLOW_START_INTERVIEW` | Flow failures and which flow ran |
+| `VALIDATION_FAIL` | Which validation rule rejected the record |
+| `CALLOUT_REQUEST` / `CALLOUT_RESPONSE` | Endpoint, status and timing of callouts |
+| `LIMIT_USAGE_FOR_NS` | Final limits per namespace |
+| `USER_DEBUG` | Your own `System.debug` lines |
+
+## Reading a real failure
+
+```text
+08:41:12.051 (51200000)|CODE_UNIT_STARTED|[EXTERNAL]|01q...|OrderTrigger on Order__c trigger event AfterUpdate
+08:41:12.090 (90100000)|SOQL_EXECUTE_BEGIN|[45]|Aggregations:0|SELECT Id, Stock__c FROM Product2 WHERE Id = :tmpVar1
+08:41:12.093 (93500000)|SOQL_EXECUTE_END|[45]|Rows:1
+...  (the same two lines repeat 100 times)
+08:41:13.402 (1402000000)|EXCEPTION_THROWN|[45]|System.LimitException: Too many SOQL queries: 101
+08:41:13.402 (1402100000)|FATAL_ERROR|System.LimitException: Too many SOQL queries: 101
+Class.StockService.returnStock: line 45, column 1
+Class.OrderTriggerHandler.afterUpdate: line 22, column 1
+```
+
+Diagnosis: line 45 of `StockService` runs a query **per product** (`WHERE Id = :tmpVar1`, one row each time). Bulkify it with a Set and one query.
+
+## Tools that help
+
+- Developer Console **Analysis perspective**: execution tree, timeline and limits.
+- **Apex Replay Debugger** in VS Code: step through a captured log like a debugger.
+- Log analyser extensions for VS Code that draw call trees and flame charts.
+
+## When NOT to rely on logs
+
+<Callout type="bug" title="Debugging intermittent production issues with logs only">
+Trace flags last at most 24 hours and logs are capped. For problems that happen once a week, add permanent, structured logging (an error log object written via a Publish Immediately platform event) and alerts.
+</Callout>
+
+<Callout type="bug" title="Leaving FINEST on everything">
+Verbose logs slow transactions and get truncated before the interesting part. Use targeted levels.
+</Callout>
+
+## Interview questions
+
+<Reveal label="How do you debug a platform event-triggered Apex trigger?">
+Set a trace flag on the Automated Process user (or the configured running user for the subscriber), publish an event, then read that user's log.
+</Reveal>
+
+<Reveal label="Where do you find which limit was closest to being exceeded?">
+In the LIMIT_USAGE_FOR_NS section near the end of the log, which lists queries, DML, CPU time, heap and more for each namespace.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A log shows SOQL_EXECUTE_BEGIN on the same line number 100 times, each returning 1 row, then 'Too many SOQL queries'. What's the cause?"
+  choices={[
+    { label: "A query inside a loop at that line", verdict: "best", explanation: "Same line, one row each time: classic per-record query. Bulkify with a Set and one query." },
+    { label: "The object has too many records", verdict: "wrong", explanation: "Each query returned one row; the problem is the count of queries, not rows." },
+    { label: "The user lacks permission", verdict: "wrong", explanation: "Permission errors don't produce limit exceptions." },
+    { label: "A recursive trigger", verdict: "possible", explanation: "Recursion can multiply queries, but then you'd see repeated CODE_UNIT_STARTED entries, not one line repeating in one run." }
+  ]}
+/>

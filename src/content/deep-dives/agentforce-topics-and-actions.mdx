@@ -1,0 +1,117 @@
+## Why it exists
+
+An AI agent that can "do anything" is an agent nobody can trust. Agentforce structures an agent into **topics** (what jobs it does), **instructions** (how it should behave in each job) and **actions** (what it can actually change). That structure lets the reasoning engine pick the right job for a request, and lets you test, secure and audit each part separately.
+
+## Mental model
+
+Think of a well-run help desk:
+
+- **Topics** are the desk's departments: Orders, Returns, Store info.
+- **Instructions** are each department's rulebook.
+- **Actions** are the systems the staff are allowed to use: look up an order, print a return label, submit a refund request.
+
+<Mermaid caption="How one request is handled" chart={`sequenceDiagram
+  participant C as Customer
+  participant A as Agent (reasoning engine)
+  participant T as Topic: Returns and refunds
+  participant F as Action: CreateReturn (Flow)
+  participant H as Human agent (Omni-Channel)
+  C->>A: "My kettle arrived broken, order 10442"
+  A->>A: classify request, choose topic
+  A->>T: apply instructions: verify identity, check return window
+  T->>F: CreateReturn(orderNumber, reason)
+  F-->>T: label URL, refund 39.99 pending
+  T-->>C: label link and refund confirmation
+  C->>A: "Also refund my other order, 220 EUR"
+  A->>H: over limit: escalate with conversation summary`} />
+
+## Designing topics
+
+- **One job per topic**, described so a model can tell topics apart: "Handles returns, exchanges and refunds for delivered orders" versus "Gives status and tracking for orders not yet delivered".
+- **Scope** what's in and out ("does not handle warranty claims").
+- **Few, well-separated topics** beat many overlapping ones.
+
+## Writing instructions
+
+Good instructions are short, specific and testable:
+
+| Weak | Strong |
+| --- | --- |
+| Be helpful with returns. | Before creating a return, confirm the order number and the email on the order. |
+| Don't give wrong info. | If the order is older than 30 days, explain the return window and offer escalation. Do not create a return. |
+| Be careful with refunds. | Never state a refund amount before the CreateReturn action returns it. |
+
+Use **Agent Script's deterministic logic** (conditions, required sequences, variables) for anything that must always happen, such as identity checks.
+
+## Building actions
+
+Actions are usually **autolaunched flows**, **invocable Apex** or **prompt templates**, with clear input and output descriptions (the reasoning engine reads them).
+
+```apex
+public with sharing class RefundActions {
+    public class Request {
+        @InvocableVariable(required=true description='Salesforce Id of the delivered order')
+        public Id orderId;
+        @InvocableVariable(required=true description='Refund amount in EUR requested by the customer')
+        public Decimal amount;
+    }
+    public class Result {
+        @InvocableVariable public Boolean approved;
+        @InvocableVariable public String message;
+    }
+
+    @InvocableMethod(label='Request refund' description='Creates a refund request for a delivered order. Refunds above 50 EUR are escalated.')
+    public static List<Result> requestRefund(List<Request> requests) {
+        List<Result> results = new List<Result>();
+        for (Request r : requests) {
+            Result res = new Result();
+            if (r.amount > 50) {                 // the limit lives in code, not just instructions
+                res.approved = false;
+                res.message = 'Refunds above 50 EUR need a service agent.';
+            } else {
+                RefundService.create(r.orderId, r.amount);
+                res.approved = true;
+                res.message = 'Refund of ' + r.amount + ' EUR requested.';
+            }
+            results.add(res);
+        }
+        return results;
+    }
+}
+```
+
+## When NOT to use an agent
+
+<Callout type="bug" title="A deterministic process dressed up as AI">
+"Reset my password" or "change my delivery address" with fixed steps may be better as a guided flow or a form. Use agents where language understanding and judgement add value.
+</Callout>
+
+<Callout type="bug" title="Actions with broad power">
+An action like "Update any field on any record" lets natural-language input reach everything. Build narrow actions with validated inputs.
+</Callout>
+
+<Callout type="bug" title="No escalation path">
+Customers stuck with an agent that can't help are worse off than with no agent. Always offer a human, with the conversation summary attached.
+</Callout>
+
+## Interview questions
+
+<Reveal label="What are topics, instructions and actions in Agentforce?">
+Topics define the jobs an agent can do and are used to classify requests; instructions guide behaviour within a topic; actions are the operations the agent can perform, such as flows, invocable Apex or prompt templates.
+</Reveal>
+
+<Reveal label="How do you make an agent safe?">
+Narrow topics, specific instructions, deterministic logic for critical steps, least-privilege running user and permissions, limits enforced inside actions, Trust Layer protections, thorough testing with adversarial utterances, monitoring and human escalation.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Your agent sometimes skips identity verification before giving order details. What's the most reliable fix?"
+  choices={[
+    { label: "Enforce verification deterministically (Agent Script condition or inside the lookup action) before order data is returned", verdict: "best", explanation: "Critical steps must not depend on the model following instructions every time." },
+    { label: "Add 'ALWAYS verify identity!!!' to the instructions", verdict: "possible", explanation: "Clearer instructions help, but don't guarantee it." },
+    { label: "Remove the order status topic", verdict: "wrong", explanation: "Removes the most valuable use case." },
+    { label: "Let customers verify later", verdict: "wrong", explanation: "Order details would be disclosed to anyone." }
+  ]}
+/>

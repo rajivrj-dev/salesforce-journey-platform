@@ -78,10 +78,10 @@ export const levels: Level[] = [
   { number: 1, slug: "admin", title: "Salesforce Admin", summary: "Data model, security and automation, taught through real production issues.", status: "available" },
   { number: 2, slug: "platform-developer-1", title: "Platform Developer 1", summary: "Apex, triggers, SOQL, governor limits and test classes.", status: "available" },
   { number: 3, slug: "platform-developer-2", title: "Platform Developer 2 and Integration", summary: "Async Apex, large data volumes, REST, Platform Events and CDC.", status: "available" },
-  { number: 4, slug: "architect-thinking", title: "Architect Thinking", summary: "Stop asking how to build it. Start asking whether you should.", status: "coming-soon" },
-  { number: 5, slug: "war-rooms", title: "Production War Rooms", summary: "Diagnose real incidents from screenshots, logs and metadata.", status: "coming-soon" },
-  { number: 6, slug: "domain-architectures", title: "Domain Architectures", summary: "Sales, Service, Experience Cloud, CPQ and Agentforce.", status: "coming-soon" },
-  { number: 7, slug: "mock-project", title: "Mock Project Universe", summary: "Build an enterprise org for GlobalMart, one module at a time.", status: "coming-soon" },
+  { number: 4, slug: "architect-thinking", title: "Architect Thinking", summary: "Stop asking how to build it. Start asking whether you should.", status: "available" },
+  { number: 5, slug: "war-rooms", title: "Production War Rooms", summary: "Diagnose real incidents from screenshots, logs and metadata.", status: "available" },
+  { number: 6, slug: "domain-architectures", title: "Domain Architectures", summary: "Sales, Service, Experience Cloud, CPQ and Agentforce.", status: "available" },
+  { number: 7, slug: "mock-project", title: "Mock Project Universe", summary: "Build an enterprise org for GlobalMart, one module at a time.", status: "available" },
 ];
 
 export const modules: Module[] = [
@@ -102,6 +102,16 @@ export const modules: Module[] = [
   { slug: "platform-events-cdc", level: "platform-developer-2", number: 15, title: "Platform Events, CDC and Integration Patterns", summary: "Announce an order once and let SAP, the warehouse and marketing all listen." },
   { slug: "large-data-volumes", level: "platform-developer-2", number: 16, title: "Large Data Volumes", summary: "Fix timeouts, locks and skew on an Order object with 30 million rows." },
   { slug: "erp-payment-integration", level: "platform-developer-2", number: 17, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
+  { slug: "architect-decision-making", level: "architect-thinking", number: 18, title: "Architect Decision-Making", summary: "Find the requirements behind the requirement, weigh trade-offs and record decisions that last." },
+  { slug: "org-strategy-governance", level: "architect-thinking", number: 19, title: "Org Strategy and Governance", summary: "One org or two after GlobalMart buys Fresh2Door, and how to keep an org changeable for a decade." },
+  { slug: "production-support", level: "war-rooms", number: 20, title: "Production Support Playbook", summary: "Run a Monday-morning Sev 1: triage, mitigate, read the logs, fix and learn." },
+  { slug: "sales-cloud", level: "domain-architectures", number: 21, title: "Sales Cloud", summary: "Leads, opportunities, price books and forecasts for GlobalMart's franchise sales team." },
+  { slug: "service-cloud", level: "domain-architectures", number: 22, title: "Service Cloud", summary: "Route 12,000 cases a day by skill and keep the 1-hour promise to Gold customers." },
+  { slug: "experience-cloud", level: "domain-architectures", number: 23, title: "Experience Cloud", summary: "A franchisee portal and a public store locator, without leaking data to the internet." },
+  { slug: "cpq-revenue", level: "domain-architectures", number: 24, title: "CPQ and Revenue", summary: "Bundles, price waterfalls, discount approvals and renewals for store fit-outs." },
+  { slug: "agentforce", level: "domain-architectures", number: 25, title: "Agentforce", summary: "Design an AI agent that handles order status and returns, within limits it can't talk its way past." },
+  { slug: "globalmart-discovery", level: "mock-project", number: 26, title: "GlobalMart: Discovery and Solution Design", summary: "Lead discovery, write the user stories and design Phase 1 end to end." },
+  { slug: "globalmart-delivery", level: "mock-project", number: 27, title: "GlobalMart: Delivery and Go-Live", summary: "Test, rehearse the migration, run the cutover weekend and support the first month." },
 ];
 
 export const errors: ErrorEntry[] = [
@@ -215,6 +225,19 @@ export const deepDives: DeepDiveEntry[] = [
   { slug: "apex-mocking-callouts", title: "Mocking callouts and dependencies", summary: "HttpCalloutMock, StubProvider and testing the failures that happen in production.", level: "platform-developer-1", module: "apex-testing", minutes: 10, tags: ["Testing", "Integration", "Apex"] },
   { slug: "lwc-wire-vs-imperative", title: "@wire or imperative Apex?", summary: "Subscriptions versus calls: stale data, refreshApex and when each is right.", level: "platform-developer-1", module: "lwc-fundamentals", minutes: 9, tags: ["LWC", "JavaScript"] },
   { slug: "lwc-component-communication", title: "How LWC components talk", summary: "Properties down, events up, Lightning Message Service across.", level: "platform-developer-1", module: "lwc-fundamentals", minutes: 8, tags: ["LWC", "JavaScript", "Design"] },
+  { slug: "non-functional-requirements", title: "Non-functional requirements", summary: "The 'how well' questions that decide a Salesforce design more than the feature list.", level: "architect-thinking", module: "architect-decision-making", minutes: 8, tags: ["Architecture", "Design"] },
+  { slug: "architecture-decision-records", title: "Architecture Decision Records", summary: "One page per big decision: context, options, choice and consequences.", level: "architect-thinking", module: "architect-decision-making", minutes: 7, tags: ["Architecture", "Governance"] },
+  { slug: "build-vs-buy", title: "Configure, build, buy or integrate?", summary: "Work down the ladder before writing code, and compare total cost of ownership.", level: "architect-thinking", module: "architect-decision-making", minutes: 8, tags: ["Architecture", "Design"] },
+  { slug: "single-org-vs-multi-org", title: "Single org or multi-org?", summary: "Customer overlap, process similarity, isolation and governance decide it.", level: "architect-thinking", module: "org-strategy-governance", minutes: 8, tags: ["Architecture", "Governance"] },
+  { slug: "reading-debug-logs", title: "Reading debug logs", summary: "Trace flags, log levels and the ten lines to search for in any failure.", level: "war-rooms", module: "production-support", minutes: 9, tags: ["Debugging", "Apex", "Support"] },
+  { slug: "incident-response-process", title: "Running an incident", summary: "Roles, mitigation options and blameless post-incident reviews.", level: "war-rooms", module: "production-support", minutes: 8, tags: ["Support", "Governance"] },
+  { slug: "lead-to-cash", title: "Lead to cash", summary: "From campaign to collected payment across Salesforce and the ERP, and where hand-offs break.", level: "domain-architectures", module: "sales-cloud", minutes: 8, tags: ["Sales Cloud", "Integration"] },
+  { slug: "omni-channel-routing", title: "Omni-Channel routing", summary: "Push work to the right agent by capacity, priority and skills.", level: "domain-architectures", module: "service-cloud", minutes: 8, tags: ["Service Cloud"] },
+  { slug: "experience-cloud-security", title: "Experience Cloud sharing and guest security", summary: "External OWD, sharing sets, partner roles and safe guest access.", level: "domain-architectures", module: "experience-cloud", minutes: 9, tags: ["Experience Cloud", "Security", "Sharing"] },
+  { slug: "cpq-price-waterfall", title: "The price waterfall", summary: "From list price to net price, step by step, and approving on the right measure.", level: "domain-architectures", module: "cpq-revenue", minutes: 7, tags: ["CPQ", "Sales Cloud"] },
+  { slug: "agentforce-topics-and-actions", title: "Agentforce topics, instructions and actions", summary: "Structure an agent so it picks the right job and can't exceed its limits.", level: "domain-architectures", module: "agentforce", minutes: 10, tags: ["Agentforce", "AI", "Apex"] },
+  { slug: "user-stories-and-acceptance-criteria", title: "User stories and acceptance criteria", summary: "Turn vague needs into testable stories that survive UAT.", level: "mock-project", module: "globalmart-discovery", minutes: 7, tags: ["Delivery", "Requirements"] },
+  { slug: "go-live-cutover-plan", title: "The go-live cutover plan", summary: "Runbooks, go/no-go checkpoints and rollback for the go-live weekend.", level: "mock-project", module: "globalmart-delivery", minutes: 8, tags: ["Delivery", "Data", "DevOps"] },
 ];
 
 export const deepDivesForModule = (slug: string) => deepDives.filter((d) => d.module === slug);

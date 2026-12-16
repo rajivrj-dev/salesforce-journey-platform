@@ -1,0 +1,92 @@
+## Topics
+
+- What CPQ means: configure, price, quote
+- Product bundles, options and configuration rules
+- Pricing: list price, contracted price, discount schedules, partner and customer discounts
+- Approvals for discounts
+- Quote documents and e-signature
+- Contracts, amendments, renewals and subscriptions
+
+## Concept explanation
+
+### Why CPQ exists
+
+Simple sales use Opportunity Products and a price book. Complex sales need **bundles** ("a store fit-out includes shelving, lighting and installation, choose two of five lighting options"), **rules** ("refrigeration requires a 3-phase power option"), **tiered pricing** ("10% off above 50 units"), **approvals** and **renewals**. Doing this with spreadsheets produces wrong quotes, unapproved discounts and lost revenue. CPQ tools encode it.
+
+Salesforce offers **Salesforce CPQ** (a managed package, the long-standing product) and **Revenue Cloud** (Salesforce's newer revenue lifecycle products built on the core platform). The concepts below apply to both, though object and feature names differ.
+
+### Configure
+
+- **Bundles**: a parent product with features and options.
+- **Configuration rules**: validation, selection and alert rules that keep configurations valid.
+- **Guided selling**: questions that suggest products.
+
+### Price
+
+Prices pass through a **price waterfall** from list price to the net price the customer pays, with each step visible and auditable.
+
+<DeepDive slug="cpq-price-waterfall" />
+
+### Quote and approve
+
+Quotes produce branded documents (PDF) for signature. **Advanced approvals** route discounts to the right approver based on amount, margin or product, often in parallel or in sequence.
+
+### Contract and renew
+
+Signed quotes create **orders** and **contracts**. Subscriptions are tracked on the contract; **amendments** add products mid-term with co-termed, prorated prices; **renewals** create the next term's opportunity and quote automatically.
+
+## Real project scenario
+
+**Company:** GlobalMart B2B.
+
+**Requirement:** franchisees buy store fit-out bundles (one-time) and maintenance subscriptions (annual). Volume discounts apply above 5 stores, franchise groups have contracted prices, discounts over 15% need regional director approval, over 25% need the CFO. Subscriptions renew automatically with a 3% uplift.
+
+**Your task:** model the bundle and options, the discount schedule, contracted prices per franchise group, approval rules, and the renewal process with uplift. Decide which pricing steps belong in CPQ and which in the ERP.
+
+## Lab
+
+<Callout type="lab" title="Model a pricing waterfall on paper first">
+1. Take a 10-store fit-out bundle with list price 40,000 per store.
+2. Apply a volume discount schedule: 5% for 5 to 9 stores, 10% for 10 or more.
+3. Apply a franchise group contracted discount of 3% on maintenance only.
+4. Add a rep's additional discount of 8%.
+5. Calculate the net total and the total discount percentage, and decide which approval tier it needs.
+6. If you have a CPQ trial or Revenue Cloud org, build it and compare.
+
+**Expected result:** you can explain every step from list price to net price.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Quote calculation times out">
+**Symptom:** quotes with 300 lines take minutes to calculate and sometimes fail.
+
+**Root cause:** dozens of price rules and custom scripts run for every line, plus triggers on quote lines.
+
+**Fix:** consolidate rules, use large quote settings and asynchronous calculation, and remove trigger logic that duplicates CPQ's.
+</Callout>
+
+<Callout type="bug" title="Renewals at the wrong price">
+**Symptom:** renewal quotes use this year's list price instead of last year's net price plus uplift.
+
+**Root cause:** renewal pricing method set to list rather than same/uplift.
+
+**Fix:** configure the renewal pricing method and uplift on the contract or product.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When a quote price is wrong" steps={["Which price book and currency is the quote using?", "Is there a contracted price for this account?", "Which discount schedule tier applied?", "Which price rules ran, and in what order?", "What additional discounts did the rep enter?"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+CPQ projects fail when they automate a pricing policy nobody has written down. Document the pricing and approval policy with finance first, simplify it where you can, then configure it. Every exception you encode is one more thing to maintain forever.
+</Callout>
+
+## Quick quiz
+
+1. What's a product bundle?
+2. Name the steps of a price waterfall.
+3. What's the difference between an amendment and a renewal?
+4. Why do quote calculations slow down?

@@ -1,0 +1,70 @@
+## Why it exists
+
+"Why did this customer pay 31,240 for something listed at 40,000?" Finance must be able to answer that for every line on every quote. A **price waterfall** is the ordered sequence of adjustments from list price to net price. When each step is explicit, discounts can be approved, audited and analysed (which discounts actually win deals?).
+
+## Mental model
+
+Water falls down steps; the price drops at each step for a known reason.
+
+<Mermaid caption="A typical waterfall for one quote line (Salesforce CPQ terms in brackets)" chart={`flowchart TD
+  L["List price 40,000 (List Unit Price)"] --> C["Contracted price for this account? (Special Price)"]
+  C --> V["Volume discount schedule: 10% for 10+ stores (Regular Price)"]
+  V --> A["Rep's additional discount 8% (Customer Price)"]
+  A --> P["Partner discount, if sold via partner (Partner Price)"]
+  P --> N["Net price per unit 33,120 (Net Unit Price)"]`} />
+
+For 10 stores: 40,000 x 0.90 = 36,000, then x 0.92 = 33,120 per store, 331,200 in total, a 17.2% total discount, which needs regional director approval in GlobalMart's policy.
+
+## The steps
+
+| Step | What it represents | Who controls it |
+| --- | --- | --- |
+| **List price** | The published price in the price book | Pricing team |
+| **Contracted / special price** | A negotiated price for this account or group | Contracts, deal desk |
+| **Discount schedules** | Automatic volume or term discounts | Pricing policy |
+| **Price rules** | Calculated adjustments (bundle pricing, cost-plus, lookups) | Admin, pricing team |
+| **Additional discount** | Manual discount by the rep | Rep, within approval limits |
+| **Partner / distributor discount** | Margin for a reseller | Channel policy |
+| **Net price** | What the customer pays per unit | Result |
+
+**Order matters.** Applying 10% then 8% gives 17.2% total, not 18%. Make sure everyone (and every report) uses the same calculation.
+
+## Approvals on the waterfall
+
+Approve on the **right measure**:
+
+- Total discount percentage from list (simple, common).
+- **Margin** after cost (better for profitability, needs cost data).
+- Discount above what policy grants automatically (only the rep's extra discount needs approval).
+
+## When NOT to
+
+<Callout type="bug" title="Encoding every historical exception as a price rule">
+"Except for Northwind in Q4 when they buy more than 3 bundles" rules accumulate until nobody can predict a price and quotes slow down. Use contracted prices for account-specific deals and keep rules for policy.
+</Callout>
+
+<Callout type="bug" title="Two systems calculating price">
+If CPQ and the ERP each apply discounts, invoices won't match quotes. Decide which system is the pricing authority and send the other final net prices.
+</Callout>
+
+## Interview questions
+
+<Reveal label="What is a price waterfall?">
+The ordered sequence of pricing steps from list price to net price (contracted price, volume discounts, price rules, additional and partner discounts), each recorded so the final price is explainable and auditable.
+</Reveal>
+
+<Reveal label="Why does the order of discounts matter?">
+Discounts compound: 10% then 8% is 17.2% overall, not 18%. Applying steps in a different order, or adding percentages, gives different results and inconsistent approvals.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Approvals are triggered when the rep's additional discount exceeds 10%. Reps learn to ask for larger contracted prices instead. What's the better approval measure?"
+  choices={[
+    { label: "Total discount from list price (or margin), across all waterfall steps", verdict: "best", explanation: "Measures the real concession, however it was achieved." },
+    { label: "Lower the additional discount threshold to 5%", verdict: "wrong", explanation: "Reps will just route more discount through contracted prices." },
+    { label: "Remove contracted prices", verdict: "wrong", explanation: "Contracted prices are legitimate for negotiated agreements." },
+    { label: "Approve every quote", verdict: "wrong", explanation: "Creates a bottleneck and approvers stop reading." }
+  ]}
+/>
