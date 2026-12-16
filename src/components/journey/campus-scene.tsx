@@ -14,9 +14,9 @@ type Props = {
   reducedMotion: boolean;
 };
 
-const CYAN = new THREE.Color("#22d3ee");
-const AMBER = new THREE.Color("#fbbf24");
-const FROST = new THREE.Color("#94a3b8");
+const CYAN = new THREE.Color("#2453e0");
+const AMBER = new THREE.Color("#e09b1a");
+const FROST = new THREE.Color("#c5d1e8");
 
 /** Lay the levels out on a rising spiral around the island, Level 0 at the front. */
 function positionFor(i: number, total: number): [number, number, number] {
@@ -60,7 +60,7 @@ function Building({
       {/* plinth */}
       <mesh position={[0, 0.06, 0]} receiveShadow>
         <cylinderGeometry args={[0.95, 1.05, 0.12, 6]} />
-        <meshStandardMaterial color={isSelected ? "#0e7490" : "#1e293b"} metalness={0.3} roughness={0.6} />
+        <meshStandardMaterial color={isSelected ? "#b9cffd" : "#e3e9f5"} metalness={0.1} roughness={0.8} />
       </mesh>
 
       {/* tower */}
@@ -84,13 +84,13 @@ function Building({
         }}
       >
         <meshPhysicalMaterial
-          color={open ? "#155e75" : "#cbd5e1"}
-          metalness={open ? 0.6 : 0}
-          roughness={open ? 0.25 : 0.15}
-          transmission={open ? 0 : 0.6}
+          color={open ? "#ffffff" : "#e3e9f5"}
+          metalness={open ? 0.1 : 0}
+          roughness={open ? 0.4 : 0.2}
+          transmission={open ? 0 : 0.4}
           thickness={0.5}
           transparent
-          opacity={open ? 1 : 0.55}
+          opacity={open ? 1 : 0.7}
         />
       </RoundedBox>
 
@@ -101,9 +101,9 @@ function Building({
           ref={glow}
           color={color}
           emissive={color}
-          emissiveIntensity={open ? 0.6 : 0.05}
+          emissiveIntensity={open ? 0.35 : 0}
           transparent
-          opacity={open ? 0.6 : 0.15}
+          opacity={open ? 0.85 : 0.25}
         />
       </mesh>
 
@@ -122,13 +122,13 @@ function Building({
           aria-hidden
           className={`pointer-events-none select-none whitespace-nowrap rounded-md border px-2 py-1 text-center font-sans shadow-lg backdrop-blur transition ${
             hovered || isSelected
-              ? "scale-110 border-cyan-300 bg-slate-900/90 text-white"
-              : "border-white/10 bg-slate-900/70 text-slate-200"
+              ? "scale-110 border-brand-500 bg-white text-ink-900"
+              : "border-ink-100 bg-white/90 text-ink-700"
           }`}
         >
-          <div className="font-mono text-[10px] uppercase tracking-widest text-cyan-300">Level {level.number}</div>
+          <div className="font-mono text-[10px] uppercase tracking-widest text-brand-600">Level {level.number}</div>
           <div className="text-xs font-semibold">{level.rank}</div>
-          {!open && <div className="text-[10px] text-slate-400">Locked</div>}
+          {!open && <div className="text-[10px] text-ink-500">Locked</div>}
         </div>
       </Html>
     </group>
@@ -145,7 +145,7 @@ function Marker({ y, reducedMotion }: { y: number; reducedMotion: boolean }) {
   return (
     <mesh ref={ref} position={[0, y, 0]} rotation={[Math.PI, 0, 0]}>
       <coneGeometry args={[0.18, 0.4, 4]} />
-      <meshStandardMaterial color="#f472b6" emissive="#f472b6" emissiveIntensity={1.2} />
+      <meshStandardMaterial color="#e09b1a" emissive="#e09b1a" emissiveIntensity={0.6} />
     </mesh>
   );
 }
@@ -171,9 +171,9 @@ function Path({ points, openCount }: { points: [number, number, number][]; openC
         <mesh key={i} position={[s.mid.x, s.mid.y + 0.06, s.mid.z]} quaternion={s.quat}>
           <boxGeometry args={[0.18, 0.04, s.len - 1.6]} />
           <meshStandardMaterial
-            color={s.lit ? CYAN : "#334155"}
+            color={s.lit ? CYAN : "#c5d1e8"}
             emissive={s.lit ? CYAN : "#000000"}
-            emissiveIntensity={s.lit ? 0.8 : 0}
+            emissiveIntensity={s.lit ? 0.3 : 0}
           />
         </mesh>
       ))}
@@ -198,18 +198,18 @@ function Island() {
     <group>
       <mesh position={[0, -0.35, 0]} receiveShadow>
         <cylinderGeometry args={[7, 6.2, 0.7, 48]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.2} roughness={0.8} />
+        <meshStandardMaterial color="#f8fafc" metalness={0} roughness={0.9} />
       </mesh>
       <mesh position={[0, -1.6, 0]}>
         <coneGeometry args={[6.2, 2.4, 48]} />
-        <meshStandardMaterial color="#020617" roughness={1} />
+        <meshStandardMaterial color="#c5d1e8" roughness={1} />
       </mesh>
       {/* rim light ring */}
       <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[6.85, 7, 96]} />
-        <meshBasicMaterial color={CYAN} transparent opacity={0.6} />
+        <meshBasicMaterial color={CYAN} transparent opacity={0.35} />
       </mesh>
-      <gridHelper args={[13, 26, "#164e63", "#0b2533"]} position={[0, 0.005, 0]} />
+      <gridHelper args={[13, 26, "#dbe7ff", "#eef2fa"]} position={[0, 0.005, 0]} />
     </group>
   );
 }
@@ -233,11 +233,12 @@ export default function CampusScene({ levels, selected, current, onSelect, reduc
       gl={{ antialias: true, powerPreference: "high-performance" }}
       onPointerMissed={() => document.body.style.removeProperty("cursor")}
     >
-      <color attach="background" args={["#020617"]} />
-      <fog attach="fog" args={["#020617", 16, 30]} />
-      <ambientLight intensity={0.35} />
+      <color attach="background" args={["#eef4ff"]} />
+      <fog attach="fog" args={["#eef4ff", 20, 38]} />
+      <ambientLight intensity={0.9} />
+      <hemisphereLight args={["#ffffff", "#c5d1e8", 0.6]} />
       <directionalLight position={[6, 12, 6]} intensity={1.4} castShadow shadow-mapSize={[1024, 1024]} />
-      <pointLight position={[0, 4, 0]} intensity={18} color="#22d3ee" distance={14} />
+      <pointLight position={[0, 5, 0]} intensity={6} color="#f2b544" distance={14} />
 
       {/* Workaround: in this setup drei Html never mounts the first instance, so a no-op one goes first. */}
       <Html><span /></Html>
@@ -255,7 +256,7 @@ export default function CampusScene({ levels, selected, current, onSelect, reduc
           reducedMotion={reducedMotion}
         />
       ))}
-      {!reducedMotion && <Sparkles count={60} scale={[14, 6, 14]} position={[0, 3, 0]} size={2} speed={0.3} color="#67e8f9" />}
+      {!reducedMotion && <Sparkles count={60} scale={[14, 6, 14]} position={[0, 3, 0]} size={2} speed={0.3} color="#e09b1a" />}
 
       <OrbitControls
         makeDefault

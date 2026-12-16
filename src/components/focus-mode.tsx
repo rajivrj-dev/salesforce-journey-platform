@@ -53,16 +53,16 @@ export default function FocusMode() {
   return (
     <>
       <div className="fixed inset-x-0 top-0 z-50 h-1 bg-transparent" aria-hidden>
-        <div className="h-full origin-left bg-gradient-to-r from-sky-500 to-fuchsia-500 transition-transform duration-150" style={{ transform: `scaleX(${progress})` }} />
+        <div className="h-full origin-left bg-gradient-to-r from-brand-600 to-gold-400 transition-transform duration-150" style={{ transform: `scaleX(${progress})` }} />
       </div>
-      <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-full border border-zinc-200 bg-white/90 px-4 py-2 text-xs shadow-lg backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/90">
-        <span className="text-zinc-500" aria-live="polite">
+      <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-full border border-ink-100 bg-white/90 px-4 py-2 text-xs shadow-lg backdrop-blur ">
+        <span className="text-ink-500" aria-live="polite">
           {progress > 0.98 ? "Finished" : minutes ? `${left} min left` : "Reading"}
         </span>
         <button
           onClick={() => setOn((v) => !v)}
           aria-pressed={on}
-          className="rounded-full bg-sky-700 px-3 py-1 font-medium text-white hover:bg-sky-800"
+          className="rounded-full bg-brand-600 px-3 py-1 font-medium text-white hover:bg-brand-700"
           title="Toggle focus mode (F)"
         >
           {on ? "Exit focus" : "Focus mode"} <kbd className="ml-1 opacity-70">F</kbd>

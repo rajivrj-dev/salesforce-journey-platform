@@ -21,13 +21,13 @@ export default async function ErrorPage({ params }: Props) {
   const { default: Body } = await import(`@/content/errors/${entry.slug}.mdx`);
   return (
     <article className="space-y-6">
-      <Link href="/errors" className="text-sm text-sky-700 hover:underline dark:text-sky-400">
+      <Link href="/errors" className="text-sm text-brand-700 hover:underline ">
         Error Encyclopedia
       </Link>
       <header>
         <p className="text-xs text-zinc-500">{entry.category}</p>
         <h1 className="break-words font-mono text-2xl font-bold">{entry.code}</h1>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">{entry.summary}</p>
+        <p className="mt-2 text-ink-500 dark:text-zinc-400">{entry.summary}</p>
       </header>
       <div className="prose prose-zinc max-w-none dark:prose-invert">
         <Body />
