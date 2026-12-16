@@ -164,7 +164,9 @@ function useProgressState() {
     return {
       loaded,
       signedIn: Boolean(userId),
-      user: session?.user ? { id: session.user.id, name: session.user.name, image: session.user.image ?? null } : null,
+      user: session?.user
+        ? { id: session.user.id, name: session.user.name, email: session.user.email, image: session.user.image ?? null }
+        : null,
       authConfig,
       done,
       xp,
