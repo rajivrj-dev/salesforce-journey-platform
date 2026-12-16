@@ -13,6 +13,7 @@ const nav = [
   { href: "/scenarios", label: "Scenarios" },
   { href: "/decisions", label: "Decisions" },
   { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/updates", label: "Updates" },
 ];
 
 export function SiteNav() {
