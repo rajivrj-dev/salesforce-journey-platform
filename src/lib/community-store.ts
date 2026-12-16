@@ -193,11 +193,20 @@ export async function updatePost(userId: string, id: string, input: NewPost & { 
   });
 }
 
+/** Close open flags on removed items so they leave the moderation queue. */
+async function resolveReports(tx: Tx, ids: string[]) {
+  if (ids.length) await tx.update(report).set({ resolvedAt: new Date() }).where(and(inArray(report.targetId, ids), isNull(report.resolvedAt)));
+}
+
+const commentIdsOn = async (tx: Tx, ids: string[]) =>
+  ids.length ? (await tx.select({ id: comment.id }).from(comment).where(inArray(comment.targetId, ids))).map((c) => c.id) : [];
+
 /** Soft delete a post and take back every point it and its answers earned. */
 async function removePost(tx: Tx, id: string) {
   const ids = (await tx.select({ id: answer.id }).from(answer).where(eq(answer.postId, id))).map((a) => a.id);
   await tx.update(post).set({ deletedAt: new Date() }).where(eq(post.id, id));
   await revoke(tx, inArray(repEvent.refId, [id, ...ids]));
+  await resolveReports(tx, [id, ...ids, ...(await commentIdsOn(tx, [id, ...ids]))]);
 }
 
 export async function deletePost(userId: string, id: string) {
@@ -223,6 +232,8 @@ export async function createAnswer(userId: string, postId: string, input: { body
     if (p.hidden) fail(409, "This post is under review.");
     if (p.kind === "challenge") {
       if (p.status === "closed") fail(409, "This challenge is closed.");
+      // Locked first so a double submit can't slip two solutions past the check below.
+      await lock(tx, `community:solution:${userId}:${postId}`);
       const [mine] = await tx
         .select({ id: answer.id })
         .from(answer)
@@ -272,6 +283,7 @@ async function removeAnswer(tx: Tx, a: typeof answer.$inferSelect, p: typeof pos
     })
     .where(eq(post.id, p.id));
   await revoke(tx, eq(repEvent.refId, a.id));
+  await resolveReports(tx, [a.id, ...(await commentIdsOn(tx, [a.id]))]);
 }
 
 export async function deleteAnswer(userId: string, id: string) {
@@ -295,6 +307,7 @@ export async function acceptAnswer(userId: string, id: string) {
   return getDb().transaction(async (tx) => {
     await lock(tx, `community:accept:${id}`);
     const { a, p } = await loadAnswer(tx, id);
+    if (a.hidden || p.hidden) fail(409, "This is under review.");
     await lock(tx, `community:accept-post:${p.id}`);
     const [fresh] = await tx.select().from(post).where(eq(post.id, p.id));
     if (p.kind === "challenge") {
@@ -321,6 +334,16 @@ export async function acceptAnswer(userId: string, id: string) {
   });
 }
 
+/**
+ * An answer the member is allowed to act on. Others' challenge solutions are private while the
+ * challenge is open, so voting, commenting or flagging them by id is refused as if they didn't exist.
+ */
+async function visibleAnswer(tx: Tx, userId: string, id: string) {
+  const { a, p } = await loadAnswer(tx, id);
+  if (p.kind === "challenge" && !(await canSeeSolution(userId, a.authorId, p))) fail(404, "That answer no longer exists.");
+  return a;
+}
+
 /* ---------- Votes ---------- */
 
 export async function castVote(userId: string, targetType: unknown, targetId: unknown, value: unknown) {
@@ -333,10 +356,7 @@ export async function castVote(userId: string, targetType: unknown, targetId: un
 
   return getDb().transaction(async (tx) => {
     await lock(tx, `community:vote:${userId}:${type}:${tid}`);
-    const target =
-      type === "post"
-        ? await loadPost(tx, tid)
-        : (await loadAnswer(tx, tid)).a;
+    const target = type === "post" ? await loadPost(tx, tid) : await visibleAnswer(tx, userId, tid);
     if (target.hidden) fail(409, "This is under review.");
     if (target.authorId === userId) fail(403, "You can't vote on your own post.");
 
@@ -393,11 +413,15 @@ export async function addComment(userId: string, targetType: unknown, targetId: 
   must(checkComment(body));
   const id = newId();
   await getDb().transaction(async (tx) => {
-    const postId = targetType === "post" ? (await loadPost(tx, targetId as string)).id : (await loadAnswer(tx, targetId as string)).p.id;
-    // Comments on a hidden challenge solution would leak it, so only people who can see it may comment.
-    if (targetType === "answer") {
-      const { a, p } = await loadAnswer(tx, targetId as string);
-      if (p.kind === "challenge" && !(await canSeeSolution(userId, a.authorId, p))) fail(403, "You can't see this solution yet.");
+    let postId: string;
+    if (targetType === "post") {
+      const p = await loadPost(tx, targetId as string);
+      if (p.hidden) fail(409, "This is under review.");
+      postId = p.id;
+    } else {
+      const a = await visibleAnswer(tx, userId, targetId as string);
+      if (a.hidden) fail(409, "This is under review.");
+      postId = a.postId;
     }
     await underDailyLimit(tx, userId, "comment");
     await checkLinks(tx, userId, body);
@@ -412,7 +436,10 @@ export async function deleteComment(userId: string, id: string) {
   const [c] = await getDb().select().from(comment).where(and(eq(comment.id, id), isNull(comment.deletedAt)));
   if (!c) fail(404, "That comment no longer exists.");
   if (c!.authorId !== userId && !admin) fail(403, "You can only delete your own comments.");
-  await getDb().update(comment).set({ deletedAt: new Date() }).where(eq(comment.id, id));
+  await getDb().transaction(async (tx) => {
+    await tx.update(comment).set({ deletedAt: new Date() }).where(eq(comment.id, id));
+    await resolveReports(tx, [id]);
+  });
 }
 
 /* ---------- Reports and moderation ---------- */
@@ -432,6 +459,7 @@ export async function reportItem(userId: string, targetType: unknown, targetId: 
       .where(and(eq(table.id, targetId as string), isNull(table.deletedAt)));
     if (!t) fail(404, "That item no longer exists.");
     if (t!.authorId === userId) fail(400, "You can't flag your own post.");
+    if (type === "answer") await visibleAnswer(tx, userId, targetId as string);
     await underDailyLimit(tx, userId, "report");
     await tx
       .insert(report)
@@ -478,8 +506,12 @@ export async function moderationQueue(): Promise<QueueItem[]> {
       const [p] = await db.select().from(post).where(and(eq(post.id, f.targetId), isNull(post.deletedAt)));
       row = p && { body: p.body, authorId: p.authorId, hidden: p.hidden, postId: p.id, title: p.title };
     } else if (type === "answer") {
-      const [a] = await db.select().from(answer).where(and(eq(answer.id, f.targetId), isNull(answer.deletedAt)));
-      row = a && { body: a.body, authorId: a.authorId, hidden: a.hidden, postId: a.postId };
+      const [r] = await db
+        .select({ a: answer })
+        .from(answer)
+        .innerJoin(post, eq(post.id, answer.postId))
+        .where(and(eq(answer.id, f.targetId), isNull(answer.deletedAt), isNull(post.deletedAt)));
+      row = r && { body: r.a.body, authorId: r.a.authorId, hidden: r.a.hidden, postId: r.a.postId };
     } else {
       const [c] = await db.select().from(comment).where(and(eq(comment.id, f.targetId), isNull(comment.deletedAt)));
       if (c) {
@@ -519,10 +551,7 @@ export async function moderate(userId: string, targetType: unknown, targetId: un
       const { a, p } = await loadAnswer(tx, id);
       await removeAnswer(tx, a, p);
     } else await tx.update(comment).set({ deletedAt: new Date() }).where(eq(comment.id, id));
-    await tx
-      .update(report)
-      .set({ resolvedAt: new Date() })
-      .where(and(eq(report.targetType, type), eq(report.targetId, id), isNull(report.resolvedAt)));
+    await resolveReports(tx, [id]);
   });
 }
 

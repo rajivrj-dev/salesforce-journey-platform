@@ -54,7 +54,7 @@ async function PostThread({ params }: { params: Promise<{ id: string }> }) {
         <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{p.title}</h1>
         <div className="flex flex-wrap gap-1.5">
           {p.tags.map((t) => (
-            <TagChip key={t} tag={t} />
+            <TagChip key={t} tag={t} challenges={challenge} />
           ))}
         </div>
       </header>

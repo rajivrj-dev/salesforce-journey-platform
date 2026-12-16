@@ -19,10 +19,10 @@ export function DifficultyPill({ difficulty, points }: { difficulty: Difficulty;
   );
 }
 
-export function TagChip({ tag, active = false }: { tag: string; active?: boolean }) {
+export function TagChip({ tag, active = false, challenges = false }: { tag: string; active?: boolean; challenges?: boolean }) {
   return (
     <Link
-      href={`/community?tag=${encodeURIComponent(tag)}`}
+      href={`/community?${challenges ? "tab=challenges&" : ""}tag=${encodeURIComponent(tag)}`}
       className={`rounded-md px-2 py-0.5 text-xs font-medium transition ${
         active ? "bg-brand-600 text-white" : "bg-ink-50 text-ink-700 hover:bg-brand-50 hover:text-brand-700"
       }`}
