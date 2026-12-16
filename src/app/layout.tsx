@@ -13,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 const nav = [
+  { href: "/journey", label: "Journey map" },
   { href: "/path", label: "Learning path" },
   { href: "/errors", label: "Error Encyclopedia" },
   { href: "/war-rooms", label: "War Rooms" },
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        <header className="border-b border-zinc-200 dark:border-zinc-800">
+        <header data-chrome className="border-b border-zinc-200 dark:border-zinc-800">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
             <Link href="/" className="font-semibold tracking-tight">
               Salesforce Journey
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
-        <footer className="border-t border-zinc-200 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
+        <footer data-chrome className="border-t border-zinc-200 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
           Independent learning resource. Not affiliated with or endorsed by Salesforce, Inc.
         </footer>
       </body>

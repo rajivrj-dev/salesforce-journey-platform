@@ -24,3 +24,16 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Focus mode: hide site chrome and narrow the reading column. */
+html[data-focus] [data-chrome] { display: none; }
+html[data-focus] .focus-article { max-width: 70ch; margin-inline: auto; }
+html[data-focus] body { background: color-mix(in oklab, var(--background) 94%, #f59e0b); }
+@media (prefers-color-scheme: dark) {
+  html[data-focus] body { background: color-mix(in oklab, var(--background) 92%, #0e7490); }
+}

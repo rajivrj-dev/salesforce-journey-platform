@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import FocusMode from "@/components/focus-mode";
 import { getLevel, modules } from "@/content/registry";
 
 type Props = { params: Promise<{ level: string; module: string }> };
@@ -23,7 +24,8 @@ export default async function ModulePage({ params }: Props) {
   if (!mod || !lvl) notFound();
   const { default: Body } = await import(`@/content/modules/${mod.slug}.mdx`);
   return (
-    <article className="space-y-6">
+    <article className="focus-article space-y-6">
+      <FocusMode />
       <Link href="/path" className="text-sm text-sky-700 hover:underline dark:text-sky-400">
         Level {lvl.number}: {lvl.title}
       </Link>
