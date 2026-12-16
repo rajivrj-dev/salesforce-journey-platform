@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, integer, primaryKey, index } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, integer, primaryKey, index, jsonb } from "drizzle-orm/pg-core";
 
 /* Better Auth core tables (user, session, account, verification). */
 
@@ -66,4 +66,32 @@ export const completion = pgTable(
     completedAt: timestamp("completed_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.activityId] }), index("completion_user_idx").on(t.userId)],
+);
+
+/* Level exams: one row per attempt. Questions and choice order are fixed at start; grading is server-side. */
+
+export type AttemptQuestion = { id: string; /** Original choice indexes in the order shown. */ order: number[] };
+
+export const examAttempt = pgTable(
+  "exam_attempt",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    level: text("level").notNull(),
+    questions: jsonb("questions").$type<AttemptQuestion[]>().notNull(),
+    /** Shown-order choice index per question, null when skipped. */
+    answers: jsonb("answers").$type<(number | null)[]>(),
+    score: integer("score"),
+    total: integer("total").notNull(),
+    passPct: integer("pass_pct").notNull(),
+    passed: boolean("passed"),
+    /** True when submitted after the time limit (counted as a fail). */
+    late: boolean("late").notNull().default(false),
+    startedAt: timestamp("started_at").notNull().defaultNow(),
+    expiresAt: timestamp("expires_at").notNull(),
+    submittedAt: timestamp("submitted_at"),
+  },
+  (t) => [index("exam_attempt_user_level_idx").on(t.userId, t.level)],
 );

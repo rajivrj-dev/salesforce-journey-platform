@@ -1,0 +1,99 @@
+## Topics
+
+- What a Salesforce architect actually does
+- Requirements behind the requirement: functional and non-functional
+- Trade-offs: there is no "best", only "best for this context"
+- Architecture Decision Records (ADRs)
+- Build, configure, buy (AppExchange) or integrate
+- Communicating decisions to business and technical audiences
+
+## Concept explanation
+
+### What changes when you become an architect
+
+A developer asks **"how do I build this?"**. An architect asks **"should we build this, where should it live, and what will it cost us in three years?"**. The job is to make decisions that hold up as data grows, teams change and the business pivots, and to make those decisions **visible** so others can challenge them.
+
+### Requirements behind the requirement
+
+"Approvals from 15 people" is a functional requirement. The architect digs for the **non-functional** ones that decide the design:
+
+| Quality | Question to ask |
+| --- | --- |
+| Volume | How many records per day, and in three years? |
+| Performance | How fast must it respond, for whom? |
+| Availability | What happens if the ERP is down for an hour? |
+| Security and compliance | Who must never see this? Which regulations apply (GDPR, PCI DSS)? |
+| Maintainability | Who changes this after go-live: admins or developers? |
+| Auditability | Must we prove who did what, and when? |
+
+<DeepDive slug="non-functional-requirements" />
+
+### Trade-offs
+
+Every option costs something: licence fees, build effort, flexibility, performance, governance. Good architects lay out **at least two real options**, the criteria that matter, and a recommendation, rather than presenting one answer as inevitable.
+
+### Recording decisions
+
+An **Architecture Decision Record** captures context, options, decision and consequences in one short page. Six months later, when someone asks "why didn't we use CPQ?", the answer is written down.
+
+<DeepDive slug="architecture-decision-records" />
+
+### Build, buy or integrate
+
+Before writing code: is there a standard feature, a Salesforce product, or an AppExchange app that does it? Buying trades licence cost and some flexibility for speed, support and upgrades.
+
+<DeepDive slug="build-vs-buy" />
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Request from the Head of Sales:** *"We need quotes with bundles, volume discounts and approval for anything over 20% off. Can we just add some fields to Opportunity?"*
+
+**Your task:** before answering, list the questions you need answered (volumes, product catalogue size, who maintains pricing, ERP integration, contract renewals). Then write an ADR comparing three options: custom fields and Flow on Opportunity, Salesforce's own quoting (Revenue Cloud / CPQ), and an AppExchange quoting app. Recommend one, and state what would change your mind.
+
+## Lab
+
+<Callout type="lab" title="Write your first ADR">
+1. Pick a decision from this course, for example "Where to keep integration secrets".
+2. Write an ADR using the template in the deep dive: Context, Options (at least three), Decision, Consequences, Status.
+3. For each option, score it 1 to 5 against four criteria you choose (cost, security, maintainability, time to deliver).
+4. Ask a colleague (or a friend) to argue for the option you rejected. Update the ADR with their strongest point.
+
+**Expected result:** a one-page record that someone new to the project could read and understand why the decision was made.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="The 'temporary' solution that ran for six years">
+**Symptom:** a nightly CSV export to the ERP is still the integration, three re-platformings later, and nobody remembers why.
+
+**Root cause:** a tactical decision was never recorded, owned or revisited.
+
+**Fix:** record tactical decisions as ADRs with an explicit review date and the trigger that should replace them.
+</Callout>
+
+<Callout type="bug" title="Gold-plating">
+**Symptom:** a simple case intake form became a custom LWC framework with its own state management, taking four months.
+
+**Root cause:** nobody asked whether a screen flow or Dynamic Forms met the need.
+
+**Fix:** start from the simplest option that meets the non-functional requirements, and justify every step up in complexity.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="Before you design anything" steps={["Restate the business outcome in one sentence", "Collect volumes, users, security and integration facts", "Check standard features and existing org capabilities", "List at least two options and their trade-offs", "Decide, record an ADR, and name who must agree"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Your value is not knowing every feature. It's asking the questions that reveal which constraints matter, and making the trade-off explicit, so the business chooses with its eyes open.
+</Callout>
+
+## Quick quiz
+
+1. Name three non-functional requirements and the question you'd ask for each.
+2. What sections does an ADR contain?
+3. When would you buy an AppExchange app instead of building?
+4. Why present more than one option?

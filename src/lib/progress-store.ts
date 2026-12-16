@@ -20,7 +20,8 @@ export async function listCompletions(userId: string) {
 }
 
 export async function addCompletions(userId: string, ids: string[]) {
-  const valid = [...new Set(ids)].filter(isKnownActivity).slice(0, 500);
+  // Exam passes are only awarded by the exam grader, never claimed from the browser.
+  const valid = [...new Set(ids)].filter((id) => isKnownActivity(id) && !id.startsWith("exam:")).slice(0, 500);
   if (!valid.length) return;
   await getDb()
     .insert(completion)
@@ -34,6 +35,7 @@ export async function addCompletions(userId: string, ids: string[]) {
 }
 
 export async function removeCompletion(userId: string, id: string) {
+  if (id.startsWith("exam:")) return;
   await getDb()
     .delete(completion)
     .where(and(eq(completion.userId, userId), eq(completion.activityId, id)));
@@ -98,7 +100,7 @@ export async function leaderboard(limit = 50): Promise<LeaderboardRow[]> {
       name: t.name,
       image: t.image,
       xp: t.xp,
-      rank: rankFor(t.xp).rank.name,
+      rank: rankFor(t.xp, done.get(t.userId)).rank.name,
       badges: earnedBadges(done.get(t.userId) ?? new Set()).map(({ id, name, icon, tone }) => ({ id, name, icon, tone })),
     };
   });

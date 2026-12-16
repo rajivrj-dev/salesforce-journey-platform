@@ -1,0 +1,99 @@
+## Topics
+
+- How production support works: tiers, SLAs and severity
+- The incident lifecycle: detect, triage, mitigate, fix, learn
+- Debug logs, trace flags and log levels
+- Monitoring: Apex exception emails, flow error emails, Event Monitoring, custom logging
+- Root cause analysis and post-incident reviews
+- Practising with War Rooms
+
+## Concept explanation
+
+### Support tiers and severity
+
+| Severity | Example at GlobalMart | Response |
+| --- | --- | --- |
+| **Sev 1** | Checkout down, customers charged twice | All hands, now, updates every 30 minutes |
+| **Sev 2** | Orders not reaching the ERP for one region | Same day, workaround first |
+| **Sev 3** | A report shows wrong totals | Within the sprint |
+| **Sev 4** | A label typo | Backlog |
+
+Tier 1 (service desk) collects facts; Tier 2 (admins, support developers) diagnoses within Salesforce; Tier 3 (architects, vendors, Salesforce Support) handles platform and design-level issues.
+
+### The incident lifecycle
+
+<Flow caption="From alert to lesson learned" steps={["Detect: alert or user report", "Triage: severity, scope, who is affected", "Mitigate: stop the damage (switch off, roll back, workaround)", "Diagnose and fix the root cause", "Review: timeline, causes, actions"]} />
+
+<DeepDive slug="incident-response-process" />
+
+### Debug logs
+
+A debug log records what happened in one transaction: SOQL, DML, triggers, flows, validation, callouts and limits. You set a **trace flag** for a user (or the Automated Process / integration user) with log levels per category, reproduce the issue, then read the log.
+
+<DeepDive slug="reading-debug-logs" />
+
+### Monitoring
+
+- **Apex exception emails** and **flow error emails**: route them to a shared mailbox, not one person.
+- **Custom logging**: an `Error_Log__c` object or a logging framework, written via Platform Events with Publish Immediately so the log survives a rollback.
+- **Event Monitoring** (Shield or add-on): login, API, report export and page performance events.
+- **Proactive checks**: scheduled jobs that alert when the integration backlog grows or nightly batches fail.
+
+### Practice
+
+The best way to learn production support is to work real incidents. The War Rooms in this course give you the symptoms, logs and metadata; you find the cause. Start with [Users can't create Opportunities](/war-rooms/cant-create-opportunities) and [Customers charged twice](/war-rooms/customers-charged-twice).
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Situation:** Monday 08:40. The service desk gets 30 tickets in ten minutes: store managers can't submit Orders. The error says `CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY: OrderTrigger: execution of AfterUpdate caused by: System.LimitException: Too many SOQL queries: 101`. A release went out on Saturday.
+
+**Your task:** run the incident: set severity, decide on mitigation (roll back the release? switch off a trigger handler via custom metadata?), capture a debug log as an affected user, find the query in a loop introduced on Saturday, ship a fix, and write a post-incident review with three actions that prevent a repeat.
+
+## Lab
+
+<Callout type="lab" title="Capture and read a debug log">
+1. In Setup → **Debug Logs**, add a trace flag for your user with a new debug level: Apex Code FINE, Database INFO, Workflow FINER, Callout INFO, System DEBUG.
+2. Update an Opportunity that fires a flow and a trigger you built earlier.
+3. Open the log in the Developer Console and use **Debug → Switch Perspective → Analysis**.
+4. Find: the trigger's `CODE_UNIT_STARTED`, the flow interview, every `SOQL_EXECUTE_BEGIN`, and the `LIMIT_USAGE_FOR_NS` summary.
+5. Note how many queries and DML statements the save used.
+
+**Expected result:** you can tell exactly what ran on that save, in what order, and how much of each limit it used.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="No log for the integration's failure">
+**Symptom:** the ERP integration fails overnight, but there are no debug logs.
+
+**Root cause:** trace flags were set on a human user; the integration runs as the integration user (and platform event subscribers run as the Automated Process user).
+
+**Fix:** set trace flags on the user that actually runs the code, and keep a permanent custom error log for integrations.
+</Callout>
+
+<Callout type="bug" title="Log truncated at the important part">
+**Symptom:** the log ends with `*** Skipped` lines and the error isn't visible.
+
+**Root cause:** logs are capped (20 MB) and verbose levels filled it early.
+
+**Fix:** lower levels for categories you don't need (Profiling NONE, Visualforce NONE, ApexCode DEBUG), and reproduce with one record.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="Any production incident" steps={["What exactly fails, for whom, since when?", "What changed? Releases, data loads, config, Salesforce release, other systems", "Mitigate first: stop the bleeding without destroying evidence", "Reproduce and capture a log as the affected user", "Fix, verify, and write the post-incident review"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Design every feature assuming it will fail at 2 a.m. and someone else will be on call. Ask: how will we know it failed, how do we switch it off safely, and what will the log tell the person fixing it?
+</Callout>
+
+## Quick quiz
+
+1. What's the first priority in a Sev 1 incident: root cause or mitigation?
+2. Which user's trace flag do you need to debug a platform event trigger?
+3. How do you keep an error log record when the transaction rolls back?
+4. What goes into a post-incident review?
