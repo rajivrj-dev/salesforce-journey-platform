@@ -1,0 +1,106 @@
+## Topics
+
+- Trigger events: before and after, insert, update, delete, undelete
+- Context variables: `Trigger.new`, `Trigger.old`, `Trigger.newMap`, `Trigger.oldMap`
+- The save order of execution
+- One trigger per object and the handler pattern
+- Recursion control
+- Triggers or record-triggered Flows?
+
+<DeepDive slug="trigger-order-of-execution" />
+<DeepDive slug="trigger-handler-pattern" />
+
+## Concept explanation
+
+### Before and after
+
+| Event | Use it to | Records are |
+| --- | --- | --- |
+| **before** insert/update | Set or correct fields on the records being saved, validate | Editable in `Trigger.new`, no DML needed |
+| **after** insert/update | Work that needs the record Id or touches **other** records | Read-only; change other objects with DML |
+| before delete | Block a delete with `addError()` | In `Trigger.old` |
+| after delete / undelete | Clean up or restore related data | In `Trigger.old` / `Trigger.new` |
+
+Rule of thumb: **same record, before trigger. Other records, after trigger.**
+
+### Context variables
+
+- `Trigger.new`: list of new versions (insert, update, undelete).
+- `Trigger.old`: list of old versions (update, delete).
+- `Trigger.newMap` / `Trigger.oldMap`: the same, keyed by Id (`newMap` isn't available in before insert, since there are no Ids yet).
+- `Trigger.isBefore`, `Trigger.isInsert`, `Trigger.operationType`: which event is running.
+
+To detect a field change in an update: `rec.Status__c != Trigger.oldMap.get(rec.Id).Status__c`.
+
+### Order of execution
+
+A single save runs system validation, before-save flows, before triggers, validation rules, duplicate rules, the save, after triggers, assignment rules, workflow, after-save flows, roll-ups to parents, sharing recalculation, and finally the commit. The deep dive walks through every step and why it matters.
+
+### One trigger per object
+
+If an object has three triggers, Salesforce **does not guarantee their order**. Keep one trigger per object that delegates to a handler class.
+
+### Triggers or Flows?
+
+Salesforce recommends **record-triggered Flows** for most field updates and simple related-record changes; they're maintainable by admins and fast for before-save updates. Use Apex triggers when you need complex logic, large data volumes, fine control over bulk behaviour, or code reuse with services. Most mature orgs use both, with a clear rule per object about which goes where.
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Requirement:** when an Order's status changes to **Cancelled**:
+
+1. Its Order Lines must be marked Cancelled.
+2. Product stock must be returned.
+3. If the order was already paid, a refund request must be sent to the payment gateway.
+
+The current implementation is three triggers written by three contractors. Sometimes stock is returned twice; sometimes the refund is never sent.
+
+**Your task:** replace them with one `OrderTrigger` and an `OrderTriggerHandler`, detect the status change using `Trigger.oldMap`, make steps 1 and 2 bulk-safe in the after update context, and send the refund asynchronously with a Queueable (triggers can't call out directly).
+
+## Lab
+
+<Callout type="lab" title="Build a trigger the professional way">
+1. Create a custom field **Last Status Change** (Date/Time) on Case.
+2. Create `CaseTrigger` on Case for `before update` that calls `CaseTriggerHandler.beforeUpdate(Trigger.new, Trigger.oldMap)`.
+3. In the handler, set `Last_Status_Change__c = System.now()` only when the Status actually changed.
+4. Write a test that inserts **200** Cases, updates the status of 100, and asserts that exactly those 100 have the field set.
+5. Run the test and check coverage is above 90%.
+
+**Expected result:** the 100 unchanged Cases keep an empty field.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Stock returned twice">
+**Symptom:** cancelling one order adds its quantity back to stock twice.
+
+**Root cause:** a workflow field update on Order re-fires the after update trigger. The trigger didn't check whether Status had **just** changed, so it ran its logic again.
+
+**Fix:** compare with `Trigger.oldMap` and track processed Ids in a static Set.
+</Callout>
+
+<Callout type="bug" title="Callout from triggers are currently not supported">
+**Symptom:** the refund code throws this error.
+
+**Root cause:** a synchronous callout inside a trigger would hold database locks while waiting on an external system.
+
+**Fix:** enqueue a Queueable that implements `Database.AllowsCallouts`, passing the Order Ids.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When a trigger does the wrong thing" steps={["Check how many triggers and flows exist on the object", "Turn on a debug log and find each CODE_UNIT_STARTED", "Confirm the event: before or after, insert or update", "Check the field-change condition against Trigger.oldMap", "Look for re-entry from workflow, flow or roll-ups", "Test with 200 records"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Triggers are the most powerful and most dangerous automation in Salesforce, because every save on the object runs them, including data loads and integrations. Keep them thin, bulk-safe and idempotent: running the same logic twice must not change the outcome.
+</Callout>
+
+## Quick quiz
+
+1. Why don't you need DML to change a field in a before trigger?
+2. Which context variable lets you compare old and new values by Id?
+3. Can you guarantee the order of two triggers on the same object?
+4. When would you choose a record-triggered Flow over a trigger?

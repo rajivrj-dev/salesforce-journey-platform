@@ -77,6 +77,8 @@ export const modules: Module[] = [
   { slug: "data-model", level: "admin", number: 2, title: "Data Model", summary: "Design an ERD for Customers, Orders and Products, and fix broken relationships." },
   { slug: "security", level: "admin", number: 3, title: "Security", summary: "\"I can't see this Account\": trace visibility from OWD to Apex managed sharing." },
   { slug: "automation", level: "admin", number: 4, title: "Automation", summary: "Flows and approvals, plus the loops and duplicates they cause in production." },
+  { slug: "apex-fundamentals", level: "platform-developer-1", number: 6, title: "Apex Fundamentals", summary: "Types, collections, sharing keywords and governor limits, by fixing code that broke in a data load." },
+  { slug: "apex-oop", level: "platform-developer-1", number: 7, title: "Object-Oriented Apex", summary: "Classes, interfaces and abstract classes, by making GlobalMart's checkout support a second payment gateway." },
   { slug: "erp-payment-integration", level: "platform-developer-2", number: 5, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
 ];
 
@@ -130,6 +132,8 @@ export const deepDives: DeepDiveEntry[] = [
     minutes: 12,
     tags: ["Apex", "OOP", "Design"],
   },
+  { slug: "apex-static-vs-instance", title: "Static or instance in Apex?", summary: "What static really means in a multi-tenant transaction, and the recursion bug it causes.", level: "platform-developer-1", module: "apex-oop", minutes: 9, tags: ["Apex", "OOP", "Triggers"] },
+  { slug: "apex-separation-of-concerns", title: "Service, Domain and Selector layers", summary: "How large orgs split Apex by responsibility, and when that is overkill.", level: "platform-developer-1", module: "apex-oop", minutes: 11, tags: ["Apex", "Design", "Architecture"] },
 ];
 
 export const deepDivesForModule = (slug: string) => deepDives.filter((d) => d.module === slug);

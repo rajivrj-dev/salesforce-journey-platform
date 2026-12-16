@@ -1,0 +1,113 @@
+## Why it exists
+
+When a user clicks **Save**, Salesforce doesn't just write a row. It runs validation, flows, triggers, duplicate rules, workflow, roll-ups and sharing, in a fixed order, all inside one transaction. Most "impossible" automation bugs come from not knowing that order: a validation rule that rejects a value a trigger set, a flow that overwrites a trigger's update, a roll-up that fires the parent's trigger, which updates the child again.
+
+You don't need to memorise every step on day one. You do need to know the shape, and where to look it up when something strange happens.
+
+## Mental model
+
+A save is an assembly line. Each station can change the record, reject it, or send work to other records, which start their **own** assembly line inside the same transaction.
+
+<Mermaid caption="The save order of execution (simplified from Salesforce's documentation)" chart={`flowchart TD
+  S([User or API saves a record]) --> V1[1. Load record, apply new values. System validation: required fields, formats]
+  V1 --> BF[2. Before-save record-triggered flows]
+  BF --> BT[3. Before triggers]
+  BT --> V2[4. System validation again + custom validation rules]
+  V2 --> DR[5. Duplicate rules]
+  DR --> SAVE[6. Record saved to the database, not yet committed]
+  SAVE --> AT[7. After triggers]
+  AT --> AR[8. Assignment, auto-response rules]
+  AR --> WF[9. Workflow rules. Field updates re-run before and after update triggers once]
+  WF --> ES[10. Escalation rules]
+  ES --> PB[11. Processes and flows launched by them]
+  PB --> AF[12. After-save record-triggered flows]
+  AF --> EN[13. Entitlement rules]
+  EN --> RU[14. Roll-up summaries: the PARENT record runs its own save cycle]
+  RU --> SH[15. Criteria-based sharing evaluated]
+  SH --> C([16. Commit])
+  C --> PC[17. Post-commit: emails sent, async Apex and async flow paths run]`} />
+
+## The steps that cause most bugs
+
+### Before-save flows run before before-triggers
+
+If a before-save flow sets `Priority = High` and a before trigger sets `Priority = Low`, the trigger wins, because it runs later. Teams that split automation between admins and developers trip over this constantly.
+
+### Validation rules run after before-triggers
+
+A before trigger can set a field that makes a validation rule fail, and the user sees an error about a field they never touched. When a validation error makes no sense, check what triggers and before-save flows set.
+
+### Workflow field updates re-fire triggers
+
+A workflow field update re-runs **before update and after update triggers one more time**, with `Trigger.old` still holding the values from **before the original save** (not the first trigger run). Logic like "status changed, so send to ERP" runs twice unless you track processed Ids.
+
+### Roll-ups start a second save
+
+A roll-up summary on Order (summing Order Lines) **saves the parent Order**, which runs the Order's validation rules, triggers and flows, in the middle of the Order Line save. A validation rule on Order can therefore block saving an Order **Line**.
+
+### Nothing external happens until commit
+
+Emails, `@future`, Queueable jobs and async flow paths run **after** commit. If the transaction rolls back, they never run. That's why callouts go async: you only want to tell the ERP about data that was actually saved.
+
+## When to use this knowledge
+
+- **Designing automation per object:** decide which layer owns which field. A common rule: before-save flows for simple same-record defaults, before triggers for complex same-record logic, after triggers or after-save flows for related records, never both a flow and a trigger updating the same field.
+- **Debugging:** read the debug log top to bottom. Each step appears as a `CODE_UNIT_STARTED` / `FLOW_START_INTERVIEW` entry in this order.
+
+## When NOT to rely on it
+
+<Callout type="bug" title="Relying on the order of two triggers or two flows on the same object">
+The order between **multiple triggers** on one object is not guaranteed. For flows, use **Trigger Order** in Flow Builder to set it explicitly. For Apex, keep one trigger per object.
+</Callout>
+
+<Callout type="bug" title="Clever chains across steps">
+"The before-save flow sets a flag that the trigger reads and the workflow resets" works until someone migrates the workflow to a flow and the order changes. If logic depends on order, put it in one place.
+</Callout>
+
+## Code walkthrough: seeing the order in a log
+
+```text
+CODE_UNIT_STARTED|[EXTERNAL]|Validation:Order__c
+FLOW_START_INTERVIEW_BEGIN|Order_Before_Save_Defaults
+CODE_UNIT_STARTED|[EXTERNAL]|OrderTrigger on Order__c trigger event BeforeUpdate
+CODE_UNIT_STARTED|[EXTERNAL]|Validation:Order__c          <- custom validation rules
+CODE_UNIT_STARTED|[EXTERNAL]|DuplicateDetector
+CODE_UNIT_STARTED|[EXTERNAL]|OrderTrigger on Order__c trigger event AfterUpdate
+CODE_UNIT_STARTED|[EXTERNAL]|Workflow:Order__c
+CODE_UNIT_STARTED|[EXTERNAL]|OrderTrigger on Order__c trigger event BeforeUpdate   <- re-fired by field update
+CODE_UNIT_STARTED|[EXTERNAL]|OrderTrigger on Order__c trigger event AfterUpdate
+FLOW_START_INTERVIEW_BEGIN|Order_After_Save_Notify
+```
+
+## Common mistakes
+
+- Doing DML on `Trigger.new` records in an after trigger: they're read-only (`FinalException: Record is read-only`).
+- Updating the same record in an after trigger with DML, causing the whole cycle to run again.
+- Assuming an email "sent" in a transaction that later failed was delivered. It wasn't.
+- Expecting validation rules to run on the parent only when the parent is edited. Roll-ups run them too.
+
+## Interview questions
+
+<Reveal label="Do before triggers run before or after validation rules?">
+Before. System validation runs first, then before-save flows, then before triggers, then custom validation rules.
+</Reveal>
+
+<Reveal label="What happens to triggers when a workflow field update fires?">
+Before update and after update triggers run one more time (only once more, regardless of how many field updates). Trigger.old still holds the values from before the original update.
+</Reveal>
+
+<Reveal label="Why can a validation rule on a parent object block saving a child record?">
+Because a roll-up summary recalculation saves the parent within the same transaction, running the parent's validation rules, triggers and flows.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A before-save flow sets Discount__c to 10%. A before trigger sets it to 5%. A validation rule rejects discounts under 8%. What does the user see?"
+  choices={[
+    { label: "The validation error, because the trigger's 5% is what gets validated", verdict: "best", explanation: "Order: before-save flow (10%), before trigger (5%), then validation rules check 5% and reject it." },
+    { label: "The record saves with 10%", verdict: "wrong", explanation: "The trigger runs after the before-save flow and overwrites it." },
+    { label: "The record saves with 5%", verdict: "wrong", explanation: "Validation rules run after before triggers, so 5% is rejected." },
+    { label: "It's random", verdict: "wrong", explanation: "The order between a before-save flow and a before trigger is fixed. Only multiple triggers on one object have no guaranteed order." }
+  ]}
+/>

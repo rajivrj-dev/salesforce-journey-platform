@@ -1,0 +1,124 @@
+## Why it exists
+
+Your org shares servers with thousands of other companies. If one company's code ran a million queries, everyone else's pages would slow down. **Governor limits** are the platform's way of guaranteeing fair use: each transaction gets a fixed budget of queries, DML, CPU time and memory. Exceed one and Salesforce throws an exception you **cannot catch**, and the whole transaction rolls back.
+
+**Bulkification** is the habit of writing code that spends that budget per transaction, not per record.
+
+## Mental model
+
+Think of a transaction as a shopping trip with a fixed number of trips to the warehouse. A beginner drives to the warehouse once per item on the list. A professional writes the whole list, drives once, and loads everything.
+
+<Mermaid caption="Per-record versus bulk: the same 200 Cases" chart={`flowchart LR
+  subgraph Wrong[Per record: 200 queries + 200 DML]
+    direction TB
+    W1[Case 1] --> WQ1[Query] --> WD1[Update]
+    W2[Case 2] --> WQ2[Query] --> WD2[Update]
+    W3[... Case 200] --> WQ3[Query] --> WD3[Update]
+  end
+  subgraph Right[Bulk: 1 query + 1 DML]
+    direction TB
+    R1[200 Cases] --> RS[Collect Ids in a Set] --> RQ[One query] --> RM[Map by Id] --> RD[One update of a List]
+  end`} />
+
+## The limits that bite first
+
+| Limit (per transaction) | Synchronous | Async (Batch, Queueable, future) |
+| --- | --- | --- |
+| SOQL queries | 100 | 200 |
+| Rows returned by SOQL | 50,000 | 50,000 |
+| DML statements | 150 | 150 |
+| Rows processed by DML | 10,000 | 10,000 |
+| CPU time | 10,000 ms | 60,000 ms |
+| Heap size | 6 MB | 12 MB |
+| Callouts | 100 | 100 |
+| Queueable jobs enqueued | 50 | 1 |
+
+Check limits in code with the `Limits` class: `Limits.getQueries()` and `Limits.getLimitQueries()`.
+
+## When the platform makes it worse
+
+- **One transaction, many triggers.** An Opportunity update fires the Opportunity trigger, a flow, a roll-up to Account, the Account trigger and its flows. They **all share one budget**. Your trigger may use 10 queries, but the transaction already spent 85 before it ran.
+- **Chunks of 200.** A 1,000-record insert runs your trigger five times in the **same** transaction, so per-execution costs multiply.
+- **Managed packages** have their own SOQL and DML limits for their namespace, but CPU time and heap are shared with yours.
+
+## Patterns that keep you inside the budget
+
+1. **No SOQL or DML in loops.** Collect, query once, map, update once.
+2. **Query only the fields and rows you need.** Selective `WHERE` clauses on indexed fields (Id, Name, external Ids, lookups).
+3. **Use SOQL for loops for big result sets**: `for (List<Account> chunk : [SELECT ...])` processes 200 at a time and keeps heap low.
+4. **Avoid re-querying.** Cache per-transaction lookups in a static Map.
+5. **Move heavy work async.** Queueable for "after this save", Batch Apex for "all records".
+6. **Exit early.** Check if the fields you care about actually changed (`oldMap.get(id).Status__c != rec.Status__c`) before doing work.
+
+## When NOT to "optimise"
+
+<Callout type="note" title="Don't chase limits with clever tricks">
+Wrapping everything in `try/catch` to hide `LimitException` doesn't work (it can't be caught) and wouldn't help if it did. And moving logic to `@future` just to dodge a limit only moves the problem: the async job will hit the async limits on a bigger load. Fix the algorithm first.
+</Callout>
+
+## Code walkthrough
+
+```apex
+// GlobalMart: when an Order is Shipped, decrement each Product's stock.
+public with sharing class StockService {
+    public static void decrementForShipped(List<Order__c> orders, Map<Id, Order__c> oldMap) {
+        Set<Id> shippedIds = new Set<Id>();
+        for (Order__c o : orders) {
+            if (o.Status__c == 'Shipped' && oldMap.get(o.Id).Status__c != 'Shipped') {
+                shippedIds.add(o.Id); // only orders that just changed
+            }
+        }
+        if (shippedIds.isEmpty()) return;
+
+        Map<Id, Decimal> qtyByProduct = new Map<Id, Decimal>();
+        for (AggregateResult ar : [
+            SELECT Product__c p, SUM(Quantity__c) q
+            FROM Order_Line__c WHERE Order__c IN :shippedIds GROUP BY Product__c
+        ]) {
+            qtyByProduct.put((Id) ar.get('p'), (Decimal) ar.get('q'));
+        }
+
+        List<Product2> toUpdate = new List<Product2>();
+        for (Product2 p : [SELECT Id, Stock__c FROM Product2 WHERE Id IN :qtyByProduct.keySet() FOR UPDATE]) {
+            p.Stock__c -= qtyByProduct.get(p.Id);
+            toUpdate.add(p);
+        }
+        update toUpdate; // 2 queries and 1 DML, whether 1 order ships or 10,000
+    }
+}
+```
+
+`FOR UPDATE` locks the product rows so two warehouses shipping at the same moment can't both read the same stock value.
+
+## Common mistakes
+
+- Calling a helper method inside a loop that **itself** runs a query. The query is hidden one level down.
+- Using `Database.query()` inside a loop because it "looks different". It's still a query.
+- Assuming a test with one record proves the code is safe. Always insert **200** in tests.
+- Ignoring CPU time: nested loops over large collections, heavy string concatenation and JSON parsing in loops.
+
+## Interview questions
+
+<Reveal label="Can you catch a LimitException?">
+No. `System.LimitException` cannot be caught; the transaction ends and all changes roll back. You must prevent it.
+</Reveal>
+
+<Reveal label="Why might a trigger with only 5 queries hit the 101 SOQL limit?">
+Because limits are per transaction. Other triggers, flows, roll-ups and managed packages in the same save spend the same budget, and recursive updates can run your trigger several times.
+</Reveal>
+
+<Reveal label="What's the difference between synchronous and asynchronous limits?">
+Async contexts get higher SOQL (200), CPU (60 s) and heap (12 MB) limits, because they run in the background without a user waiting.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A data load of 10,000 Accounts fails with 'Apex CPU time limit exceeded' in an Account trigger that has only 2 queries. What's the most likely cause?"
+  choices={[
+    { label: "Nested loops comparing every record against every other record", verdict: "best", explanation: "CPU time grows with work done in memory. 200 x 200 comparisons per chunk add up fast; use Maps." },
+    { label: "Too many SOQL queries", verdict: "wrong", explanation: "That would throw the SOQL limit error, not CPU time." },
+    { label: "The user's profile lacks permissions", verdict: "wrong", explanation: "Permission problems throw access errors, not CPU limits." },
+    { label: "The data loader batch size is too small", verdict: "possible", explanation: "Smaller batches can actually help with CPU. The root cause is still inefficient code." }
+  ]}
+/>
