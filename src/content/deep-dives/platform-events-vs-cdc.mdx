@@ -1,0 +1,77 @@
+## Why it exists
+
+Both Platform Events and Change Data Capture put messages on Salesforce's event bus, and both can be consumed by external systems over the Pub/Sub API. Teams often use the wrong one: CDC for business moments ("order submitted") that aren't really field changes, or custom events to replicate whole objects that CDC would sync for free.
+
+## Mental model
+
+<Compare
+  left={{ title: "Platform Event: a business announcement", points: ["You design the message and fields", "You decide when to publish (Apex, Flow, API)", "Describes something that happened: 'Order submitted'", "Can carry data from several objects", "Can come from outside Salesforce too"] }}
+  right={{ title: "Change Data Capture: a data change feed", points: ["Salesforce defines the message", "Published automatically on create, update, delete, undelete", "Describes a record change: 'these fields changed'", "One object per change event channel", "No publishing code to write or test"] }}
+/>
+
+<Mermaid caption="Same order, two kinds of event" chart={`flowchart LR
+  U[Store manager submits Order] --> SF[(Salesforce)]
+  SF -->|"Platform Event: Order_Submitted__e (business moment, curated fields)"| MW[Middleware]
+  SF -->|"CDC: Order__ChangeEvent (Status changed, LastModifiedDate)"| DW[Data warehouse]
+  MW --> SAP[SAP]
+  MW --> WMS[Warehouse system]`} />
+
+## When to use Platform Events
+
+- **Business moments** with meaning beyond a field change: "payment captured", "order ready to ship", "customer churn risk detected".
+- Messages that combine data from **several records** (order header plus lines summary plus customer tier).
+- Events that **external systems publish into Salesforce** ("shipment dispatched" from the warehouse).
+- Decoupling **within** Salesforce: a trigger publishes, a separate flow or Apex subscriber reacts in its own transaction.
+
+## When to use CDC
+
+- **Replicating data** to another system or data warehouse: keep an external copy of Accounts, Contacts or Orders up to date.
+- You want **every** change, including those from data loads, integrations and UI, without writing publishing logic.
+- Consumers that understand Salesforce's data shape and only need changed fields.
+
+## When NOT to
+
+<Callout type="bug" title="CDC as a business trigger">
+Inferring "order submitted" from a CDC event where Status changed to Submitted works until a data fix sets Status on 10,000 historic orders and the ERP receives 10,000 "new" orders. A deliberate Platform Event fires only when the business process does.
+</Callout>
+
+<Callout type="bug" title="Custom events to replicate objects">
+Hand-written triggers that publish an event for every Account change duplicate what CDC does, with more code, more tests and gaps (deletes, undeletes, merges).
+</Callout>
+
+<Callout type="bug" title="Events for request and reply">
+If Salesforce needs an answer immediately (a credit check before saving), events are the wrong tool. Use a synchronous callout or an async pattern with a callback.
+</Callout>
+
+## Practical details
+
+| | Platform Events | Change Data Capture |
+| --- | --- | --- |
+| Setup | Define event object and fields | Select objects in Setup |
+| Channel | `/event/Order_Submitted__e` | `/data/Order__ChangeEvent` or `/data/ChangeEvents` |
+| Retention | 72 hours (high volume) | 72 hours |
+| Apex subscriber | Trigger on the event, `after insert` | Trigger on the change event, `after insert` |
+| Allocations | Event publishing and delivery allocations per 24 hours | Delivery allocations, number of selected entities by licence |
+| Enrichment | You choose fields | Enrichment adds selected unchanged fields to change events |
+
+## Interview questions
+
+<Reveal label="When would you choose a Platform Event over CDC?">
+When the event represents a business moment, needs a curated payload across objects, must be published deliberately (not on every field change), or comes from an external system.
+</Reveal>
+
+<Reveal label="What does a CDC event contain for an update?">
+A header (entity, change type, record Ids, commit timestamp, transaction key, changed fields) and the values of the changed fields, plus any enriched fields configured.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="The data team wants a near-real-time copy of Account and Contact in their warehouse, including deletes. What do you recommend?"
+  choices={[
+    { label: "Enable CDC for Account and Contact; the warehouse subscribes via the Pub/Sub API", verdict: "best", explanation: "CDC publishes every create, update, delete and undelete with no code." },
+    { label: "Custom Platform Events published from Account and Contact triggers", verdict: "wrong", explanation: "More code, more tests, and easy to miss deletes and merges." },
+    { label: "A nightly Data Loader export", verdict: "possible", explanation: "Simple, but not near-real time, and deletes need extra handling." },
+    { label: "The warehouse queries Salesforce every minute", verdict: "wrong", explanation: "Wastes API calls and still struggles to detect deletes." }
+  ]}
+/>

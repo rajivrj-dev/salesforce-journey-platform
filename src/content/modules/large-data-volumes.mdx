@@ -1,0 +1,88 @@
+## Topics
+
+- What "large data volume" (LDV) means in Salesforce
+- Indexes, selectivity and the Query Plan tool
+- Data skew: ownership, lookup and account skew
+- Skinny tables, custom indexes and divisions
+- Archiving: Big Objects, external storage and data retention
+- Loading and deleting millions of records
+
+## Concept explanation
+
+### When is it "large"?
+
+There's no single number, but objects with **millions of records**, or hundreds of thousands with complex sharing, start to behave differently: list views time out, reports slow down, sharing recalculations take hours, and queries in triggers fail as non-selective. Retail, telecom and utilities orgs reach this quickly: GlobalMart creates 40,000 orders a day.
+
+### Indexes and selectivity
+
+Salesforce's query optimiser uses an index only if a filter is **selective**: it returns a small enough share of the object. Standard indexed fields include Id, Name, OwnerId, CreatedDate, SystemModstamp, RecordTypeId, lookup and master-detail fields; custom fields marked **External Id** or **Unique** are indexed too. Salesforce Support can add **custom indexes** on other fields.
+
+<DeepDive slug="query-selectivity-and-indexes" />
+
+### Data skew
+
+**Skew** is when too many child records share one parent or one owner (more than about 10,000). It causes record locking errors during updates and very slow sharing recalculations.
+
+<DeepDive slug="data-skew" />
+
+### Other LDV tools
+
+- **Skinny tables** (via Support): a narrow copy of frequently used fields that avoids joins, for reports and list views on huge objects.
+- **Big Objects**: store billions of records (audit history, IoT readings) with limited querying on a defined index.
+- **Archiving**: move old records to Big Objects or external storage, and view them with external objects.
+- **Bulk API 2.0** for loading and deleting millions of records; **hard delete** to skip the Recycle Bin.
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Situation:** after two years, Order has 30 million rows and Order Line 140 million. The store managers' "My open orders" list view times out, the nightly integration's upsert hits `UNABLE_TO_LOCK_ROW`, and one Account called "Walk-in Customers" owns 9 million Orders.
+
+**Your task:** diagnose and propose fixes: selective list view filters, a custom index request, re-parenting walk-in orders across many "Walk-in Customers - Store X" accounts to remove skew, an archiving plan for orders older than three years, and an integration load sorted by parent.
+
+## Lab
+
+<Callout type="lab" title="Read a query plan">
+1. In the Developer Console, open **Help → Preferences** and enable **Query Plan**.
+2. Enter `SELECT Id FROM Account WHERE Name = 'Harbor Foods'` and click **Query Plan**.
+3. Note the leading operation type (Index) and the cost.
+4. Try `SELECT Id FROM Account WHERE Description != null` and compare (TableScan).
+5. Try a filter on a custom field, then mark that field as External Id and compare again.
+
+**Expected result:** you can explain why one plan uses an index and another scans the whole table.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="List view times out">
+**Symptom:** "My open orders" takes 40 seconds and then fails.
+
+**Root cause:** the filter `Status != 'Closed'` uses a negative operator, which can't use an index, on a 30-million row object.
+
+**Fix:** filter positively (`Status IN ('New', 'Submitted', 'Picking')`), add a date filter on an indexed field, and request a custom index on Status if needed.
+</Callout>
+
+<Callout type="bug" title="Integration fails with UNABLE_TO_LOCK_ROW">
+**Symptom:** parallel batches of Order Lines fail randomly.
+
+**Root cause:** updating a child locks its parent. Batches running in parallel try to lock the same Orders (and the same skewed Account) at once.
+
+**Fix:** sort the load by parent Id so each parent's children are in one batch, and fix the account skew.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When a big object gets slow" steps={["Which operation is slow: query, list view, report, save, or sharing?", "Run the Query Plan: index or table scan?", "Check for negative filters, leading wildcards and nulls in filters", "Count children per parent and records per owner: any skew?", "Check sharing: roles, sharing rules and recalculation jobs"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Design for the data volume you'll have in three years, not the volume at go-live. Ask on day one: how many records per year, how long must we keep them, who owns them, and what will we filter on. Those four answers drive indexes, ownership, skew and archiving.
+</Callout>
+
+## Quick quiz
+
+1. Name five fields that are indexed by default.
+2. Why can't `!=` filters use an index?
+3. What is ownership skew?
+4. When would you use a Big Object?

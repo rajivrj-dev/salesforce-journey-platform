@@ -86,7 +86,10 @@ export const modules: Module[] = [
   { slug: "lwc-fundamentals", level: "platform-developer-1", number: 13, title: "Lightning Web Components", summary: "Build an Order Summary card with wired data, actions and component events." },
   { slug: "data-management", level: "admin", number: 6, title: "Data Management", summary: "Migrate 1.2 million customers without duplicates, using External Ids, upsert and duplicate rules." },
   { slug: "reports-dashboards", level: "admin", number: 7, title: "Reports and Dashboards", summary: "Build the Monday-morning sales dashboard, and make sure each director sees only their region." },
-  { slug: "erp-payment-integration", level: "platform-developer-2", number: 14, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
+  { slug: "async-apex", level: "platform-developer-2", number: 14, title: "Asynchronous Apex", summary: "Recalculate loyalty tiers for 3.5 million customers every night with Batch, Queueable and Scheduled Apex." },
+  { slug: "platform-events-cdc", level: "platform-developer-2", number: 15, title: "Platform Events, CDC and Integration Patterns", summary: "Announce an order once and let SAP, the warehouse and marketing all listen." },
+  { slug: "large-data-volumes", level: "platform-developer-2", number: 16, title: "Large Data Volumes", summary: "Fix timeouts, locks and skew on an Order object with 30 million rows." },
+  { slug: "erp-payment-integration", level: "platform-developer-2", number: 17, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
 ];
 
 export const errors: ErrorEntry[] = [
@@ -130,6 +133,14 @@ export const scenarioSets: ScenarioSet[] = [
 
 /** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */
 export const deepDives: DeepDiveEntry[] = [
+  { slug: "choosing-async-apex", title: "Future, Queueable, Batch or Scheduled?", summary: "Pick the async tool by volume, trigger and failure handling, and know when async is wrong.", level: "platform-developer-2", module: "async-apex", minutes: 10, tags: ["Apex", "Async", "Integration"] },
+  { slug: "batch-apex-and-scheduling", title: "Batch Apex and scheduling", summary: "Chunks, state, batch sizes and nightly schedules for millions of records.", level: "platform-developer-2", module: "async-apex", minutes: 9, tags: ["Apex", "Async", "Large Data"] },
+  { slug: "platform-events-vs-cdc", title: "Platform Events or Change Data Capture?", summary: "Business announcements versus data change feeds, and the bugs from mixing them up.", level: "platform-developer-2", module: "platform-events-cdc", minutes: 8, tags: ["Events", "Integration"] },
+  { slug: "integration-patterns", title: "Salesforce integration patterns", summary: "Request and reply, fire and forget, batch sync, call-in, UI update and virtualisation.", level: "platform-developer-2", module: "platform-events-cdc", minutes: 10, tags: ["Integration", "Architecture"] },
+  { slug: "query-selectivity-and-indexes", title: "Query selectivity and indexes", summary: "Why queries that worked at 5,000 rows fail at 5 million, and how to keep them fast.", level: "platform-developer-2", module: "large-data-volumes", minutes: 9, tags: ["SOQL", "Large Data", "Performance"] },
+  { slug: "data-skew", title: "Data skew", summary: "Account, ownership and lookup skew: the cause of lock errors and slow sharing.", level: "platform-developer-2", module: "large-data-volumes", minutes: 8, tags: ["Large Data", "Security", "Performance"] },
+  { slug: "named-credentials-explained", title: "Named and External Credentials", summary: "Keep endpoints and secrets out of code, per org, with access by permission set.", level: "platform-developer-2", module: "erp-payment-integration", minutes: 8, tags: ["Integration", "Security"] },
+  { slug: "idempotency-and-retries", title: "Idempotency, retries and reconciliation", summary: "Make retries safe so a timeout never charges a customer twice.", level: "platform-developer-2", module: "erp-payment-integration", minutes: 9, tags: ["Integration", "Architecture"] },
   { slug: "multi-tenancy-and-metadata", title: "Multi-tenancy and the metadata-driven platform", summary: "The two design ideas behind governor limits, releases and deployments.", level: "fundamentals", module: "crm-basics", minutes: 8, tags: ["Platform", "Architecture"] },
   { slug: "clicks-or-code", title: "Clicks or code?", summary: "When Flow and configuration win, when Apex wins, and how they work together.", level: "fundamentals", module: "crm-basics", minutes: 8, tags: ["Flow", "Apex", "Design"] },
   { slug: "sandbox-strategy", title: "Sandbox strategy", summary: "Which sandbox for which job, and the post-refresh checklist that prevents incidents.", level: "fundamentals", module: "orgs-and-environments", minutes: 9, tags: ["DevOps", "Environments"] },

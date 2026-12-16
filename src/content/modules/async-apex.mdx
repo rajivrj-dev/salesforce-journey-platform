@@ -1,0 +1,106 @@
+## Topics
+
+- Why asynchronous processing exists
+- `@future` methods
+- Queueable Apex and job chaining
+- Batch Apex for large data sets
+- Scheduled Apex
+- Monitoring async jobs and handling failures
+
+## Concept explanation
+
+### Why go async?
+
+Synchronous code runs while the user waits, inside tight limits (10 seconds CPU, 100 queries). Some work doesn't need to happen **right now**, or is too big, or must call an external system after the data is committed. Asynchronous Apex runs **later, in the background**, in a separate transaction with **higher limits** (60 seconds CPU, 200 queries, 12 MB heap).
+
+### The four tools
+
+| Tool | Starts | Handles | Typical use |
+| --- | --- | --- | --- |
+| `@future` | Soon after the transaction commits | Primitive parameters only, no chaining, no job Id | Legacy simple callouts; mixed DML workaround |
+| **Queueable** | Soon after commit | Objects as parameters, returns a job Id, can chain | Callouts after a save, follow-up processing |
+| **Batch Apex** | When resources allow, in chunks | Up to 50 million records, each chunk its own transaction | Recalculations, clean-ups, migrations |
+| **Scheduled Apex** | At a cron time | Usually starts a batch or queueable | Nightly and weekly jobs |
+
+<DeepDive slug="choosing-async-apex" />
+
+### Queueable in practice
+
+```apex
+public class SendOrdersToErpJob implements Queueable, Database.AllowsCallouts {
+    private final Set<Id> orderIds;
+    public SendOrdersToErpJob(Set<Id> orderIds) { this.orderIds = orderIds; }
+
+    public void execute(QueueableContext ctx) {
+        ErpSyncService.send(orderIds);
+    }
+}
+
+Id jobId = System.enqueueJob(new SendOrdersToErpJob(orderIds));
+```
+
+### Batch Apex in practice
+
+A batch has three methods: `start` returns the records (a `Database.QueryLocator` can return up to 50 million), `execute` processes one chunk (default 200, up to 2,000), `finish` runs once at the end.
+
+<DeepDive slug="batch-apex-and-scheduling" />
+
+### Monitoring
+
+**Setup → Apex Jobs** shows status, errors and progress. In code, query `AsyncApexJob`. For anything business-critical, log failures to a custom object and alert someone: async jobs fail silently otherwise.
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Situation:** every night, loyalty points must be recalculated for **3.5 million** customers from the last 12 months of orders, and customers who moved tier must get an email. The current implementation is a scheduled class that queries all customers in one transaction. It has never finished.
+
+**Your task:** redesign it as a scheduled job that starts a Batch Apex class over customers with orders in the last day, recalculates tiers in `execute`, stores tier changes, and in `finish` enqueues a Queueable that sends the emails through the marketing platform's API. Add failure logging and an alert email.
+
+## Lab
+
+<Callout type="lab" title="Your first batch job">
+1. Create `StaleCaseCloser implements Database.Batchable<sObject>`.
+2. `start`: return a QueryLocator for Cases with Status = 'Waiting on Customer' and LastModifiedDate older than 30 days.
+3. `execute`: set Status = 'Closed - No Response' and update the chunk with `Database.update(scope, false)`.
+4. `finish`: send yourself an email with the number of records processed (implement `Database.Stateful` and count in `execute`).
+5. Run it with `Database.executeBatch(new StaleCaseCloser(), 200);` and watch it in Apex Jobs.
+6. Schedule it nightly with a `Schedulable` class and `System.schedule`.
+
+**Expected result:** stale Cases close, and the email shows the correct count.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Too many queueable jobs added to the queue: 2">
+**Symptom:** a Queueable that enqueues another Queueable fails in production but worked in tests.
+
+**Root cause:** from an async context you can enqueue only **one** child job. The code enqueued one per Order.
+
+**Fix:** enqueue a single job that processes the whole set, or chain one job at a time.
+</Callout>
+
+<Callout type="bug" title="Batch count resets to zero">
+**Symptom:** the finish email always says "0 records processed".
+
+**Root cause:** instance variables are reset between batch chunks unless the class implements `Database.Stateful`.
+
+**Fix:** implement `Database.Stateful`, and keep stored state small (it's serialised between chunks).
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When an async job doesn't do its job" steps={["Find the job in Setup → Apex Jobs: queued, failed, completed?", "Read the extended status for the exception", "Check the debug log for the Automated Process or running user", "Was the job enqueued at all? (Transaction rolled back?)", "Check limits: async jobs have their own limits too"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Async isn't a way to escape limits; it's a way to separate work the user must wait for from work they mustn't. Every async job needs an owner, monitoring and a retry story, because nobody is watching the screen when it fails.
+</Callout>
+
+## Quick quiz
+
+1. Which async tool can process 10 million records?
+2. Why can't `@future` methods accept sObjects as parameters?
+3. What interface lets a Queueable make callouts?
+4. What does `Database.Stateful` do?

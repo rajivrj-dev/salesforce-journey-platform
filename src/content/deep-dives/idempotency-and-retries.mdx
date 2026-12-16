@@ -1,0 +1,79 @@
+## Why it exists
+
+Networks fail in the worst possible way: **after** the other system has done the work but **before** you got the answer. Salesforce sends "charge 120 EUR", the gateway charges the card, the response times out. Did it work? If you retry blindly, the customer is charged twice (that's War Room 2). If you don't retry, real failures are lost. **Idempotency** makes retries safe: sending the same request twice has the same effect as sending it once.
+
+## Mental model
+
+An idempotency key is a **cloakroom ticket**. Hand in ticket 1042 twice and you still get one coat. The receiver remembers which keys it has already processed and returns the original result for a repeat.
+
+<Mermaid caption="A retry with and without an idempotency key" chart={`sequenceDiagram
+  participant SF as Salesforce
+  participant PG as Payment gateway
+  SF->>PG: POST /charges amount=120 (Idempotency-Key: ORD-1042)
+  PG->>PG: charge card, store key ORD-1042
+  PG--xSF: response lost (timeout)
+  SF->>PG: retry, same Idempotency-Key: ORD-1042
+  PG->>PG: key seen before, no new charge
+  PG-->>SF: 200, original charge ch_88
+  Note over SF,PG: Without the key, the retry would create a second charge`} />
+
+## Designing idempotent integrations
+
+1. **Choose a stable key** from the business record: the Order Id, Payment record Id, or an Id you generate once and store before the first attempt. Never a timestamp or a random value per attempt.
+2. **Send it every time**: as an `Idempotency-Key` header (Stripe, Adyen and many APIs support it) or as an external reference field the receiver checks (SAP's purchase order number, for example).
+3. **Make your own inbound APIs idempotent**: upsert by External Id rather than insert, so a partner's retry updates instead of duplicating.
+4. **Record state before and after**: `Payment__c.Status__c` = Pending, then Captured or Failed. On retry, check state first.
+
+## Retries
+
+Not every failure should be retried:
+
+| Response | Retry? | Why |
+| --- | --- | --- |
+| Timeout, connection reset | Yes, with the same key | Outcome unknown |
+| 5xx server error, 429 too many requests | Yes, with backoff | Temporary |
+| 401 Unauthorized | Once, after refreshing the token | Token expired |
+| 400 Bad Request, 422 validation | No | Retrying sends the same bad data; fix and resend |
+| 409 Conflict / duplicate | No, treat as success if it's your own key | Already processed |
+
+Use **exponential backoff** (1 minute, 5 minutes, 30 minutes) and a **maximum** number of attempts, then park the record for a human with a clear error. In Apex, a Queueable with a Transaction Finalizer or a scheduled retry job over a `Retry__c` object works well.
+
+## Reconciliation
+
+Even with idempotency and retries, you need a daily check that both sides agree: count and sum of today's orders in Salesforce versus SAP, payments versus the gateway's settlement report. Reconciliation catches what everything else missed.
+
+## When NOT to retry
+
+<Callout type="bug" title="Retrying non-idempotent calls without a key">
+A retry of "create order" without a key creates a second order. If the receiver doesn't support idempotency keys, query for the external reference before resending.
+</Callout>
+
+<Callout type="bug" title="Infinite retries">
+A record with bad data retried every 5 minutes forever consumes callout limits and hides the problem. Cap attempts and alert.
+</Callout>
+
+<Callout type="bug" title="Retrying inside the same transaction">
+Looping `Http.send()` three times in one transaction blocks the user and burns the 120-second callout budget. Retry in a later async job.
+</Callout>
+
+## Interview questions
+
+<Reveal label="What is an idempotent operation?">
+One that can be performed many times with the same effect as performing it once, such as an upsert by External Id or a charge with an idempotency key.
+</Reveal>
+
+<Reveal label="A callout times out. How do you know whether the remote system processed it?">
+You don't, which is why you retry with the same idempotency key (so the receiver can return the original result) or query the remote system by your external reference before retrying.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Salesforce sends orders to SAP. Timeouts during peak hours lead to duplicate SAP orders after retries. What's the most robust fix?"
+  choices={[
+    { label: "Send the Salesforce Order Id as SAP's external reference; SAP rejects or returns the existing order for a repeated reference", verdict: "best", explanation: "Retries become safe because SAP recognises the same order." },
+    { label: "Stop retrying timeouts", verdict: "wrong", explanation: "Some timed-out orders really failed and would never reach SAP." },
+    { label: "Increase the timeout to 120 seconds", verdict: "possible", explanation: "Fewer timeouts, but they still happen, and duplicates still follow." },
+    { label: "Have someone delete duplicates in SAP weekly", verdict: "wrong", explanation: "By then duplicate shipments and invoices may have gone out." }
+  ]}
+/>
