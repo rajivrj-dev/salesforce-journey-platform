@@ -1,0 +1,107 @@
+## Topics
+
+- What Lightning Web Components are (standard web components plus Salesforce services)
+- Component files: HTML template, JavaScript class, metadata XML, CSS
+- Reactivity and `@api` properties
+- Getting data: Lightning Data Service, `@wire` and imperative Apex
+- Component communication: properties down, events up, Lightning Message Service across
+- Security: Lightning Web Security and running Apex `with sharing`
+
+## Concept explanation
+
+### What LWC is
+
+LWC is Salesforce's UI framework built on **web standards**: custom elements, shadow DOM, ES modules. If you know modern JavaScript, most of LWC is just JavaScript. Salesforce adds base components (`lightning-datatable`, `lightning-record-form`), data services and security.
+
+A component is a folder:
+
+```text
+orderSummary/
+  orderSummary.html        <- template
+  orderSummary.js          <- class
+  orderSummary.js-meta.xml <- where it can be used (record page, app page, flow...)
+  orderSummary.css         <- scoped styles
+```
+
+### Reactivity
+
+All fields in the class are reactive: change `this.total` and the template re-renders. For objects and arrays, assign a **new** object or array (`this.lines = [...this.lines, newLine]`) so the change is detected reliably.
+
+`@api` marks a **public property** a parent can set, like `recordId` on a record page.
+
+### Getting data
+
+| Need | Use | Why |
+| --- | --- | --- |
+| Show or edit one record's fields | `lightning-record-form` / `getRecord` (LDS) | No Apex, cache shared with the page, respects security |
+| Read data that should refresh when inputs change | `@wire` to an `@AuraEnabled(cacheable=true)` method | Reactive and cached |
+| Do something on a click, or change data | Imperative Apex call | You control when it runs |
+
+<DeepDive slug="lwc-wire-vs-imperative" />
+
+### Communication
+
+- **Parent to child:** set the child's `@api` properties.
+- **Child to parent:** the child dispatches a `CustomEvent`; the parent listens with `onmyevent`.
+- **Unrelated components** on the same page: **Lightning Message Service** (LMS).
+
+<DeepDive slug="lwc-component-communication" />
+
+### Security
+
+Components run inside **Lightning Web Security**, which isolates each namespace's JavaScript. Data security is enforced on the server: LDS respects sharing and field permissions automatically; your Apex must use `with sharing` and `USER_MODE`.
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Requirement:** store managers want an **Order Summary** card on the Order record page: the order's lines with product names, a total, and a **Resend to ERP** button that only appears when the last sync failed. After resending, the card must refresh its sync status without reloading the page.
+
+**Your task:** build `orderSummary` with `@wire` for the lines (cacheable Apex), `getRecord` for the sync status field, an imperative call for the button, and `refreshApex` + `notifyRecordUpdateAvailable` afterwards.
+
+## Lab
+
+<Callout type="lab" title="Your first LWC">
+1. Install VS Code with the Salesforce Extension Pack and authorise your Developer Edition org.
+2. Create `contactList` with an `@api recordId`.
+3. Write `ContactController.forAccount(Id accountId)` as `@AuraEnabled(cacheable=true)`, `with sharing`.
+4. Wire it in the component: `@wire(forAccount, { accountId: '$recordId' }) contacts;`
+5. Render with `lightning-datatable`, then add it to the Account record page in Lightning App Builder.
+
+**Expected result:** the table shows the Account's Contacts and changes when you navigate to another Account.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="The list doesn't update after saving">
+**Symptom:** a user adds a Contact through the component; the table still shows the old list.
+
+**Root cause:** `@wire` results are cached. Inserting a record doesn't invalidate a cacheable Apex result.
+
+**Fix:** keep the wired result in a variable and call `refreshApex(this.wiredContacts)` after the save.
+</Callout>
+
+<Callout type="bug" title="Cannot modify a cacheable method">
+**Symptom:** `Too many DML statements: 1` from an `@AuraEnabled(cacheable=true)` method.
+
+**Root cause:** cacheable methods must be read-only; DML is not allowed.
+
+**Fix:** make a separate non-cacheable method for changes and call it imperatively.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When a component shows nothing" steps={["Open the browser console: any JavaScript errors?", "Is the wire's reactive parameter ('$recordId') actually set?", "Check the wired result's error property", "Run the Apex method in Execute Anonymous as the same user", "Check sharing and field permissions for that user"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Before writing Apex for a component, check whether Lightning Data Service or a base component already does it. Every Apex method you add is code to secure, test and maintain; LDS gives you caching, sharing and field security for free.
+</Callout>
+
+## Quick quiz
+
+1. What does `@api` do on a property?
+2. When should you call Apex imperatively instead of using `@wire`?
+3. How do two components that aren't parent and child communicate?
+4. Why can't a cacheable Apex method do DML?

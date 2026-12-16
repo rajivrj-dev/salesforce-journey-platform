@@ -1,0 +1,120 @@
+## Why it exists
+
+An LWC can get server data in two ways. `@wire` asks the framework to **keep a value up to date for you**; an imperative call says **"run this now"**. Choosing wrongly produces the two most common LWC complaints: "my data is stale" and "my component calls the server ten times".
+
+## Mental model
+
+<Compare
+  left={{ title: "@wire: a subscription", points: ["Declared once, runs automatically", "Re-runs when a '$reactive' parameter changes", "Results cached on the client", "Apex must be cacheable=true, so read-only", "You don't control exactly when it runs"] }}
+  right={{ title: "Imperative: a phone call", points: ["You call it from code, returns a Promise", "Runs exactly when you say (click, submit)", "Can call cacheable or non-cacheable Apex", "Can do DML", "You handle loading and errors yourself"] }}
+/>
+
+<Mermaid caption="Lifecycle of a wired value" chart={`sequenceDiagram
+  participant P as Record page
+  participant C as orderSummary
+  participant W as Wire service
+  participant A as Apex (cacheable)
+  P->>C: set recordId
+  C->>W: '$recordId' changed
+  W->>A: getLines(orderId)
+  A-->>W: lines
+  W-->>C: { data, error }
+  Note over C: user clicks Resend
+  C->>A: imperative resendToErp(orderId)
+  A-->>C: ok
+  C->>W: refreshApex(wiredLines)
+  W->>A: getLines(orderId)
+  A-->>C: fresh lines`} />
+
+## When to use @wire
+
+- **Reading** data that depends on inputs the component already has (`recordId`, a filter value).
+- Data that should **refresh automatically** when those inputs change.
+- Lightning Data Service adapters (`getRecord`, `getRelatedListRecords`, `getObjectInfo`, `getPicklistValues`) are all wire adapters, and they share a cache with the rest of the page.
+
+```javascript
+import { LightningElement, api, wire } from 'lwc';
+import getLines from '@salesforce/apex/OrderSummaryController.getLines';
+
+export default class OrderSummary extends LightningElement {
+    @api recordId;
+    wiredLines;   // keep the whole result for refreshApex
+    lines;
+    error;
+
+    @wire(getLines, { orderId: '$recordId' })
+    handleLines(result) {
+        this.wiredLines = result;
+        if (result.data) { this.lines = result.data; this.error = undefined; }
+        else if (result.error) { this.error = result.error; this.lines = undefined; }
+    }
+}
+```
+
+## When to use imperative calls
+
+- **Actions**: a button click, a form submit, anything that changes data (DML).
+- Calls that must run **only on demand**, or in a **specific order** (do A, then B with A's result).
+- Calls whose parameters aren't ready reactively, or that you don't want cached.
+
+```javascript
+import { refreshApex } from '@salesforce/apex';
+import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
+import resendToErp from '@salesforce/apex/OrderSummaryController.resendToErp';
+
+async handleResend() {
+    this.isSending = true;
+    try {
+        await resendToErp({ orderId: this.recordId });
+        await refreshApex(this.wiredLines);                          // refresh our wired Apex data
+        await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); // tell LDS the record changed
+    } catch (e) {
+        this.error = e.body?.message ?? 'Resend failed';
+    } finally {
+        this.isSending = false;
+    }
+}
+```
+
+## When NOT to use each
+
+<Callout type="bug" title="@wire for anything that writes data">
+Wired Apex must be `cacheable=true`, and cacheable methods can't do DML. Even with LDS adapters, a wire may run more than once and at moments you don't choose. Never wire an action.
+</Callout>
+
+<Callout type="bug" title="Imperative calls in connectedCallback for data that depends on recordId">
+It runs once. If the component is reused when the user navigates to another record (common in consoles), it shows the previous record's data. A wire with `'$recordId'` re-runs automatically.
+</Callout>
+
+<Callout type="bug" title="Apex for a single record's fields">
+Writing `getOrder(Id)` in Apex to show five fields duplicates what `getRecord` or `lightning-record-view-form` already does with caching and field security built in.
+</Callout>
+
+## Common mistakes
+
+- Forgetting the `$` in `'$recordId'`: the wire runs once with the literal string, not the property value.
+- Calling `refreshApex(this.lines)` instead of the **whole wired result**: nothing refreshes.
+- Mutating `data` from a wire directly (it's read-only). Copy it first: `this.lines = data.map(l => ({ ...l }))`.
+- Not handling `error` in a wire: the component silently shows nothing.
+
+## Interview questions
+
+<Reveal label="Why must wired Apex methods be cacheable=true?">
+Because the wire service caches results on the client and may call the method at times you don't control. Cacheable methods are guaranteed read-only, so repeated or cached calls are safe.
+</Reveal>
+
+<Reveal label="How do you refresh data from a wired Apex method after an update?">
+Store the full provisioned result from the wire and call `refreshApex(thatResult)`. For LDS-backed record data, call `notifyRecordUpdateAvailable` with the record Ids.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A component shows a dropdown of a Product's active price books, and the user picks one to apply to the Order. Which calls fit best?"
+  choices={[
+    { label: "@wire a cacheable method for the price book list; imperative Apex to apply the choice", verdict: "best", explanation: "Reading reactive data suits a wire; applying the choice changes data, so it must be imperative." },
+    { label: "Imperative calls for both", verdict: "possible", explanation: "Works, but you must manage loading, errors and re-fetching when the product changes yourself." },
+    { label: "@wire for both", verdict: "wrong", explanation: "Applying the choice does DML, which a cacheable wired method can't do." },
+    { label: "Hard-code the price books in JavaScript", verdict: "wrong", explanation: "Price books change; the component would show stale options." }
+  ]}
+/>

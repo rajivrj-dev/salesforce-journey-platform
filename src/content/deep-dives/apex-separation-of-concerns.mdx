@@ -1,0 +1,133 @@
+## Why it exists
+
+Open any org that is five years old and you'll find a trigger with 1,200 lines: queries, validation, callouts, emails and field updates, all mixed together. Changing one rule means reading all of it, and every test has to insert real records and mock every callout just to test a discount calculation.
+
+Separation of concerns means **each class has one reason to change**. In Salesforce the widely used version of this idea is the Enterprise Patterns layering popularised by Andrew Fawcett and the Apex Enterprise Patterns (fflib) library: **Selector, Domain, Service**, with triggers and controllers kept thin.
+
+## Mental model
+
+Think of a restaurant:
+
+- The **waiter** (trigger, LWC controller, REST resource) takes the order and brings the food. They don't cook.
+- The **head chef** (service) runs the recipe: starter, main, dessert, in order, across stations.
+- Each **station chef** (domain) is an expert on one thing: the grill knows exactly how steak must be cooked.
+- The **pantry** (selector) is the only place ingredients come from. Nobody wanders into the cold store on their own.
+
+<Mermaid caption="Who is allowed to call whom" chart={`flowchart TD
+  T[Trigger] --> H[Trigger handler]
+  L[LWC / Aura controller] --> S
+  R[REST resource / Invocable] --> S
+  H --> D
+  H --> S[Service layer: business processes]
+  S --> D[Domain layer: rules for one object]
+  S --> SEL[Selector layer: all SOQL]
+  D --> SEL
+  S --> UOW[Unit of work: all DML at the end]`} />
+
+| Layer | Owns | Example method | Must not |
+| --- | --- | --- | --- |
+| Entry point (trigger, controller) | Translating the request | `OrderController.submit(Id orderId)` | Contain business rules |
+| Service | A whole business process, transaction boundary | `OrderService.submit(Set<Id> orderIds)` | Know about UI or HTTP details |
+| Domain | Rules and defaults for one object | `Orders.validateDiscounts()` | Query unrelated objects directly |
+| Selector | Every SOQL query for one object | `OrderSelector.withLinesByIds(ids)` | Contain logic |
+
+## When to use it
+
+- The org has **several developers** or a **partner team**: layers give everyone the same map.
+- The same process is triggered from **many entry points** (UI button, nightly batch, API). Put it in a service once, call it three times.
+- Queries are **repeated with slightly different fields** all over the code. A selector keeps one query per purpose, with security enforced in one place (`WITH USER_MODE`).
+- You want **fast unit tests** that don't need hundreds of inserted records.
+
+## When NOT to use it
+
+<Callout type="bug" title="A three-layer architecture for a 20-line feature">
+A small org with one admin-developer and a handful of triggers gets little from five classes per object. Start with a **thin trigger plus a handler class**, and extract a service when the same logic is needed from a second entry point.
+</Callout>
+
+<Callout type="bug" title="Layers in name only">
+Classes called `AccountService` that contain SOQL, DML, callouts and UI messages are worse than one honest class: they promise structure and don't deliver it. If you adopt layers, enforce the "must not" column in code reviews.
+</Callout>
+
+<Callout type="bug" title="Adopting the full fflib library before the team understands it">
+fflib's Unit of Work, Application factory and mocking are powerful, but steep. Teach the ideas first with plain classes. Adopt the library when the team feels the pain it removes.
+</Callout>
+
+## Code walkthrough
+
+```apex
+// Entry point: thin
+trigger OrderTrigger on Order__c (before insert, before update, after update) {
+    new OrderTriggerHandler().run();
+}
+
+// Selector: the only place Orders are queried
+public inherited sharing class OrderSelector {
+    public List<Order__c> withLinesByIds(Set<Id> ids) {
+        return [
+            SELECT Id, Status__c, Account__c, Discount__c,
+                   (SELECT Id, Quantity__c, Unit_Price__c FROM Order_Lines__r)
+            FROM Order__c
+            WHERE Id IN :ids
+            WITH USER_MODE
+        ];
+    }
+}
+
+// Domain: rules about Orders, no queries of its own
+public class Orders {
+    private final List<Order__c> records;
+    public Orders(List<Order__c> records) { this.records = records; }
+
+    public void validateDiscounts() {
+        for (Order__c o : records) {
+            if (o.Discount__c > 0.30) {
+                o.Discount__c.addError('Discounts above 30% need Finance approval.');
+            }
+        }
+    }
+}
+
+// Service: the business process, callable from anywhere
+public with sharing class OrderService {
+    public static void submit(Set<Id> orderIds) {
+        List<Order__c> orders = new OrderSelector().withLinesByIds(orderIds);
+        new Orders(orders).validateDiscounts();
+        for (Order__c o : orders) {
+            o.Status__c = 'Submitted';
+        }
+        update orders;
+        System.enqueueJob(new SendOrdersToErpJob(orderIds)); // callouts happen asynchronously
+    }
+}
+```
+
+The same `OrderService.submit` now serves a Lightning button, a nightly batch and a REST endpoint.
+
+## Common mistakes
+
+- **Selectors that return different fields to different callers** until one method has 60 fields. Create a separate method per use case.
+- **Services that take a single Id.** Accept a `Set<Id>` or a `List`. If a service isn't bulk-safe, every caller inherits the problem.
+- **Domain classes doing DML.** Let the service decide when to commit.
+- **Ignoring sharing.** Services are usually `with sharing`; selectors `inherited sharing` so they follow the caller.
+
+## Interview questions
+
+<Reveal label="What are the Selector, Domain and Service layers responsible for?">
+Selector: all queries for an object, with consistent fields and security. Domain: validation, defaults and behaviour for records of one object. Service: business processes that span objects and define the transaction boundary, callable from any entry point.
+</Reveal>
+
+<Reveal label="Why should service methods accept collections?">
+Because every entry point can be bulk: data loads, batch jobs and APIs send many records. A collection-based service is bulk-safe once, for every caller.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="The same 'recalculate loyalty tier' logic must run from a button on the Account page, a nightly batch and a partner API. Where should it live?"
+  choices={[
+    { label: "In a LoyaltyService method that takes a Set of Account Ids", verdict: "best", explanation: "One bulk-safe implementation, called by the controller, the batch and the REST resource." },
+    { label: "In the LWC controller, copied into the batch and API classes", verdict: "wrong", explanation: "Three copies drift apart. A bug fixed in one stays in the other two." },
+    { label: "In the Account trigger", verdict: "possible", explanation: "Only if it must run on every save. Recalculating on every edit is wasteful, and the button and batch would have to fake an update to trigger it." },
+    { label: "In the AccountSelector", verdict: "wrong", explanation: "Selectors only query. Business logic there breaks the layering." }
+  ]}
+/>

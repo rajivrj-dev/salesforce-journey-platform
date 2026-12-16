@@ -1,0 +1,127 @@
+## Why it exists
+
+Real pages are built from several components: a filter panel, a results table, a detail card. They need to talk. LWC gives you three channels, and each one exists because the others would be the wrong tool for a certain relationship between components.
+
+## Mental model
+
+<Mermaid caption="Which channel for which relationship" chart={`flowchart TB
+  P[Parent: orderWorkspace] -- "@api properties (data down)" --> C1[Child: orderFilters]
+  P -- "@api properties" --> C2[Child: orderTable]
+  C1 -- "CustomEvent 'filterchange' (events up)" --> P
+  C2 -. "Lightning Message Service" .-> U[Unrelated: utilityBarNotes]
+  X[Aura component or Visualforce page] -. "Lightning Message Service" .-> C2`} />
+
+- **Properties go down.** A parent controls its children by setting their public `@api` properties.
+- **Events go up.** A child never reaches into its parent; it announces something happened and the parent decides what to do.
+- **Messages go across.** Components with no parent-child relationship (different regions of a Lightning page, the utility bar, Aura or Visualforce) publish and subscribe on a **message channel**.
+
+## Parent to child: @api
+
+```html
+<!-- orderWorkspace.html -->
+<c-order-table orders={filteredOrders} currency-code="EUR"></c-order-table>
+```
+
+```javascript
+// orderTable.js
+export default class OrderTable extends LightningElement {
+    @api orders = [];
+    @api currencyCode;
+    @api highlight(orderId) { /* public method a parent can call */ }
+}
+```
+
+Children must treat `@api` values as **read-only**; the parent owns them.
+
+## Child to parent: CustomEvent
+
+```javascript
+// orderFilters.js
+handleStatusChange(event) {
+    this.dispatchEvent(new CustomEvent('filterchange', {
+        detail: { status: event.detail.value }
+    }));
+}
+```
+
+```html
+<!-- orderWorkspace.html -->
+<c-order-filters onfilterchange={handleFilterChange}></c-order-filters>
+```
+
+Event names are lowercase with no `on` prefix. Keep `bubbles` and `composed` false unless you have a reason: events that cross shadow boundaries become part of your component's public API.
+
+## Across the page: Lightning Message Service
+
+```javascript
+import { publish, subscribe, unsubscribe, MessageContext } from 'lightning/messageService';
+import ORDER_SELECTED from '@salesforce/messageChannel/OrderSelected__c';
+
+// Publisher
+@wire(MessageContext) messageContext;
+handleRowClick(e) {
+    publish(this.messageContext, ORDER_SELECTED, { orderId: e.detail.row.Id });
+}
+
+// Subscriber (in another component)
+connectedCallback() {
+    this.subscription = subscribe(this.messageContext, ORDER_SELECTED, (msg) => this.load(msg.orderId));
+}
+disconnectedCallback() {
+    unsubscribe(this.subscription);
+}
+```
+
+The channel itself is metadata (`OrderSelected.messageChannel-meta.xml`) deployed with your code.
+
+## When to use which
+
+| Relationship | Channel |
+| --- | --- |
+| Parent configures child | `@api` property |
+| Parent needs to trigger something in a child | `@api` method |
+| Child reports a user action | `CustomEvent` |
+| Siblings under the same parent | Event up to parent, property down to the other child |
+| Components in different page regions, utility bar, Aura, Visualforce | Lightning Message Service |
+
+## When NOT to
+
+<Callout type="bug" title="LMS between a parent and its own child">
+It works, but hides the data flow. Anyone reading the parent can't see that a child depends on a message. Use properties and events where a parent-child relationship exists.
+</Callout>
+
+<Callout type="bug" title="Children changing @api objects they received">
+Mutating `this.orders[0].Status = 'Done'` in the child throws in development, or creates bugs where the parent and child disagree. Dispatch an event and let the parent update its own data.
+</Callout>
+
+<Callout type="bug" title="pubsub modules copied from old samples">
+The old `pubsub` helper predates LMS and only works within one page. Use LMS.
+</Callout>
+
+## Common mistakes
+
+- Event names with uppercase letters or hyphens: `onFilterChange` won't fire; use `filterchange`.
+- Forgetting to unsubscribe from LMS in `disconnectedCallback`, causing duplicate handlers.
+- Passing huge objects through events instead of Ids.
+
+## Interview questions
+
+<Reveal label="How does a child LWC send data to its parent?">
+It dispatches a CustomEvent with the data in `detail`; the parent listens with an `on<eventname>` attribute on the child's tag.
+</Reveal>
+
+<Reveal label="When would you use Lightning Message Service?">
+To communicate between components that aren't in a parent-child relationship, such as components in different regions of a Lightning page, the utility bar, or Aura and Visualforce.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A filter component and a table are siblings inside one parent. How should a filter change reach the table?"
+  choices={[
+    { label: "Filter dispatches an event; parent handles it and sets the table's @api property", verdict: "best", explanation: "Data flows up then down through the owner. Easy to read and test." },
+    { label: "Lightning Message Service", verdict: "possible", explanation: "Works, but hides the relationship. Prefer LMS for components without a common parent." },
+    { label: "Filter queries the DOM for the table and sets its data", verdict: "wrong", explanation: "Shadow DOM blocks it, and it couples siblings tightly." },
+    { label: "Both call the same Apex method and hope they match", verdict: "wrong", explanation: "Nothing tells the table that the filter changed." }
+  ]}
+/>

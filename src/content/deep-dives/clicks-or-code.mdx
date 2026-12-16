@@ -1,0 +1,86 @@
+## Why it exists
+
+Salesforce gives you two ways to build almost anything: **declarative tools** ("clicks": objects, fields, validation rules, Flow, Lightning App Builder) and **programmatic tools** ("code": Apex, LWC, APIs). The platform's long-standing advice is "clicks before code", but real projects are full of flows that should have been code and code that should have been a validation rule.
+
+The right question isn't "can I do it with clicks?". It's "who will maintain this, how much data will it touch, and how complex will it become?"
+
+## Mental model
+
+<Compare
+  left={{ title: "Declarative (clicks)", points: ["Built and changed by admins", "Upgraded by Salesforce automatically", "Visual, faster to build simple logic", "Limited testing and version control ergonomics", "Gets painful as logic branches multiply"] }}
+  right={{ title: "Programmatic (code)", points: ["Needs developers to build and change", "Full control, reusable, unit tested", "Handles complex logic and large volumes well", "Needs 75% test coverage to deploy", "Can be over-engineering for simple needs"] }}
+/>
+
+<Mermaid caption="A practical decision path" chart={`flowchart TD
+  A[New requirement] --> B{Does a standard feature already do it?}
+  B -->|Yes| STD[Configure the standard feature]
+  B -->|No| C{Simple same-record rule or field update?}
+  C -->|Yes| D[Validation rule, formula or before-save flow]
+  C -->|No| E{Complex logic, many objects, big volumes or callouts with error handling?}
+  E -->|No| F[Record-triggered or screen Flow]
+  E -->|Yes| G[Apex, possibly called from Flow as an invocable action]`} />
+
+## When clicks are right
+
+- **Field defaults, formulas, simple validation**: a formula or validation rule is one line and needs no test class.
+- **Guided user processes**: screen flows are ideal for wizards ("log a return": pick order, pick items, choose reason).
+- **Simple record-triggered automation**: "when Opportunity is Closed Won, create a Task for onboarding".
+- **Admins own the process** and change it often (approval thresholds, routing rules).
+
+## When code is right
+
+- **Complex branching and data shaping**: many nested decisions, maps of maps, calculations across hundreds of related records.
+- **High volume**: flows running on millions of records in data loads can be slower and harder to bulk-tune than Apex.
+- **Integrations** needing retries, custom authentication, idempotency and detailed error logging.
+- **Reusable logic** across many entry points (UI, batch, API): an Apex service called from Flow via `@InvocableMethod` gives admins the orchestration and developers the logic.
+- **Custom UI** beyond what base components and Dynamic Forms provide.
+
+## When NOT to (the anti-patterns)
+
+<Callout type="bug" title="The 'mega flow'">
+A record-triggered flow with 80 elements, 15 decision branches and loops that query inside them. It's code without tests, without code review, and without a debugger that scales. When a flow becomes hard to read on one screen, move the logic to Apex and call it from the flow.
+</Callout>
+
+<Callout type="bug" title="Apex for a validation rule">
+A trigger that checks `if (Amount < 0) addError(...)` needs a test class, a deployment and a developer to change it. A validation rule is one formula an admin can change in a minute.
+</Callout>
+
+<Callout type="bug" title="Flow and Apex updating the same field">
+Two layers fighting over one field make the result depend on order of execution. Decide per object which tool owns which fields.
+</Callout>
+
+## A hybrid that works well
+
+Many mature teams use **Flow as the orchestrator** and **Apex as the toolbox**: admins build the flow's steps and conditions; developers expose well-tested invocable actions such as "Calculate shipping cost" or "Send order to ERP". Each side does what it's best at.
+
+```apex
+public with sharing class ShippingCostAction {
+    @InvocableMethod(label='Calculate shipping cost' category='Orders')
+    public static List<Decimal> calculate(List<Id> orderIds) {
+        // bulk-safe: Flow passes all records from one transaction together
+        return ShippingService.costFor(orderIds);
+    }
+}
+```
+
+## Interview questions
+
+<Reveal label="When would you choose Apex over Flow?">
+For complex logic, large data volumes, reusable services across entry points, integrations needing robust error handling, or when you need unit tests and code review for critical logic.
+</Reveal>
+
+<Reveal label="How can Flow and Apex work together?">
+Flow can call Apex through invocable methods, and Apex can launch autolaunched flows with `Flow.Interview`. A common pattern is Flow for orchestration and Apex for complex, tested building blocks.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Sales Ops wants a rule: an Opportunity can't be Closed Won without a Primary Contact. They change their rules every quarter. What do you build?"
+  choices={[
+    { label: "A validation rule", verdict: "best", explanation: "Same-record check, owned by admins, changed in a minute, no tests to update." },
+    { label: "A before trigger with addError()", verdict: "wrong", explanation: "Works, but every quarterly change needs a developer, tests and a deployment." },
+    { label: "A record-triggered flow that shows an error", verdict: "possible", explanation: "Flow can block saves with a custom error, but a validation rule is simpler for a single-record condition." },
+    { label: "An LWC that hides the Closed Won option", verdict: "wrong", explanation: "Data loads and APIs bypass the UI, so the rule would not be enforced." }
+  ]}
+/>

@@ -1,0 +1,128 @@
+## Why it exists
+
+Some work covers **the whole object**: recalculate every customer's loyalty tier, re-assign 2 million Leads after a territory change, purge logs older than a year. No single transaction can touch millions of records. Batch Apex splits the job into chunks, each with its own fresh limits, and the platform runs them when resources allow.
+
+## Mental model
+
+A batch job is a **production line with a fixed shift pattern**: one `start`, many `execute`s, one `finish`.
+
+<Mermaid caption="How a batch job runs" chart={`sequenceDiagram
+  participant S as Scheduler or code
+  participant P as Platform
+  participant B as LoyaltyBatch
+  S->>P: Database.executeBatch(new LoyaltyBatch(), 200)
+  P->>B: start() returns QueryLocator (3.5M rows)
+  loop every chunk of 200
+    P->>B: execute(scope) in a new transaction
+    B-->>P: commit or roll back this chunk only
+  end
+  P->>B: finish() once
+  B->>P: enqueue follow-up job or send report`} />
+
+## Code walkthrough
+
+```apex
+public class LoyaltyTierBatch implements Database.Batchable<sObject>, Database.Stateful {
+    private Integer processed = 0;
+    private Integer failed = 0;
+
+    public Database.QueryLocator start(Database.BatchableContext bc) {
+        return Database.getQueryLocator([
+            SELECT Id, Loyalty_Tier__c,
+                   (SELECT Amount__c FROM Orders__r WHERE Order_Date__c = LAST_N_DAYS:365)
+            FROM Account
+            WHERE Last_Order_Date__c = LAST_N_DAYS:1
+        ]);
+    }
+
+    public void execute(Database.BatchableContext bc, List<Account> scope) {
+        List<Account> changed = new List<Account>();
+        for (Account a : scope) {
+            String tier = LoyaltyRules.tierFor(a.Orders__r);
+            if (tier != a.Loyalty_Tier__c) {
+                a.Loyalty_Tier__c = tier;
+                changed.add(a);
+            }
+        }
+        for (Database.SaveResult r : Database.update(changed, false)) {
+            if (r.isSuccess()) processed++; else failed++;
+        }
+    }
+
+    public void finish(Database.BatchableContext bc) {
+        IntegrationLog.summary('LoyaltyTierBatch', processed, failed);
+        if (processed > 0) System.enqueueJob(new SendTierEmailsJob());
+    }
+}
+
+public class LoyaltyTierSchedule implements Schedulable {
+    public void execute(SchedulableContext sc) {
+        Database.executeBatch(new LoyaltyTierBatch(), 200);
+    }
+}
+
+// Run at 02:00 every day
+System.schedule('Loyalty tiers nightly', '0 0 2 * * ?', new LoyaltyTierSchedule());
+```
+
+## Choosing a batch size
+
+- **Default 200** fits most jobs.
+- **Smaller** (10 to 50) when each record does heavy work, callouts (max 100 per execute) or touches many child records.
+- **Larger** (up to 2,000) for very light updates, to reduce overhead.
+
+## When to use Batch Apex
+
+- Work across a large or unknown number of records.
+- Each record (or chunk) can succeed or fail on its own.
+- It can run in the background without a user waiting.
+
+## When NOT to
+
+<Callout type="bug" title="Batch for a handful of records">
+A batch over 50 records adds scheduling delay and overhead. Use a Queueable.
+</Callout>
+
+<Callout type="bug" title="Huge Database.Stateful state">
+Stateful variables are serialised between every chunk. Storing every processed Id for 3 million records blows the heap and slows the job. Keep counters and small summaries.
+</Callout>
+
+<Callout type="bug" title="Logic in the Schedulable class">
+A scheduled class that's referenced by a scheduled job can't be changed or deployed while the job is scheduled (unless the org allows deployments with pending jobs). Keep it to one line that starts the batch.
+</Callout>
+
+<Callout type="bug" title="Non-selective start query">
+`SELECT ... FROM Account WHERE Custom_Text__c = 'X'` on a big object can time out. Filter on indexed fields, or select the work set in a smaller staging object.
+</Callout>
+
+## Limits worth remembering
+
+- Up to **5** batch jobs active or queued at once; up to **100** more waiting in the **flex queue**.
+- QueryLocator: up to **50 million** records. An `Iterable` start is limited by normal query limits.
+- Each `execute` is a separate transaction with async limits.
+
+## Interview questions
+
+<Reveal label="What happens if one execute chunk fails?">
+Only that chunk's transaction rolls back. Other chunks continue. Failures are visible in Apex Jobs; record them yourself for business follow-up.
+</Reveal>
+
+<Reveal label="How do you keep a running count across chunks?">
+Implement Database.Stateful so instance variables persist between execute calls.
+</Reveal>
+
+<Reveal label="How do you chain batch jobs?">
+Call Database.executeBatch for the next job in the finish method of the first.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A nightly batch makes one callout per record to a tax service. It fails with 'Too many callouts: 101'. What's the fix?"
+  choices={[
+    { label: "Reduce the batch size to 100 or fewer, or use the service's bulk endpoint", verdict: "best", explanation: "Each execute allows 100 callouts. Batch size 200 means 200 callouts per chunk." },
+    { label: "Add Database.Stateful", verdict: "wrong", explanation: "Stateful keeps variables between chunks; it doesn't change callout limits." },
+    { label: "Make callouts from finish()", verdict: "wrong", explanation: "finish runs once, with the same callout limit, for the whole job." },
+    { label: "Switch to @future", verdict: "wrong", explanation: "Future methods have the same 100-callout limit and no chunking." }
+  ]}
+/>

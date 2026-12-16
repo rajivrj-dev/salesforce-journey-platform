@@ -67,6 +67,8 @@ HttpResponse res = new Http().send(req);
 GlobalMart's first version stored the client id and client secret in a custom metadata type with `protected` set to false, alongside the Named Credential, and also created Remote Site Settings. That works, but the secrets are readable by anyone who can view setup, they're deployed with metadata, and they're copied into every sandbox. See the decision [Where to keep integration secrets](/decisions/where-to-store-integration-secrets).
 </Callout>
 
+<DeepDive slug="named-credentials-explained" />
+
 ### OAuth 2.0 client credentials and token caching
 
 Both SAP and PayPal use OAuth 2.0 **client credentials**: Salesforce sends a client id and secret to a token endpoint and gets back an **access token** that expires (the response says when, in `expires_in`). Each API call sends that token in an `Authorization: Bearer` header.
@@ -111,6 +113,8 @@ A call is **idempotent** when sending it twice has the same effect as sending it
 - PayPal's current Orders v2 API accepts a `PayPal-Request-Id` header. Send the same id on a retry and PayPal returns the original result instead of charging again. Use something stable, such as the Salesforce Order id plus an attempt counter you control.
 - GlobalMart's code calls `/v1/payments/payment`, an older API that PayPal has replaced. Part of any real project is noticing deprecated endpoints.
 - **Reconciliation** is the safety net: a scheduled job fetches the day's PayPal transactions, matches them to orders, and logs every mismatch (paid but no order, order marked paid but no payment, amounts that differ). Finance relies on this report, not on the integration being perfect.
+
+<DeepDive slug="idempotency-and-retries" />
 
 ### Testing callouts
 

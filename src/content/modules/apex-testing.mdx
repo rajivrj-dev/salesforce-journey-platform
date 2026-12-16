@@ -1,0 +1,98 @@
+## Topics
+
+- Why Salesforce requires tests (75% coverage to deploy)
+- `@isTest`, `@TestSetup` and test data factories
+- `Test.startTest()` and `Test.stopTest()`
+- Asserting outcomes with the `Assert` class
+- Testing as different users with `System.runAs`
+- Mocking callouts with `HttpCalloutMock`, and stubbing with `StubProvider`
+
+## Concept explanation
+
+### Why tests are mandatory
+
+To deploy Apex to production, your org's tests must cover at least **75%** of Apex lines overall, every trigger must have some coverage, and every test must pass. Coverage is the **minimum**, not the goal: a test that runs code without asserting anything proves nothing. Aim for meaningful assertions on every behaviour, and around 90% coverage as a side-effect.
+
+### Test isolation
+
+Test methods **don't see your org's data** (unless you use `@isTest(SeeAllData=true)`, which you shouldn't). Each test creates its own records, and everything it does is rolled back when it finishes. That makes tests repeatable in any sandbox or production org.
+
+<DeepDive slug="apex-test-data-and-isolation" />
+
+### startTest and stopTest
+
+Code between `Test.startTest()` and `Test.stopTest()` gets a **fresh set of governor limits**, and any async work queued inside (future, Queueable, Batch) **runs synchronously at `stopTest()`**, so you can assert its results right after.
+
+### Assertions
+
+Use the `Assert` class (`Assert.areEqual(expected, actual, message)`, `Assert.isTrue`, `Assert.fail`). Always pass a message: when a deployment fails at 2am, "Expected 3 order lines after split" is far more useful than "Assertion failed".
+
+### Testing as a user
+
+`System.runAs(user)` runs code with that user's **record sharing**, so you can prove a sales rep can't see another region's Accounts. It doesn't enforce object and field permissions on its own unless your code uses `USER_MODE`.
+
+### Mocking
+
+Tests **can't make real callouts**. Implement `HttpCalloutMock` and register it with `Test.setMock()`. For any dependency (not just HTTP), `System.StubProvider` with `Test.createStub()` builds fake objects at runtime.
+
+<DeepDive slug="apex-mocking-callouts" />
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Situation:** a release is blocked. Production coverage dropped to 73% after a contractor deleted "useless" tests, and two old tests fail because they relied on a specific Price Book existing in the org (`SeeAllData=true`).
+
+**Your task:**
+
+1. Build a `TestDataFactory` that creates Accounts, Products, a Price Book and Orders.
+2. Rewrite the failing tests without `SeeAllData`, using `Test.getStandardPricebookId()`.
+3. Add tests for `OrderService.submit()` that cover: a valid order, an order with a 40% discount (must be rejected), 200 orders at once, and a sales rep without access.
+4. Add a callout test for the ERP sync with a mock that returns a 500 error, and assert the retry record is created.
+
+## Lab
+
+<Callout type="lab" title="Write your first real test class">
+1. Use the `CaseTriggerHandler` from the Triggers lab.
+2. Create `CaseTriggerHandlerTest` with `@TestSetup` that inserts 200 Cases.
+3. Test 1: update the Status of all 200 inside `Test.startTest()` / `stopTest()`, then assert all 200 have `Last_Status_Change__c` set.
+4. Test 2: update the Subject only, and assert the field stays empty.
+5. Run the tests and open the coverage highlight on the handler.
+
+**Expected result:** both tests pass, and every line of the handler is covered.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Tests pass in the sandbox, fail in production deployment">
+**Symptom:** deployment fails with `System.QueryException: List has no rows` in a test.
+
+**Root cause:** the test used `SeeAllData=true` and queried a record that exists in the sandbox but not in production.
+
+**Fix:** create every record a test needs inside the test or a `@TestSetup` method.
+</Callout>
+
+<Callout type="bug" title="Callout in a test without a mock">
+**Symptom:** `System.TypeException: Methods defined as TestMethod do not support Web service callouts`.
+
+**Root cause:** the code under test made a callout without a mock registered.
+
+**Fix:** `Test.setMock(HttpCalloutMock.class, new ErpMock(200));` before the call.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When a test fails only during deployment" steps={["Does it depend on org data (SeeAllData, hard-coded Ids)?", "Does it depend on a user, profile or record type name?", "Does a validation rule or flow in the target org reject its data?", "Is a callout made without Test.setMock?", "Is async work asserted before Test.stopTest()?"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Tests are your safety net for every future change, not a deployment tax. A team that writes tests which assert behaviour can refactor fearlessly; a team that writes tests for coverage is afraid of its own code.
+</Callout>
+
+## Quick quiz
+
+1. What happens to async jobs queued between `Test.startTest()` and `Test.stopTest()`?
+2. Why avoid `SeeAllData=true`?
+3. Does `System.runAs` enforce field-level security?
+4. How do you test code that calls an external REST API?

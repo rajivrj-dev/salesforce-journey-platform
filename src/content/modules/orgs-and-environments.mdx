@@ -1,0 +1,101 @@
+## Topics
+
+- What an org is, and Salesforce editions
+- Production, sandboxes and Developer Edition orgs
+- Sandbox types: Developer, Developer Pro, Partial Copy, Full Copy
+- Scratch orgs and Salesforce DX
+- Moving changes: change sets, DevOps Center, Salesforce CLI and Git
+- Release cycles: Spring, Summer and Winter
+
+## Concept explanation
+
+### What an org is
+
+An **org** is one customer's private instance of Salesforce: its own metadata, its own data, its own users, and its own login URL (My Domain, e.g. `globalmart.my.salesforce.com`). A company usually has **one production org** and several **sandboxes**.
+
+**Editions** (Professional, Enterprise, Unlimited) decide which features and limits an org has. Most enterprise projects use Enterprise or Unlimited Edition. For learning, use a free **Developer Edition** org: it has most features, with small storage limits.
+
+### Sandboxes
+
+A sandbox is a copy of production's **metadata** (and, for some types, data) where you build and test without risking real users.
+
+| Type | Copies | Storage | Refresh every | Typical use |
+| --- | --- | --- | --- | --- |
+| Developer | Metadata only | 200 MB | 1 day | One developer's work |
+| Developer Pro | Metadata only | 1 GB | 1 day | Larger dev work, integration testing with small data |
+| Partial Copy | Metadata + a sample of data (by template) | 5 GB | 5 days | QA and integration testing |
+| Full Copy | Metadata + all data | Same as production | 29 days | UAT, performance tests, staging, training |
+
+<DeepDive slug="sandbox-strategy" />
+
+### Scratch orgs
+
+Short-lived orgs (up to 30 days) created from a definition file by the Salesforce CLI. They start empty and are built **from source control**, which makes them ideal for source-driven development and automated testing in CI.
+
+### Moving changes
+
+- **Change sets:** point-and-click, between connected orgs only, no version history.
+- **DevOps Center:** Salesforce's free UI on top of Git, made for admins and developers working together.
+- **Salesforce CLI (`sf`) + Git + CI/CD:** the professional standard for larger teams; every change is reviewed and deployed by a pipeline.
+
+<DeepDive slug="deployment-options" />
+
+### Releases
+
+Salesforce upgrades every org three times a year. Sandboxes on **preview** instances get each release about four to six weeks early, so you can run your tests against it before production is upgraded.
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Situation:** six developers, two admins, and one integration partner all build in **one** Developer Pro sandbox and deploy with change sets. Last month, an admin's change set overwrote a developer's flow, and a test order reached the production ERP after the sandbox was refreshed with live integration endpoints.
+
+**Your task:** propose an environment strategy: which sandboxes, who works where, how changes flow to production, and what must happen after every sandbox refresh.
+
+## Lab
+
+<Callout type="lab" title="Set up your own environments">
+1. Sign up for a free **Developer Edition** org and enable **My Domain** if it isn't on.
+2. Install the Salesforce CLI and VS Code with the Salesforce Extension Pack.
+3. Run `sf org login web --alias learn` to connect your org.
+4. Create a project: `sf project generate --name globalmart`.
+5. Create a custom field in the org through Setup, then pull it: `sf project retrieve start --metadata CustomField:Account.Region__c`.
+6. Initialise a Git repository and commit the field's XML.
+
+**Expected result:** your first piece of Salesforce metadata, versioned in Git.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Sandbox emails reach real customers">
+**Symptom:** after a Full Copy refresh, customers get "Your order has shipped" emails for test orders.
+
+**Root cause:** Email Deliverability was set back to "All email" after the refresh, and the copy contained real contact emails.
+
+**Fix:** keep deliverability at **System email only** in sandboxes (the default after creation or refresh), mask personal data (Data Mask), and add a post-refresh checklist (or an Apex class implementing `SandboxPostCopy`) to reset integrations and data.
+</Callout>
+
+<Callout type="bug" title="The change set that deleted nothing">
+**Symptom:** a field removed in the sandbox is still in production after deployment.
+
+**Root cause:** change sets can't delete metadata.
+
+**Fix:** delete it manually in production, or use a destructive changes manifest with the CLI.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When something works in the sandbox but not in production" steps={["Was every dependent component included in the deployment?", "Are profiles and permission sets deployed with the field access?", "Does production have data or settings the sandbox lacks?", "Are Named Credentials and endpoints different per org (as they should be)?", "Is production on a different release than the sandbox?"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+An environment strategy is a safety system. Decide it on day one: where each kind of work happens, how changes are promoted, and what is reset after every refresh. The cost of not deciding shows up as a production incident.
+</Callout>
+
+## Quick quiz
+
+1. Which sandbox type copies all production data?
+2. How often can a Developer sandbox be refreshed?
+3. What can't change sets do that the Salesforce CLI can?
+4. What is the `SandboxPostCopy` interface for?

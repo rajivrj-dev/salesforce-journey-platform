@@ -64,7 +64,7 @@ export type Decision = {
 export const levels: Level[] = [
   { number: 0, slug: "fundamentals", title: "Salesforce Fundamentals", summary: "CRM basics, multi-tenancy and the metadata-driven platform.", status: "available" },
   { number: 1, slug: "admin", title: "Salesforce Admin", summary: "Data model, security and automation, taught through real production issues.", status: "available" },
-  { number: 2, slug: "platform-developer-1", title: "Platform Developer 1", summary: "Apex, triggers, SOQL, governor limits and test classes.", status: "coming-soon" },
+  { number: 2, slug: "platform-developer-1", title: "Platform Developer 1", summary: "Apex, triggers, SOQL, governor limits and test classes.", status: "available" },
   { number: 3, slug: "platform-developer-2", title: "Platform Developer 2 and Integration", summary: "Async Apex, large data volumes, REST, Platform Events and CDC.", status: "available" },
   { number: 4, slug: "architect-thinking", title: "Architect Thinking", summary: "Stop asking how to build it. Start asking whether you should.", status: "coming-soon" },
   { number: 5, slug: "war-rooms", title: "Production War Rooms", summary: "Diagnose real incidents from screenshots, logs and metadata.", status: "coming-soon" },
@@ -74,10 +74,22 @@ export const levels: Level[] = [
 
 export const modules: Module[] = [
   { slug: "crm-basics", level: "fundamentals", number: 1, title: "CRM Basics", summary: "Move a company's Leads and Opportunities from Excel into Salesforce." },
-  { slug: "data-model", level: "admin", number: 2, title: "Data Model", summary: "Design an ERD for Customers, Orders and Products, and fix broken relationships." },
-  { slug: "security", level: "admin", number: 3, title: "Security", summary: "\"I can't see this Account\": trace visibility from OWD to Apex managed sharing." },
-  { slug: "automation", level: "admin", number: 4, title: "Automation", summary: "Flows and approvals, plus the loops and duplicates they cause in production." },
-  { slug: "erp-payment-integration", level: "platform-developer-2", number: 5, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
+  { slug: "orgs-and-environments", level: "fundamentals", number: 2, title: "Orgs, Sandboxes and Deployments", summary: "Design GlobalMart's environment strategy after a sandbox refresh sent test orders to the real ERP." },
+  { slug: "data-model", level: "admin", number: 3, title: "Data Model", summary: "Design an ERD for Customers, Orders and Products, and fix broken relationships." },
+  { slug: "security", level: "admin", number: 4, title: "Security", summary: "\"I can't see this Account\": trace visibility from OWD to Apex managed sharing." },
+  { slug: "automation", level: "admin", number: 5, title: "Automation", summary: "Flows and approvals, plus the loops and duplicates they cause in production." },
+  { slug: "apex-fundamentals", level: "platform-developer-1", number: 8, title: "Apex Fundamentals", summary: "Types, collections, sharing keywords and governor limits, by fixing code that broke in a data load." },
+  { slug: "apex-oop", level: "platform-developer-1", number: 9, title: "Object-Oriented Apex", summary: "Classes, interfaces and abstract classes, by making GlobalMart's checkout support a second payment gateway." },
+  { slug: "soql-dml", level: "platform-developer-1", number: 10, title: "SOQL, SOSL and DML", summary: "Query across relationships, save data safely, and fix the queries that fail at scale." },
+  { slug: "triggers", level: "platform-developer-1", number: 11, title: "Apex Triggers", summary: "Replace three conflicting Order triggers with one bulk-safe, recursion-proof handler." },
+  { slug: "apex-testing", level: "platform-developer-1", number: 12, title: "Testing Apex", summary: "Unblock a release: factories, isolation, runAs and callout mocks." },
+  { slug: "lwc-fundamentals", level: "platform-developer-1", number: 13, title: "Lightning Web Components", summary: "Build an Order Summary card with wired data, actions and component events." },
+  { slug: "data-management", level: "admin", number: 6, title: "Data Management", summary: "Migrate 1.2 million customers without duplicates, using External Ids, upsert and duplicate rules." },
+  { slug: "reports-dashboards", level: "admin", number: 7, title: "Reports and Dashboards", summary: "Build the Monday-morning sales dashboard, and make sure each director sees only their region." },
+  { slug: "async-apex", level: "platform-developer-2", number: 14, title: "Asynchronous Apex", summary: "Recalculate loyalty tiers for 3.5 million customers every night with Batch, Queueable and Scheduled Apex." },
+  { slug: "platform-events-cdc", level: "platform-developer-2", number: 15, title: "Platform Events, CDC and Integration Patterns", summary: "Announce an order once and let SAP, the warehouse and marketing all listen." },
+  { slug: "large-data-volumes", level: "platform-developer-2", number: 16, title: "Large Data Volumes", summary: "Fix timeouts, locks and skew on an Order object with 30 million rows." },
+  { slug: "erp-payment-integration", level: "platform-developer-2", number: 17, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
 ];
 
 export const errors: ErrorEntry[] = [
@@ -121,6 +133,28 @@ export const scenarioSets: ScenarioSet[] = [
 
 /** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */
 export const deepDives: DeepDiveEntry[] = [
+  { slug: "choosing-async-apex", title: "Future, Queueable, Batch or Scheduled?", summary: "Pick the async tool by volume, trigger and failure handling, and know when async is wrong.", level: "platform-developer-2", module: "async-apex", minutes: 10, tags: ["Apex", "Async", "Integration"] },
+  { slug: "batch-apex-and-scheduling", title: "Batch Apex and scheduling", summary: "Chunks, state, batch sizes and nightly schedules for millions of records.", level: "platform-developer-2", module: "async-apex", minutes: 9, tags: ["Apex", "Async", "Large Data"] },
+  { slug: "platform-events-vs-cdc", title: "Platform Events or Change Data Capture?", summary: "Business announcements versus data change feeds, and the bugs from mixing them up.", level: "platform-developer-2", module: "platform-events-cdc", minutes: 8, tags: ["Events", "Integration"] },
+  { slug: "integration-patterns", title: "Salesforce integration patterns", summary: "Request and reply, fire and forget, batch sync, call-in, UI update and virtualisation.", level: "platform-developer-2", module: "platform-events-cdc", minutes: 10, tags: ["Integration", "Architecture"] },
+  { slug: "query-selectivity-and-indexes", title: "Query selectivity and indexes", summary: "Why queries that worked at 5,000 rows fail at 5 million, and how to keep them fast.", level: "platform-developer-2", module: "large-data-volumes", minutes: 9, tags: ["SOQL", "Large Data", "Performance"] },
+  { slug: "data-skew", title: "Data skew", summary: "Account, ownership and lookup skew: the cause of lock errors and slow sharing.", level: "platform-developer-2", module: "large-data-volumes", minutes: 8, tags: ["Large Data", "Security", "Performance"] },
+  { slug: "named-credentials-explained", title: "Named and External Credentials", summary: "Keep endpoints and secrets out of code, per org, with access by permission set.", level: "platform-developer-2", module: "erp-payment-integration", minutes: 8, tags: ["Integration", "Security"] },
+  { slug: "idempotency-and-retries", title: "Idempotency, retries and reconciliation", summary: "Make retries safe so a timeout never charges a customer twice.", level: "platform-developer-2", module: "erp-payment-integration", minutes: 9, tags: ["Integration", "Architecture"] },
+  { slug: "multi-tenancy-and-metadata", title: "Multi-tenancy and the metadata-driven platform", summary: "The two design ideas behind governor limits, releases and deployments.", level: "fundamentals", module: "crm-basics", minutes: 8, tags: ["Platform", "Architecture"] },
+  { slug: "clicks-or-code", title: "Clicks or code?", summary: "When Flow and configuration win, when Apex wins, and how they work together.", level: "fundamentals", module: "crm-basics", minutes: 8, tags: ["Flow", "Apex", "Design"] },
+  { slug: "sandbox-strategy", title: "Sandbox strategy", summary: "Which sandbox for which job, and the post-refresh checklist that prevents incidents.", level: "fundamentals", module: "orgs-and-environments", minutes: 9, tags: ["DevOps", "Environments"] },
+  { slug: "deployment-options", title: "Change sets, DevOps Center or CI/CD?", summary: "How metadata moves to production, and how to choose for your team.", level: "fundamentals", module: "orgs-and-environments", minutes: 9, tags: ["DevOps", "Deployment"] },
+  { slug: "lookup-vs-master-detail", title: "Lookup or master-detail?", summary: "Ownership, sharing, deletes and roll-ups: the relationship choice you live with for years.", level: "admin", module: "data-model", minutes: 10, tags: ["Data Model", "Security"] },
+  { slug: "record-types-and-page-layouts", title: "Record types, page layouts and Dynamic Forms", summary: "One object, several processes, and why hiding a field is not security.", level: "admin", module: "data-model", minutes: 7, tags: ["Data Model", "UI"] },
+  { slug: "sharing-model-layers", title: "The sharing model, layer by layer", summary: "Walk any 'I can't see this record' ticket from OWD to Apex sharing.", level: "admin", module: "security", minutes: 10, tags: ["Security", "Sharing"] },
+  { slug: "profiles-vs-permission-sets", title: "Profiles, permission sets and groups", summary: "Why access lives in permission sets now, and how to design it cleanly.", level: "admin", module: "security", minutes: 7, tags: ["Security"] },
+  { slug: "flow-types-explained", title: "Which type of Flow?", summary: "Before save, after save, screen, scheduled, autolaunched and event-triggered, and when each fits.", level: "admin", module: "automation", minutes: 9, tags: ["Flow", "Automation"] },
+  { slug: "flow-bulkification-and-faults", title: "Bulk-safe flows and fault paths", summary: "Why flows fail on data loads, and how to handle errors like a developer.", level: "admin", module: "automation", minutes: 8, tags: ["Flow", "Automation", "Bulkification"] },
+  { slug: "data-import-tools", title: "Import Wizard, Data Loader or ETL?", summary: "Choose by volume, frequency and who runs it, and plan a safe load.", level: "admin", module: "data-management", minutes: 7, tags: ["Data", "Migration"] },
+  { slug: "duplicate-management", title: "Matching rules and duplicate rules", summary: "Catch duplicates without blocking integrations or losing inbound leads.", level: "admin", module: "data-management", minutes: 7, tags: ["Data", "Data Quality"] },
+  { slug: "custom-report-types", title: "Report types and joins", summary: "Why reports miss records, and how to answer 'with' and 'without' questions.", level: "admin", module: "reports-dashboards", minutes: 6, tags: ["Reporting"] },
+  { slug: "dashboard-running-user", title: "Dashboard running users", summary: "Specified user or dynamic: who sees what, and the most common reporting data leak.", level: "admin", module: "reports-dashboards", minutes: 6, tags: ["Reporting", "Security"] },
   {
     slug: "apex-oop-abstract-vs-interface",
     title: "Abstract class or interface in Apex?",
@@ -130,6 +164,19 @@ export const deepDives: DeepDiveEntry[] = [
     minutes: 12,
     tags: ["Apex", "OOP", "Design"],
   },
+  { slug: "apex-static-vs-instance", title: "Static or instance in Apex?", summary: "What static really means in a multi-tenant transaction, and the recursion bug it causes.", level: "platform-developer-1", module: "apex-oop", minutes: 9, tags: ["Apex", "OOP", "Triggers"] },
+  { slug: "apex-separation-of-concerns", title: "Service, Domain and Selector layers", summary: "How large orgs split Apex by responsibility, and when that is overkill.", level: "platform-developer-1", module: "apex-oop", minutes: 11, tags: ["Apex", "Design", "Architecture"] },
+  { slug: "apex-collections-list-set-map", title: "List, Set or Map?", summary: "The collection behind every bulk-safe Apex pattern, and the traps in each.", level: "platform-developer-1", module: "apex-fundamentals", minutes: 9, tags: ["Apex", "Bulkification"] },
+  { slug: "apex-sharing-keywords", title: "with sharing, without sharing, inherited sharing", summary: "What each keyword really switches on or off, and the security holes they create.", level: "platform-developer-1", module: "apex-fundamentals", minutes: 9, tags: ["Apex", "Security"] },
+  { slug: "governor-limits-and-bulkification", title: "Governor limits and bulkification", summary: "Why the limits exist, which ones bite first, and the patterns that keep you inside them.", level: "platform-developer-1", module: "apex-fundamentals", minutes: 11, tags: ["Apex", "Bulkification", "Performance"] },
+  { slug: "soql-relationship-queries", title: "SOQL relationship queries", summary: "Child-to-parent, parent-to-child, semi-joins and anti-joins, and when each fits.", level: "platform-developer-1", module: "soql-dml", minutes: 9, tags: ["SOQL", "Data Model"] },
+  { slug: "dml-vs-database-methods", title: "DML statements or Database methods?", summary: "All-or-nothing versus partial success, savepoints and upsert by External Id.", level: "platform-developer-1", module: "soql-dml", minutes: 8, tags: ["Apex", "DML", "Integration"] },
+  { slug: "trigger-order-of-execution", title: "The save order of execution", summary: "Every step between Save and commit, and the bugs that hide between them.", level: "platform-developer-1", module: "triggers", minutes: 12, tags: ["Triggers", "Automation", "Flow"] },
+  { slug: "trigger-handler-pattern", title: "The trigger handler pattern", summary: "One trigger per object, bypass switches and recursion control that survives bulk loads.", level: "platform-developer-1", module: "triggers", minutes: 10, tags: ["Triggers", "Apex", "Design"] },
+  { slug: "apex-test-data-and-isolation", title: "Test data, isolation and @TestSetup", summary: "Why tests can't see org data, and how factories keep 80 test classes healthy.", level: "platform-developer-1", module: "apex-testing", minutes: 9, tags: ["Testing", "Apex"] },
+  { slug: "apex-mocking-callouts", title: "Mocking callouts and dependencies", summary: "HttpCalloutMock, StubProvider and testing the failures that happen in production.", level: "platform-developer-1", module: "apex-testing", minutes: 10, tags: ["Testing", "Integration", "Apex"] },
+  { slug: "lwc-wire-vs-imperative", title: "@wire or imperative Apex?", summary: "Subscriptions versus calls: stale data, refreshApex and when each is right.", level: "platform-developer-1", module: "lwc-fundamentals", minutes: 9, tags: ["LWC", "JavaScript"] },
+  { slug: "lwc-component-communication", title: "How LWC components talk", summary: "Properties down, events up, Lightning Message Service across.", level: "platform-developer-1", module: "lwc-fundamentals", minutes: 8, tags: ["LWC", "JavaScript", "Design"] },
 ];
 
 export const deepDivesForModule = (slug: string) => deepDives.filter((d) => d.module === slug);

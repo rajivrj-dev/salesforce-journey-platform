@@ -1,0 +1,127 @@
+## Topics
+
+- Classes, objects and constructors
+- Encapsulation and access modifiers
+- Static versus instance members
+- Inheritance with `virtual`, `abstract`, `extends` and `override`
+- Interfaces and polymorphism
+- Separation of concerns: service, selector and domain classes
+
+
+## Concept explanation
+
+### Classes and objects
+
+A **class** is a blueprint; an **object** is one thing built from it. `Order__c` is a blueprint Salesforce gives you for records; `OrderPricer` is a blueprint you write for behaviour. You create an object with `new`, and a **constructor** sets it up:
+
+```apex
+public class OrderPricer {
+    private Decimal discountRate;
+
+    public OrderPricer(Decimal discountRate) {
+        this.discountRate = discountRate;
+    }
+
+    public Decimal price(Decimal listPrice) {
+        return listPrice * (1 - discountRate);
+    }
+}
+
+OrderPricer vipPricer = new OrderPricer(0.15);
+Decimal p = vipPricer.price(100); // 85.00
+```
+
+### Encapsulation
+
+Hide the inside, expose a small, safe outside. Fields are `private` and changed only through methods that keep them valid.
+
+| Modifier | Visible to |
+| --- | --- |
+| `private` | This class only (the default) |
+| `protected` | This class and classes that extend it |
+| `public` | Any code in the same namespace (your org) |
+| `global` | Any code anywhere, including other packages and APIs |
+
+Apex also supports properties: `public Decimal total { get; private set; }` lets everyone read the total but only the class change it.
+
+### Static versus instance
+
+**Instance** members belong to one object (each `OrderPricer` has its own discount). **Static** members belong to the class and are shared across the whole **transaction**. Static variables are reset when the transaction ends; they are not a cache across users.
+
+<DeepDive slug="apex-static-vs-instance" />
+
+### Inheritance
+
+A class can `extend` one parent if the parent is `virtual` or `abstract`. The child inherits the parent's members and can `override` its `virtual` or `abstract` methods. Use it when the child truly **is a kind of** the parent.
+
+### Interfaces and polymorphism
+
+An interface is a contract. Code that depends on `PaymentGateway` works with any class that `implements` it. That ability to treat different classes the same way is **polymorphism**, and it's how you add new behaviour without editing old code.
+
+<DeepDive slug="apex-oop-abstract-vs-interface" />
+
+### Separation of concerns
+
+Large orgs split Apex by responsibility:
+
+- **Selector** classes own SOQL (`AccountSelector.byIds(ids)`).
+- **Domain** classes own rules about one object (`Opportunities.validateDiscounts()`).
+- **Service** classes own business processes across objects (`OrderService.submit()`).
+- **Triggers and controllers** stay thin and call services.
+
+<DeepDive slug="apex-separation-of-concerns" />
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Situation:** checkout code supports PayPal only. Finance has signed a deal with Stripe for EU stores, starting next quarter. The current `CheckoutController` has PayPal endpoints, JSON parsing and error handling all mixed into one 900-line method.
+
+**Your task:** refactor so that adding Stripe means **adding one class** and one custom metadata record, with no change to the controller. Use a `PaymentGateway` interface, a `BaseGateway` abstract class for shared validation and logging, and a factory that reads the gateway name from custom metadata. The deep dive on abstract classes versus interfaces walks through the full design.
+
+## Lab
+
+<Callout type="lab" title="Build a pluggable discount engine">
+1. Create an interface `DiscountRule` with one method: `Decimal apply(Opportunity opp, Decimal amount)`.
+2. Create two implementations: `VolumeDiscount` (5% off when Quantity over 100) and `LoyaltyDiscount` (10% off when the Account's `Customer_Since__c` is more than 5 years ago).
+3. Create `DiscountEngine` with a constructor that takes `List<DiscountRule>` and a method that applies every rule in order.
+4. In Execute Anonymous, build an engine with both rules and price a sample Opportunity.
+5. Add a third rule `SeasonalDiscount` **without editing** `DiscountEngine`.
+
+**Expected result:** step 5 needs only a new class. If you had to touch the engine, revisit the interface.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="The static 'cache' that never caches">
+**Symptom:** a developer stores exchange rates in a `static Map` to "cache them for all users". Every transaction still runs the query.
+
+**Root cause:** static variables live for **one transaction**, not across users or requests.
+
+**Fix:** use **Platform Cache** (Org or Session cache) for cross-transaction caching, or custom metadata for rarely changing values.
+</Callout>
+
+<Callout type="bug" title="Child method never runs">
+**Symptom:** `StripeGateway.parse()` is never called; the parent's version runs.
+
+**Root cause:** the parent method was `private`, so the child's method with the same name was a new, unrelated method rather than an override.
+
+**Fix:** make the parent method `protected virtual` (or `abstract`) and mark the child's `protected override`.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When polymorphic code calls the wrong method" steps={["Which concrete class was actually instantiated? Log getClassName via String.valueOf(obj)", "Is the parent method virtual or abstract?", "Does the child use override with the same signature?", "Is the parent method private (not inheritable)?", "Is a factory or custom metadata returning the wrong class name?"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Object-oriented design in Apex isn't about showing off patterns. It's about making the next change cheap. Before adding an abstraction, name the second real implementation that needs it. If you can't, write a plain class and refactor when the second case arrives.
+</Callout>
+
+## Quick quiz
+
+1. Which modifier lets a child class see a parent's helper method, but nothing else can?
+2. How long does a static variable keep its value?
+3. Can an abstract class implement an interface without providing all of its methods?
+4. Why is a thin trigger that calls a service class easier to test?

@@ -1,0 +1,101 @@
+## Topics
+
+- Report formats: tabular, summary, matrix, joined
+- Standard and custom report types
+- Filters, buckets, summary formulas and row-level formulas
+- Dashboards and components
+- Who sees what: folder sharing and dashboard running users
+- Reporting snapshots and trend reporting
+
+## Concept explanation
+
+### Report formats
+
+| Format | Looks like | Use for |
+| --- | --- | --- |
+| Tabular | A list | Exports, simple lists, dashboard tables with a row limit |
+| Summary | Groups of rows with subtotals | "Opportunities by Stage", most dashboards |
+| Matrix | Groups on rows **and** columns | "Revenue by Region by Quarter" |
+| Joined | Several report blocks side by side | Comparing different report types for one grouping |
+
+### Report types
+
+A **report type** decides which objects and fields a report can use and how they're joined. "Accounts with Contacts" shows only Accounts that **have** Contacts; "Accounts with or without Contacts" shows all of them. That one choice explains many "my report is missing records" tickets.
+
+<DeepDive slug="custom-report-types" />
+
+### Calculations
+
+- **Summary formulas** calculate on grouped totals (win rate per rep: `WON:SUM / RowCount`).
+- **Row-level formulas** calculate per row without creating a field (days open).
+- **Buckets** group values into categories on the fly (deal size Small, Medium, Large).
+
+### Dashboards
+
+A dashboard shows up to 20 components (charts, gauges, metrics, tables), each fed by **one source report**. Dashboards can be filtered and refreshed, and subscribed to by email.
+
+### Who sees what
+
+Reports and dashboards live in **folders** shared with users, roles or groups. Data in a report follows the **running user's** record access. Dashboards run as a fixed user or as the **viewer** (dynamic dashboards), which changes what everyone sees.
+
+<DeepDive slug="dashboard-running-user" />
+
+### Snapshots
+
+Reports show data **now**. To see how the pipeline looked last month, use **Reporting Snapshots** (store report results into a custom object on a schedule) or historical trend reporting.
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Requirement:** the regional sales directors want a Monday-morning dashboard: pipeline by stage for their region only, win rate per rep, top 10 open deals, and orders shipped versus target per store. The CFO wants the same dashboard for all regions.
+
+**Your task:** choose report types, build the four source reports with the right formats, and decide whether to build one dynamic dashboard or one per region, explaining what each director and the CFO will see.
+
+## Lab
+
+<Callout type="lab" title="Build a sales dashboard">
+1. Create a summary report on Opportunities grouped by Stage, with a sum of Amount.
+2. Add a bucket field on Amount: under 10,000 = Small, under 100,000 = Medium, else Large.
+3. Create a matrix report: Owner on rows, Close Month on columns, sum of Amount.
+4. Add a summary formula for win rate on a report grouped by Owner.
+5. Build a dashboard with a funnel (Stage), a bar chart (win rate by owner) and a metric (total open pipeline).
+6. Set the dashboard to **run as the logged-in user** and log in as a sales rep to compare.
+
+**Expected result:** the rep sees only their own pipeline; you see everything.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="'My report is missing half the Accounts'">
+**Symptom:** an "Accounts with Opportunities" report shows 3,200 Accounts; the org has 9,000.
+
+**Root cause:** the report type is an inner join: Accounts without Opportunities are excluded.
+
+**Fix:** create a custom report type "Accounts with or without Opportunities".
+</Callout>
+
+<Callout type="bug" title="The intern sees the CEO's numbers">
+**Symptom:** a dashboard shows company-wide revenue to every viewer.
+
+**Root cause:** it runs as a specified user (an executive), so every viewer sees the executive's data.
+
+**Fix:** run as the logged-in user (dynamic dashboard), or restrict the folder.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When a report shows the wrong data" steps={["Check the report type: inner join (with) or outer join (with or without)?", "Check filters, including the hidden 'Show Me' and date range", "Who is the running user, and what can they see?", "Are fields hidden by field-level security?", "Is it a dashboard showing cached data? Refresh it"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Reporting needs are data model requirements in disguise. If the business can't get a report without exporting to Excel, the model is missing a relationship, a field or a snapshot. Ask "what will you report on?" in the design phase, not after go-live.
+</Callout>
+
+## Quick quiz
+
+1. Which report format groups by rows and columns?
+2. What decides which records an "Accounts with Contacts" report includes?
+3. What is a dynamic dashboard?
+4. How do you report on how the pipeline looked last quarter?

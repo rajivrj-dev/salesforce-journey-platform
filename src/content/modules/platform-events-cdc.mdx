@@ -1,0 +1,100 @@
+## Topics
+
+- Event-driven architecture in plain English
+- Platform Events: defining, publishing and subscribing
+- Publish after commit versus publish immediately
+- Change Data Capture (CDC)
+- Subscribers: Apex triggers, flows, LWC (empApi) and external systems (Pub/Sub API)
+- Replay, retention and delivery guarantees
+- Salesforce integration patterns
+
+## Concept explanation
+
+### Why events?
+
+In a point-to-point integration, Salesforce calls the ERP directly. If the ERP is down, Salesforce must retry; if a warehouse system also needs the order, Salesforce must call that too. With **events**, Salesforce simply announces *"Order 1042 was submitted"* on a channel, and every interested system listens. The sender doesn't need to know who's listening.
+
+### Platform Events
+
+A Platform Event is a custom message type (`Order_Submitted__e`) with fields you define. You **publish** it from Apex, Flow or an external API, and **subscribers** receive it: Apex triggers on the event, platform event-triggered flows, LWC with `empApi`, or external systems over the **Pub/Sub API** or CometD.
+
+```apex
+EventBus.publish(new Order_Submitted__e(
+    Order_Id__c = order.Id,
+    Order_Number__c = order.Name,
+    Total__c = order.Total__c
+));
+```
+
+Choose the **publish behaviour** per event: **Publish After Commit** (only if the transaction succeeds, the default for most business events) or **Publish Immediately** (even if it rolls back, used for logging).
+
+### Change Data Capture
+
+CDC publishes an event automatically whenever records of an enabled object are **created, updated, deleted or undeleted**, with the changed fields. You write no publishing code. External systems subscribe to keep a copy in sync.
+
+<DeepDive slug="platform-events-vs-cdc" />
+
+### Delivery and replay
+
+High-volume platform events and change events are kept for **72 hours**. Each has a **replay Id**; a subscriber that was offline can resume from the last Id it processed. Delivery is **at least once**: subscribers must handle duplicates.
+
+### Integration patterns
+
+Salesforce's architects describe a handful of standard patterns: request and reply, fire and forget, batch data synchronisation, remote call-in, UI update based on data changes, and data virtualisation. Knowing which pattern you're building tells you which tools fit.
+
+<DeepDive slug="integration-patterns" />
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Situation:** when an Order is submitted, three systems need it: SAP for fulfilment, the warehouse management system for picking, and the marketing platform for the post-purchase journey. Today Salesforce calls all three in one Queueable. When the warehouse system is slow, SAP's call times out too, and retries create duplicate SAP orders.
+
+**Your task:** redesign with an `Order_Submitted__e` platform event published after commit. Middleware (or each system) subscribes via the Pub/Sub API and replays missed events after an outage. Each consumer uses the Order Id as an idempotency key. Salesforce no longer knows or cares how many systems listen.
+
+## Lab
+
+<Callout type="lab" title="Publish and subscribe">
+1. Create a Platform Event `Order_Submitted__e` with fields Order Id (text) and Total (number), publish behaviour **Publish After Commit**.
+2. Create a platform event-triggered **flow** that creates a Task for the order owner: "Order submitted, check stock".
+3. Publish an event from Execute Anonymous with `EventBus.publish`.
+4. Confirm the Task is created (the subscriber runs as the Automated Process user; check debug logs for that user).
+5. Enable **Change Data Capture** for Account, then open the Streaming Monitor (or a small LWC with `empApi`) subscribed to `/data/AccountChangeEvent` and edit an Account.
+
+**Expected result:** your flow reacts to your event, and Account edits appear as change events with only the changed fields.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="Events published for orders that were never saved">
+**Symptom:** SAP receives orders that don't exist in Salesforce.
+
+**Root cause:** the event was set to **Publish Immediately**, so it went out even though a validation error later rolled back the save.
+
+**Fix:** use **Publish After Commit** for business events.
+</Callout>
+
+<Callout type="bug" title="Subscriber processes the same event twice">
+**Symptom:** after a middleware restart, some orders are created twice in the warehouse system.
+
+**Root cause:** the subscriber replayed from an older replay Id. Delivery is at least once by design.
+
+**Fix:** make consumers idempotent: check the Order Id before creating anything.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When an event-driven integration misses data" steps={["Was the event published? Check EventBus.publish results or the Event Monitoring log", "Publish after commit: did the transaction actually commit?", "Is the subscriber running? Check Event Manager / subscription status", "Is it stuck on an error and retrying? Check trigger or flow errors", "Has the replay window (72 hours) passed?"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Events decouple **who knows about whom**, not **who depends on whom**. The business still depends on SAP getting the order. Design for the failure cases: duplicates, out-of-order delivery, consumers offline longer than the retention window, and a way to reconcile.
+</Callout>
+
+## Quick quiz
+
+1. What's the difference between Publish After Commit and Publish Immediately?
+2. How long are high-volume events retained for replay?
+3. When would you choose CDC over a custom Platform Event?
+4. Why must event consumers be idempotent?

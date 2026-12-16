@@ -1,0 +1,126 @@
+## Why it exists
+
+Every Apex member is either **static** (belongs to the class) or **instance** (belongs to one object). Beginners make everything static because it's quicker to call: `OrderUtil.calculate(order)` instead of `new OrderUtil().calculate(order)`. That works until the day you need two configurations at once, or a test needs to swap behaviour, or a trigger runs twice and a static flag silently skips the second run.
+
+Knowing what static really means in Salesforce, which is different from Java on a normal server, prevents a whole family of production bugs.
+
+## Mental model
+
+<Compare
+  left={{ title: "Static: one per transaction", points: ["Belongs to the class, not an object", "Shared by all code in the same transaction", "Reset when the transaction ends", "Called as ClassName.method()", "Cannot use 'this' or instance fields"] }}
+  right={{ title: "Instance: one per object", points: ["Each object has its own copy", "Lives as long as the object is referenced", "Configured through a constructor", "Called as obj.method()", "Can be replaced with a different object in tests"] }}
+/>
+
+The key Salesforce difference: **a static variable is not global across users or requests.** Each transaction (one save, one page load, one batch chunk) gets fresh static variables. When the transaction ends, they are gone.
+
+<Mermaid caption="Two users save records at the same moment. Each transaction has its own copy of every static variable." chart={`sequenceDiagram
+  participant U1 as User A save
+  participant T1 as Transaction 1
+  participant T2 as Transaction 2
+  participant U2 as User B save
+  U1->>T1: insert 200 Orders
+  Note over T1: TriggerGuard.hasRun = false
+  T1->>T1: trigger runs, sets hasRun = true
+  U2->>T2: update 1 Order
+  Note over T2: TriggerGuard.hasRun = false (fresh copy)
+  T1-->>U1: commit, statics discarded
+  T2-->>U2: commit, statics discarded`} />
+
+## When to use static
+
+1. **Pure helper functions** with no configuration and no state: `StringUtil.toTitleCase(s)`, `DateUtil.addBusinessDays(d, 5)`.
+2. **Per-transaction memo caches**: avoid querying the same custom metadata five times in one transaction.
+
+```apex
+public class FeatureFlags {
+    private static Map<String, Feature_Flag__mdt> cache;
+
+    public static Boolean isOn(String name) {
+        if (cache == null) {
+            cache = Feature_Flag__mdt.getAll(); // loaded once per transaction
+        }
+        Feature_Flag__mdt f = cache.get(name);
+        return f != null && f.Enabled__c;
+    }
+}
+```
+
+3. **Entry points the platform calls**: `@AuraEnabled` and `@InvocableMethod` methods must be static. `@future` methods too.
+4. **Constants**: `public static final Integer MAX_RETRIES = 3;`
+
+## When to use instance
+
+1. **The object has configuration**: `new OrderPricer(0.15)` and `new OrderPricer(0.05)` co-exist in the same transaction.
+2. **You need polymorphism**: an interface method can't be static. Swapping `StripeGateway` for `PayPalGateway` needs objects.
+3. **You need to fake it in tests**: pass a stub object into the constructor. A static call is hard-wired and can't be replaced.
+4. **State that belongs to one job**: a batch class that counts processed records with `Database.Stateful` uses instance variables.
+
+## When NOT to use static
+
+<Callout type="bug" title="Static 'recursion guard' that skips legitimate records">
+A common trigger guard: `if (TriggerGuard.hasRun) return; TriggerGuard.hasRun = true;`. When a data load inserts 1,000 records, Salesforce runs the trigger in **chunks of 200** within the same transaction. The first chunk sets the flag, and the next 800 records are silently skipped. Use a static `Set<Id>` of processed record Ids instead, so each record is processed once but every record is processed.
+</Callout>
+
+<Callout type="bug" title="Static as a cross-user cache">
+Static maps are emptied at the end of each transaction. For data shared across users and requests, use **Platform Cache**, custom metadata or custom settings.
+</Callout>
+
+<Callout type="bug" title="Everything static 'for convenience'">
+A static-only `OrderService` that calls a static `PaymentService` that calls `Http.send()` can't be unit tested without a real callout mock at the bottom of the chain. Instance classes with constructor injection keep each layer testable on its own.
+</Callout>
+
+## Code walkthrough: making a static class testable
+
+```apex
+// Before: hard-wired, needs HttpCalloutMock in every test that touches checkout
+public class CheckoutService {
+    public static void pay(Order__c o) {
+        StripeApi.charge(o);
+    }
+}
+
+// After: instance with injected dependency
+public with sharing class CheckoutService {
+    private final PaymentGateway gateway;
+
+    public CheckoutService() { this(new StripeGateway()); }          // production default
+    @TestVisible CheckoutService(PaymentGateway g) { gateway = g; }  // tests pass a fake
+
+    public PaymentResult pay(Order__c o) {
+        return gateway.charge(o);
+    }
+}
+```
+
+## Common mistakes
+
+- **Referencing an instance field from a static method.** Compile error: `Variable does not exist` or `Non static field cannot be referenced from a static context`.
+- **Assuming statics survive between a Lightning component's calls.** Each `@AuraEnabled` call is a new transaction.
+- **Static guard flags in triggers** that break bulk loads over 200 records (see above).
+- **Forgetting statics are shared within a transaction** in tests: set up your data inside `Test.startTest()` / `Test.stopTest()` carefully, because a static cache filled in setup is still filled in the code under test.
+
+## Interview questions
+
+<Reveal label="How long does a static variable live in Apex?">
+For one transaction. It's initialised when the class is first used in the transaction and discarded when the transaction ends. It is never shared between users or requests.
+</Reveal>
+
+<Reveal label="Why can't you rely on a static Boolean to stop trigger recursion?">
+Because records are processed in chunks of 200 in the same transaction. The flag set by the first chunk skips every later chunk, and also blocks legitimate re-entry such as a workflow field update. Track processed record Ids in a static Set instead.
+</Reveal>
+
+<Reveal label="Why must @AuraEnabled methods be static?">
+The framework calls them without creating an object of your class; there's no instance to hold state between calls, since each call is a separate transaction.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A trigger handler uses a static Boolean 'alreadyRan' to prevent recursion. An integration inserts 600 Orders in one call. What happens?"
+  choices={[
+    { label: "Only the first 200 Orders are processed by the handler logic", verdict: "best", explanation: "The trigger fires once per 200-record chunk within the same transaction. The flag is still true for chunks 2 and 3, so 400 Orders are silently skipped." },
+    { label: "All 600 are processed, because each chunk is a new transaction", verdict: "wrong", explanation: "Chunks of the same DML call share one transaction, and so share static variables." },
+    { label: "The insert fails with a recursion error", verdict: "wrong", explanation: "Nothing fails. That's what makes this bug dangerous: data is quietly wrong." },
+    { label: "It depends on the user's profile", verdict: "wrong", explanation: "Static behaviour has nothing to do with the running user." }
+  ]}
+/>

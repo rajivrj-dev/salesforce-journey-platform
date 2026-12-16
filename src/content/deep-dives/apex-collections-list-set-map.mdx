@@ -1,0 +1,109 @@
+## Why it exists
+
+Salesforce never hands your code one record. Triggers get up to 200 at a time, batch jobs get chunks, and an API call can carry thousands. With a 100-query limit per transaction, you can't fetch related data record by record. Collections are how you gather what you need, query it **once**, and match it back up.
+
+Picking the right collection is the difference between code that handles one record and code that handles a data migration.
+
+## Mental model
+
+<Compare
+  left={{ title: "List: a queue of things", points: ["Ordered, keeps duplicates", "Access by position: list[0]", "What SOQL returns and DML accepts", "Use for: records to insert or update"] }}
+  right={{ title: "Set: a guest list", points: ["Unordered, no duplicates", "Fast contains() check", "Perfect for IN :ids filters", "Use for: Ids you need to query"] }}
+/>
+
+A **Map** is a dictionary: give it a key, get a value. `Map<Id, Account>` answers "which Account has this Id?" instantly, without a loop and without a query.
+
+<Flow caption="The bulk pattern you'll write hundreds of times" steps={["Loop records, collect keys into a Set", "One SOQL query with WHERE Id IN :set", "Put results in a Map by Id", "Loop records again, look up the Map", "Collect changes in a List", "One DML on the List"]} />
+
+## When to use each
+
+| You need to... | Use | Example |
+| --- | --- | --- |
+| Hold query results or records to save | `List<sObject>` | `List<Contact> toInsert` |
+| Remember which Ids to fetch, without duplicates | `Set<Id>` | `accountIds.add(c.AccountId)` |
+| Check "have I seen this?" quickly | `Set<String>` | `if (emails.contains(e))` |
+| Find a record by its Id | `Map<Id, sObject>` | `accountsById.get(c.AccountId)` |
+| Group children by parent | `Map<Id, List<sObject>>` | contacts per Account |
+| Look up by a non-Id key | `Map<String, sObject>` | products by SKU |
+
+## Code walkthrough
+
+Requirement: when Contacts are inserted, copy the Account's `Region__c` onto each Contact.
+
+```apex
+// 1. Collect keys
+Set<Id> accountIds = new Set<Id>();
+for (Contact c : Trigger.new) {
+    if (c.AccountId != null) accountIds.add(c.AccountId);
+}
+
+// 2 + 3. One query straight into a Map (the Map constructor takes a List)
+Map<Id, Account> accountsById = new Map<Id, Account>(
+    [SELECT Id, Region__c FROM Account WHERE Id IN :accountIds]
+);
+
+// 4. Match back up (before insert: no DML needed, we change Trigger.new directly)
+for (Contact c : Trigger.new) {
+    Account a = accountsById.get(c.AccountId);
+    if (a != null) c.Region__c = a.Region__c;
+}
+```
+
+Grouping children by parent:
+
+```apex
+Map<Id, List<Contact>> contactsByAccount = new Map<Id, List<Contact>>();
+for (Contact c : [SELECT Id, AccountId FROM Contact WHERE AccountId IN :accountIds]) {
+    if (!contactsByAccount.containsKey(c.AccountId)) {
+        contactsByAccount.put(c.AccountId, new List<Contact>());
+    }
+    contactsByAccount.get(c.AccountId).add(c);
+}
+```
+
+## When NOT to use them (or how not to)
+
+<Callout type="bug" title="Putting sObjects in a Set">
+A `Set<Account>` compares records by **all their field values**, not by Id. Change one field and the "same" record becomes a different entry, and your Set quietly holds duplicates. Use `Set<Id>`, or `Map<Id, Account>` when you need the record.
+</Callout>
+
+<Callout type="bug" title="Changing a record after using it as a Map key">
+Same cause: sObject keys hash on their field values. Mutate the record and `get()` no longer finds it. Key by Id or another stable String.
+</Callout>
+
+<Callout type="bug" title="Nested loops instead of a Map">
+Looping 200 Contacts inside 200 Accounts is 40,000 iterations and eats CPU time. A Map lookup turns it into 200.
+</Callout>
+
+<Callout type="bug" title="Map keyed on text with mixed case">
+`Map<String, Product2>` keyed on SKU fails when one system sends `ab-100` and another `AB-100`. Map keys are case-sensitive for Strings, so normalise with `toUpperCase()` on both sides. (Id keys are safe: 15 and 18-character Ids of the same record are treated as equal when the key type is `Id`.)
+</Callout>
+
+## Common mistakes
+
+- `list[0]` on an empty list throws `System.ListException: List index out of bounds: 0`. Check `isEmpty()` first.
+- `map.get(key)` returns `null` for a missing key. Check before you call a method on the result.
+- Running `IN :set` with an **empty** set is fine (returns no rows), but skip the query entirely to save a query.
+- Building a Map with `new Map<Id, Account>(list)` only works when the key is the record Id.
+
+## Interview questions
+
+<Reveal label="How do you avoid a SOQL query inside a loop when you need parent data?">
+Collect the parent Ids in a Set during a first loop, query once with `WHERE Id IN :ids`, load the results into a `Map<Id, sObject>`, then loop again and look up each parent from the Map.
+</Reveal>
+
+<Reveal label="What is the difference between a List and a Set in Apex?">
+A List is ordered, allows duplicates and is accessed by index. A Set is unordered, holds unique values and has a fast `contains()`. SOQL returns Lists; Sets are ideal for Id filters.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="You need each Opportunity's Account owner's email. The trigger has 200 Opportunities. Which approach is best?"
+  choices={[
+    { label: "Set of AccountIds, one query on Account with Owner.Email, Map by Id, then look up", verdict: "best", explanation: "One query, one map, linear time. This is the standard bulk pattern." },
+    { label: "Query Account inside the loop for each Opportunity", verdict: "wrong", explanation: "200 queries in a trigger that allows 100. It fails on any bulk load." },
+    { label: "Query all Accounts in the org into a Map", verdict: "wrong", explanation: "Works in a sandbox with 50 Accounts, then hits the 50,000-row limit in production." },
+    { label: "Use a Set<Account> to remove duplicates", verdict: "wrong", explanation: "Sets of sObjects compare by field values, not by Id. Use Set<Id>." }
+  ]}
+/>

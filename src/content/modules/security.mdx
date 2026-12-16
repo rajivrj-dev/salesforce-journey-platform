@@ -24,6 +24,8 @@ Every user has exactly one **profile**, which sets their baseline: login hours, 
 
 Salesforce's recommended pattern today: keep profiles minimal, and grant real permissions through permission sets and groups. It is easier to audit and to change.
 
+<DeepDive slug="profiles-vs-permission-sets" />
+
 ### Organization-Wide Defaults
 
 OWD is the **most restrictive** baseline access for each object: Private, Public Read Only, Public Read/Write, or Controlled by Parent. Everything after this only **opens** access. Nothing in the sharing model can take access away below the OWD.
@@ -39,6 +41,8 @@ Sharing rules open access to groups of users automatically, either based on who 
 ### Manual sharing and Apex managed sharing
 
 **Manual sharing** lets a record owner share one record with a specific user or group using the Sharing button. **Apex managed sharing** creates share records in code, for complex rules that declarative tools can't express, such as "share with whoever is named in the Project Lead field".
+
+<DeepDive slug="sharing-model-layers" />
 
 ## Real project scenario
 

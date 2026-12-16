@@ -1,0 +1,106 @@
+## Topics
+
+- SOQL basics: `SELECT`, `WHERE`, `ORDER BY`, `LIMIT`
+- Relationship queries: child-to-parent and parent-to-child
+- Aggregate queries and `GROUP BY`
+- SOSL for text search across objects
+- DML statements versus `Database` methods
+- Query selectivity and why some queries time out
+
+
+## Concept explanation
+
+### SOQL is not SQL
+
+SOQL looks like SQL but only reads data, only from one "root" object per query, and has no `SELECT *`. You list the fields you want. Joins happen through **relationships** you've already defined in the data model.
+
+```apex
+List<Opportunity> bigDeals = [
+    SELECT Id, Name, Amount, Account.Name, Owner.Email
+    FROM Opportunity
+    WHERE StageName = 'Negotiation' AND Amount > 100000
+    ORDER BY Amount DESC
+    LIMIT 50
+];
+```
+
+Use **bind variables** (`:variable`) for any value that comes from code or a user. They are safe from SOQL injection; string-built dynamic queries are not unless you use `String.escapeSingleQuotes()` or, better, `Database.queryWithBinds()`.
+
+### Relationship queries
+
+- **Child to parent** with dot notation: `Account.Name` from Contact, up to five levels.
+- **Parent to child** with a subquery: `(SELECT Id FROM Contacts)` from Account, using the **child relationship name** (plural, `__r` for custom).
+
+<DeepDive slug="soql-relationship-queries" />
+
+### Aggregates
+
+`COUNT()`, `SUM()`, `AVG()`, `MIN()`, `MAX()` with `GROUP BY` return `AggregateResult` rows, often replacing a loop and a lot of heap.
+
+### SOSL
+
+SOSL searches text across several objects at once, like the global search bar: `FIND 'harbor*' IN NAME FIELDS RETURNING Account(Id, Name), Contact(Id, Name)`. Use it for search boxes, not for exact filters.
+
+### DML
+
+`insert`, `update`, `upsert`, `delete`, `undelete` and `merge` save data. Each statement counts once against the 150 DML limit, however many records it carries, so always pass a list.
+
+<DeepDive slug="dml-vs-database-methods" />
+
+### Selectivity
+
+On large objects (hundreds of thousands of rows or more), queries must use **selective filters**, typically on indexed fields (Id, Name, OwnerId, lookup and master-detail fields, External Id and unique fields). A non-selective query in a trigger on a big object fails with `Non-selective query against large object type`.
+
+## Real project scenario
+
+**Company:** GlobalMart.
+
+**Requirement:** the regional manager's dashboard component must show, for each of their 40 stores, the number of open Cases and the total value of Orders this month. The first version runs 80 queries (two per store) and takes 9 seconds to load.
+
+**Your task:** rewrite it with **two aggregate queries** grouped by store, and merge the results in a `Map<Id, StoreSummary>`. Target: under 1 second.
+
+## Lab
+
+<Callout type="lab" title="Query like a developer">
+1. In the Developer Console **Query Editor**, write a query that returns every Account with its Contacts' names and emails (parent-to-child subquery).
+2. Write a query that returns each Contact with its Account's Industry and its Account owner's name (child-to-parent, two levels).
+3. Write an aggregate query: number of Opportunities and total Amount per StageName.
+4. In Execute Anonymous, insert 3 Accounts in one `insert` statement where one has no Name, using `Database.insert(list, false)`. Loop over the `SaveResult`s and print the error for the failed one.
+
+**Expected result:** two Accounts are saved, one error is printed, and nothing threw an exception.
+</Callout>
+
+## Real bugs
+
+<Callout type="bug" title="List has no rows for assignment to SObject">
+**Symptom:** `System.QueryException: List has no rows for assignment to SObject` on `Account a = [SELECT ... WHERE Id = :someId];`.
+
+**Root cause:** assigning a query directly to a single record throws when nothing matches (deleted record, no access, wrong Id).
+
+**Fix:** query into a `List`, check `isEmpty()`, or use `LIMIT 1` with a list. See the Error Encyclopedia entry.
+</Callout>
+
+<Callout type="bug" title="Non-selective query against large object type">
+**Symptom:** a trigger on Order Line that worked for two years suddenly fails with `System.QueryException: Non-selective query against large object type (more than 200000 rows)`.
+
+**Root cause:** the trigger queries `WHERE Status__c = 'Open'`. `Status__c` isn't indexed, and the object has grown past 200,000 rows, so the platform refuses a full table scan inside a trigger.
+
+**Fix:** filter on an indexed field (a lookup, Id or External Id), mark a filter field as External Id or ask Salesforce Support for a custom index, and check the plan with the Query Plan tool.
+</Callout>
+
+## Debug flow
+
+<DebugFlow title="When a query fails or is slow" steps={["Read the exact exception: no rows, non-selective, or limit?", "Check the WHERE clause uses indexed fields", "Run it in the Query Plan tool in the Developer Console", "Check the running user's sharing and USER_MODE", "Check for a query inside a loop"]} />
+
+## Architect lesson
+
+<Callout type="architect">
+Every query is a contract with your data volume. A query that's fine with 5,000 rows can fail at 5 million. Ask "how many rows will this object have in three years?" and filter on indexed fields from day one.
+</Callout>
+
+## Quick quiz
+
+1. How do you query an Account's Contacts in the same query?
+2. What's the difference between `insert records;` and `Database.insert(records, false);`?
+3. When would you use SOSL instead of SOQL?
+4. Name four field types that are indexed by default.

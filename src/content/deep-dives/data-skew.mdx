@@ -1,0 +1,85 @@
+## Why it exists
+
+Salesforce keeps related records consistent by **locking** parents when children change, and keeps access correct by recalculating **sharing** when owners or parents change. Both are cheap when each parent has a few hundred children. When one parent has a million children, or one user owns millions of records, both become expensive: updates fail with `UNABLE_TO_LOCK_ROW` and sharing changes run for hours. That imbalance is **data skew**.
+
+## Mental model
+
+Imagine a single checkout lane for an entire supermarket. Everything still works, but everyone queues at the same place.
+
+<Mermaid caption="Three kinds of skew" chart={`flowchart LR
+  subgraph AS[Account skew]
+    A1[Account: Walk-in Customers] --> C1[9 million Orders]
+  end
+  subgraph OS[Ownership skew]
+    U1[User: Integration User] --> R1[5 million Leads owned]
+  end
+  subgraph LS[Lookup skew]
+    P1[Product: Gift Card] --> L1[20 million Order Lines]
+  end`} />
+
+| Type | What it is | What breaks |
+| --- | --- | --- |
+| **Account skew** | One Account with more than ~10,000 child records (Contacts, Opportunities, Cases, custom children) | Record locking on child updates, slow sharing recalculation |
+| **Ownership skew** | One user owns more than ~10,000 records of an object | Slow sharing recalculation when that user's role changes or records move |
+| **Lookup skew** | Many records point to the same record through a lookup | Lock contention when many children update at once |
+
+## Why locking happens
+
+When you insert or update a child in a master-detail (and in some lookup cases, e.g. Account relationships), Salesforce briefly **locks the parent** to keep roll-ups and integrity correct. Parallel batches updating children of the **same** parent wait on that lock; after about 10 seconds they fail with `UNABLE_TO_LOCK_ROW`.
+
+## Fixes
+
+### Account skew
+- Split the "catch-all" account into many (per store, per month, per region).
+- Don't use a single placeholder Account for unassigned Contacts or walk-in sales.
+
+### Ownership skew
+- Spread ownership across several integration or queue users.
+- If one user must own many records, give that user **no role** or a role at the **top** of the hierarchy, so their records don't trigger deep sharing recalculations.
+
+### Lookup skew
+- Reconsider whether the lookup is needed (a picklist for "Gift Card" may do).
+- Sort loads by parent Id; use serial mode for the heaviest loads.
+- Avoid roll-ups and automation that update the parent on every child change.
+
+## When NOT to worry
+
+<Callout type="note" title="Small orgs and read-only children">
+Skew matters when records change frequently in parallel or when sharing recalculates. A parent with 15,000 historical, read-only children that nobody edits is rarely a problem. Measure before redesigning.
+</Callout>
+
+## Detecting skew
+
+```apex
+// Accounts with the most Orders
+SELECT Account__c, COUNT(Id) c
+FROM Order__c
+GROUP BY Account__c
+HAVING COUNT(Id) > 10000
+ORDER BY COUNT(Id) DESC
+LIMIT 20
+```
+
+Run the same for OwnerId on high-volume objects. For very large objects, run these in a report or with Bulk API query jobs.
+
+## Interview questions
+
+<Reveal label="What is ownership skew and how do you mitigate it?">
+A single user owning more than about 10,000 records of an object. Mitigate by distributing ownership, or placing that user outside the role hierarchy or at the top of it, so sharing recalculations are cheap.
+</Reveal>
+
+<Reveal label="Why does data skew cause UNABLE_TO_LOCK_ROW?">
+Updating child records briefly locks the parent. When many parallel transactions update children of the same parent, they wait for the same lock and some time out.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="An integration user owns 6 million Leads and sits under a regional sales manager in the role hierarchy. Changing the manager's role took 9 hours. What's the best fix?"
+  choices={[
+    { label: "Remove the integration user's role (or move it to the top) and spread lead ownership to queues or reps", verdict: "best", explanation: "Takes millions of records out of the hierarchy calculation that a role change triggers." },
+    { label: "Make Lead OWD Public Read/Write", verdict: "possible", explanation: "Reduces sharing work, but opens every Lead to every user." },
+    { label: "Run role changes at night", verdict: "possible", explanation: "Hides the pain without removing it." },
+    { label: "Add more sharing rules", verdict: "wrong", explanation: "More rules mean more recalculation." }
+  ]}
+/>

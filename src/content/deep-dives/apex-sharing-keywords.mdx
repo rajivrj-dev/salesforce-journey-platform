@@ -1,0 +1,95 @@
+## Why it exists
+
+Apex runs with a lot of power: by default it ignores the running user's object and field permissions. Whether it also ignores **record-level sharing** depends on one keyword on the class. Get it wrong and a support agent's Lightning component shows them every Account in the org, including the ones the security model was built to hide. Security reviewers for AppExchange packages fail apps for this more than almost anything else.
+
+## Mental model
+
+Salesforce access has layers. A keyword on the class only switches **one** of them:
+
+<Mermaid caption="What decides whether Apex can see and change a record" chart={`flowchart LR
+  A[Apex code runs] --> B{Record sharing?}
+  B -->|with sharing| C[Only records the user can see]
+  B -->|without sharing| D[All records]
+  B -->|inherited sharing| E[Same as the caller]
+  C --> F{Object and field permissions?}
+  D --> F
+  E --> F
+  F -->|Default: system mode| G[Ignored]
+  F -->|WITH USER_MODE or AccessLevel.USER_MODE| H[Enforced]`} />
+
+| Keyword | Record sharing | Typical use |
+| --- | --- | --- |
+| `with sharing` | Enforced for the running user | Controllers for LWC/Aura, anything user-facing |
+| `without sharing` | Ignored | Narrow helpers that must see everything, e.g. checking for duplicate emails across all Contacts |
+| `inherited sharing` | Same as the calling class; `with sharing` if it's the entry point | Reusable selectors and utilities |
+| No keyword | Same as caller, but **without sharing** if it's the entry point (with a few exceptions) | Avoid: ambiguous |
+
+Object and field permissions (CRUD and FLS) are a separate switch. Use `WITH USER_MODE` in SOQL and `Database.insert(records, AccessLevel.USER_MODE)` for DML to enforce them.
+
+## When to use each
+
+- **`with sharing`** for every entry point a user reaches directly: `@AuraEnabled` controllers, Visualforce controllers, REST resources used by community users.
+- **`inherited sharing`** for building blocks called from many places (selectors, services), so they follow the caller's rules.
+- **`without sharing`** only for a **small, named reason**, in a small class, with a comment explaining why. Example: a guest user on an Experience Cloud site submits a form and the code must check whether that email already exists as a Contact the guest can't see.
+
+```apex
+public with sharing class CaseController {
+    @AuraEnabled(cacheable=true)
+    public static List<Case> myOpenCases() {
+        return [SELECT Id, Subject, Status FROM Case WHERE IsClosed = false WITH USER_MODE];
+    }
+}
+
+/** Runs without sharing on purpose: guests must not see Contacts,
+ *  but registration must still detect duplicates. Returns only a Boolean. */
+public without sharing class DuplicateEmailCheck {
+    public static Boolean exists(String email) {
+        return [SELECT COUNT() FROM Contact WHERE Email = :email] > 0;
+    }
+}
+```
+
+Note how the `without sharing` class returns a **Boolean**, never the records. It answers a question without leaking data.
+
+## When NOT to use `without sharing`
+
+<Callout type="bug" title="'It didn't work, so I removed with sharing'">
+A user reports they can't see a record in a custom component. Switching the controller to `without sharing` "fixes" it by showing them **every** record. The real fix is in the sharing model (OWD, role hierarchy, sharing rules) or a targeted sharing rule. Debug security in Level 1's Security module first.
+</Callout>
+
+<Callout type="bug" title="Whole service classes without sharing">
+If a 500-line service is `without sharing` because one method needs it, every other method also bypasses sharing. Extract the one method into its own small `without sharing` class.
+</Callout>
+
+## Common mistakes
+
+- **Forgetting the keyword.** The class silently takes the caller's mode or runs without sharing as an entry point. PMD and Code Analyzer flag this (`ApexSharingViolations`).
+- **Thinking `with sharing` enforces field security.** It doesn't. Add `WITH USER_MODE` (or `Security.stripInaccessible`) to protect fields like salary or credit limit.
+- **Inner classes.** An inner class does **not** inherit the outer class's sharing keyword. Declare it explicitly.
+- **Triggers.** Triggers always run in system context without sharing. Logic the trigger calls follows the called class's keyword.
+
+## Interview questions
+
+<Reveal label="Does 'with sharing' enforce field-level security?">
+No. It enforces record-level sharing only. Use `WITH USER_MODE` in SOQL, `AccessLevel.USER_MODE` in Database methods, or `Security.stripInaccessible()` for CRUD and FLS.
+</Reveal>
+
+<Reveal label="When would you use inherited sharing?">
+For reusable classes called from different contexts, so they run with the caller's sharing. If they are the entry point, they default to with sharing, which is the safe default.
+</Reveal>
+
+<Reveal label="Give a legitimate reason for without sharing.">
+A narrowly scoped operation that must see records the user can't, and that returns only what the user is allowed to know: duplicate detection for guest registration, or a system process that recalculates totals across all records.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="An LWC on the Account page lists related Invoices. A rep reports seeing invoices for Accounts they don't own. The controller has no sharing keyword. What's the right fix?"
+  choices={[
+    { label: "Declare the controller 'with sharing' and add WITH USER_MODE to the query", verdict: "best", explanation: "Entry-point controllers must enforce the user's record access, and USER_MODE also enforces object and field permissions." },
+    { label: "Filter the query by OwnerId = current user", verdict: "possible", explanation: "Hides the symptom, but ignores sharing rules and the role hierarchy, so managers lose access they should have." },
+    { label: "Remove the rep's Read permission on Invoice", verdict: "wrong", explanation: "Then they can't see any invoices, including their own." },
+    { label: "Leave it: Apex always respects sharing", verdict: "wrong", explanation: "It doesn't. A class with no keyword that is the entry point runs without sharing." }
+  ]}
+/>

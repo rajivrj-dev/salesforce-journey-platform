@@ -1,0 +1,72 @@
+## Why it exists
+
+Duplicates make every team's life worse. Sales reps call the same customer twice, marketing emails people three times, service agents miss a complaint history split across two records, and reports overcount revenue. Salesforce's **Duplicate Management** catches duplicates as they're created, but configured badly it blocks integrations and frustrates users.
+
+## Mental model
+
+Two separate pieces:
+
+- **Matching rule:** *how do we recognise the same thing?* Fields and comparison methods (exact, fuzzy).
+- **Duplicate rule:** *what do we do when we find one?* Allow with an alert, block, report; and for whom.
+
+<Flow caption="What happens when a user saves a Contact" steps={["User saves", "Duplicate rule active for this user?", "Matching rule compares against existing records", "Match found", "Alert (allow) or block, and optionally log a Duplicate Record Set"]} />
+
+## Designing matching rules
+
+The standard Contact rule matches on combinations like first name (fuzzy) + last name (fuzzy) + email (exact), or + phone, or + mailing address. Design custom rules from the **data you actually trust**:
+
+| Object | Strong match keys | Weak keys (use in combination) |
+| --- | --- | --- |
+| Account (B2B) | Company registration or tax number, website domain | Name (fuzzy), billing city |
+| Contact | Email (exact) | Name (fuzzy), phone, Account |
+| Lead | Email, company + name | Phone |
+
+Matching rules can only use certain field types, and fuzzy matching applies to names and addresses, not arbitrary text.
+
+## Choosing actions
+
+| Channel | Recommended action | Why |
+| --- | --- | --- |
+| Users in the UI | Alert, and block for high-confidence matches | Users can choose the existing record |
+| Web-to-Lead, forms | Allow and report | Never lose an inbound customer; merge later |
+| Integrations and data loads | Allow and report (or bypass for the integration user) | Blocking makes whole batches fail at night |
+
+**Report** creates Duplicate Record Sets you can review and merge.
+
+## When NOT to block
+
+<Callout type="bug" title="Blocking duplicates for the integration user">
+The nightly sync fails `DUPLICATES_DETECTED` on 300 records and nobody notices until customers can't place orders. For systems, use upsert by External Id to prevent duplicates at the key level, and report rather than block fuzzy matches.
+</Callout>
+
+<Callout type="bug" title="Fuzzy rules that are too loose">
+Matching on Account Name alone flags "GlobalMart London" and "GlobalMart Leeds" as duplicates when they are separate legal entities. Users learn to ignore every alert.
+</Callout>
+
+## Cleaning up existing duplicates
+
+- **Merge** Accounts, Contacts and Leads (up to 3 at a time in the UI); the merge keeps related records.
+- **Duplicate Jobs** (Performance and Unlimited editions) scan existing data with a matching rule.
+- For large clean-ups, tools on AppExchange support bulk merge with survivorship rules.
+
+## Interview questions
+
+<Reveal label="What's the difference between a matching rule and a duplicate rule?">
+A matching rule defines the criteria for identifying duplicates; a duplicate rule decides what happens when one is found (allow with alert, block, report) and for which users or conditions.
+</Reveal>
+
+<Reveal label="How do you prevent duplicates from an integration?">
+Give each record a key from the source system as an External Id (unique), and use upsert so existing records are updated instead of inserted again. Use duplicate rules in report mode for fuzzy matches.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Web forms create Leads. Marketing complains about duplicates, but Sales says losing a single inbound lead is unacceptable. What do you configure?"
+  choices={[
+    { label: "Duplicate rule for Leads: allow and report, then a weekly merge review", verdict: "best", explanation: "No inbound lead is lost, and duplicates are tracked and merged." },
+    { label: "Block duplicates on create", verdict: "wrong", explanation: "Web-to-Lead submissions that match would be rejected, losing customers." },
+    { label: "Turn off duplicate management", verdict: "wrong", explanation: "Ignores the marketing problem completely." },
+    { label: "Make Email unique on Lead", verdict: "possible", explanation: "Stops exact email duplicates, but also rejects legitimate re-submissions and misses fuzzy matches." }
+  ]}
+/>

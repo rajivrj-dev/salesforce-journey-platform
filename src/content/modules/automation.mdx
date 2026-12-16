@@ -22,6 +22,8 @@ Flow is Salesforce's main automation tool. Workflow Rules and Process Builder ar
 
 **Before-save** flows are much faster than after-save flows for updating the same record, because they change the record before it is written instead of saving it a second time.
 
+<DeepDive slug="flow-types-explained" />
+
 ### Approval processes
 
 An approval process routes a record to one or more approvers, locks it while it is being reviewed, and runs actions on approval or rejection. Example: discounts above 20% need the sales director's approval.
@@ -32,7 +34,9 @@ An approval process routes a record to one or more approvers, locks it while it 
 
 ### Order of execution
 
-When a record is saved, Salesforce runs validation rules, before-save flows, triggers, after-save flows, assignment rules, roll-ups and more, in a fixed order. When automation updates a record, parts of this sequence can **run again**. Most automation bugs come from not knowing what else runs on the same save.
+When a record is saved, Salesforce runs before-save flows, before triggers, validation rules, after triggers, after-save flows, assignment rules, roll-ups and more, in a fixed order. When automation updates a record, parts of this sequence can **run again**. Most automation bugs come from not knowing what else runs on the same save.
+
+<DeepDive slug="trigger-order-of-execution" />
 
 ## Real project scenario
 
