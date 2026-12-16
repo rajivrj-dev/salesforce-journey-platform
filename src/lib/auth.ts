@@ -15,9 +15,10 @@ function createAuth() {
       // Production, this deployment's own Vercel URLs (previews), and local dev. Exact hosts only:
       // a wildcard like "salesforce-journey-platform*.vercel.app" would also trust other people's Vercel projects.
       allowedHosts: [
+        "sfjourney.vercel.app",
         "salesforce-journey-platform.vercel.app",
         "localhost:3000",
-        ...[process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter((h): h is string => Boolean(h)),
+        ...[process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter((h): h is string => Boolean(h)),
         ...(process.env.AUTH_ALLOWED_HOSTS?.split(",") ?? []),
       ],
       fallback: process.env.BETTER_AUTH_URL ?? "https://salesforce-journey-platform.vercel.app",
