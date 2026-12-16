@@ -22,7 +22,7 @@ export async function DiscussionPanel({ discussionRef, options, lockedHint }: { 
         <h2 className="text-2xl font-semibold text-ink-900">Discussion</h2>
         <p className="mt-1 text-sm text-ink-500">
           Root causes, the option people ruled out, and the trap that catches teams. Upvote reasoning that helped you.{" "}
-          <Link href="/community" className="text-brand-700 hover:underline">
+          <Link href="/community/guidelines" className="text-brand-700 hover:underline">
             Community rules
           </Link>
         </p>
@@ -40,7 +40,7 @@ export async function DiscussionPanel({ discussionRef, options, lockedHint }: { 
       ) : (
         <>
           {!d.viewer.mine && <ExplanationForm discussionRef={discussionRef} options={options} />}
-          <ExplanationList discussionRef={discussionRef} explanations={d.explanations} viewer={d.viewer} options={options} />
+          <ExplanationList discussionRef={discussionRef} explanations={d.explanations} viewer={d.viewer} options={options} beginnerMarks={d.beginnerMarks} />
         </>
       )}
     </section>

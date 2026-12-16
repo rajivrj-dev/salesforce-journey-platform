@@ -9,8 +9,9 @@ import { ago } from "@/lib/community-rules";
 import { trapLabel, trapTags, type TrapTag } from "@/lib/discussion-rules";
 import type { ExplanationView } from "@/lib/discussion-store";
 import { ExplanationForm } from "./explanation-form";
+import { BeginnerMark, PeerReviews, RequestReview } from "./peer-review";
 
-type Viewer = { id: string; isAdmin: boolean; points: number };
+type Viewer = { id: string; isAdmin: boolean; points: number; cohorts: { slug: string; name: string }[] };
 
 /** Explanations sorted by votes, top ones labelled, filterable by trap tag. */
 export function ExplanationList({
@@ -18,11 +19,13 @@ export function ExplanationList({
   explanations,
   viewer,
   options,
+  beginnerMarks,
 }: {
   discussionRef: string;
   explanations: ExplanationView[];
   viewer: Viewer;
   options?: string[];
+  beginnerMarks: boolean;
 }) {
   const [filter, setFilter] = useState<TrapTag | null>(null);
   const [editing, setEditing] = useState(false);
@@ -90,7 +93,12 @@ export function ExplanationList({
                     {e.fields.trapNote}
                   </p>
                 )}
-                <Byline name={e.author.name} points={e.author.points} when={ago(e.createdAt)} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Byline name={e.author.name} points={e.author.points} when={ago(e.createdAt)} />
+                  {beginnerMarks && <BeginnerMark e={e} />}
+                </div>
+                {e.mine && <RequestReview e={e} cohorts={viewer.cohorts} />}
+                <PeerReviews e={e} isAdmin={viewer.isAdmin} />
                 <Comments targetType="answer" targetId={e.id} comments={e.comments} signedIn isAdmin={viewer.isAdmin} />
               </div>
             </li>

@@ -1,7 +1,9 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import type { ExplanationFields } from "@/db/schema";
+import type { ExplanationFields, ReviewFields } from "@/db/schema";
+import { labs } from "@/content/registry";
+import { getCohort } from "@/lib/collab-rules";
 import { isAdmin } from "@/lib/admin";
 import { checkBody } from "@/lib/community-rules";
 import {
@@ -12,6 +14,7 @@ import {
   memberPoints,
   must,
   newId,
+  noExamCopy,
   pointsByUser,
   underDailyLimit,
   type Author,
@@ -21,15 +24,30 @@ import { canJoinDiscussion } from "@/lib/discussion-access";
 import { EXPLANATION_LIMITS, explanationMarkdown, parseRef, TOP_COUNT, TOP_MIN_SCORE, trapTags, type TrapTag } from "@/lib/discussion-rules";
 import { getLab } from "@/lib/lab-bank";
 
-const { post, answer, comment, vote, user, discussionUnlock } = schema;
+const { post, answer, comment, vote, user, discussionUnlock, repEvent, reviewRequest, cohortMember } = schema;
 
 /** The site-owned author of every discussion post (created by migration 0004). */
 const SYSTEM_USER = "system";
 
 export { CommunityError as DiscussionError };
 
+export type ReviewView = {
+  id: string;
+  fields: ReviewFields;
+  helpful: boolean;
+  mine: boolean;
+  hidden: boolean;
+  createdAt: string;
+  author: Author;
+};
+
 export type ExplanationView = {
   id: string;
+  reviews: ReviewView[];
+  beginnerMarks: number;
+  markedByMe: boolean;
+  /** Cohort the author asked to review it, if any. */
+  reviewCohort: string | null;
   fields: ExplanationFields;
   score: number;
   myVote: number;
@@ -49,7 +67,9 @@ export type DiscussionView =
       ref: string;
       postId: string | null;
       explanations: ExplanationView[];
-      viewer: { id: string; isAdmin: boolean; points: number; mine: ExplanationView | null };
+      /** Foundation labs allow "clear for beginners" marks. */
+      beginnerMarks: boolean;
+      viewer: { id: string; isAdmin: boolean; points: number; mine: ExplanationView | null; cohorts: { slug: string; name: string }[] };
     };
 
 async function discussionPost(ref: string) {
@@ -75,7 +95,21 @@ export async function getDiscussion(ref: string, viewerId: string | null): Promi
     return { locked: true, count };
   }
   const admin = await isAdmin(viewerId);
-  if (!p) return { locked: false, ref, postId: null, explanations: [], viewer: { id: viewerId, isAdmin: admin, points: await memberPoints(viewerId), mine: null } };
+  const target = parseRef(ref)!;
+  const beginnerMarks = target.kind === "lab" && labs.find((l) => l.slug === target.slug)?.track === "foundation";
+  const cohorts = (await db.select({ slug: cohortMember.cohortSlug }).from(cohortMember).where(eq(cohortMember.userId, viewerId)))
+    .map((c) => getCohort(c.slug))
+    .filter((c) => c !== undefined)
+    .map((c) => ({ slug: c.slug, name: c.name }));
+  if (!p)
+    return {
+      locked: false,
+      ref,
+      postId: null,
+      explanations: [],
+      beginnerMarks,
+      viewer: { id: viewerId, isAdmin: admin, points: await memberPoints(viewerId), mine: null, cohorts },
+    };
 
   const rows = await db
     .select({ a: answer, name: user.name, image: user.image })
@@ -86,7 +120,7 @@ export async function getDiscussion(ref: string, viewerId: string | null): Promi
   const visible = rows.filter((r) => r.a.fields && (!r.a.hidden || admin || r.a.authorId === viewerId));
   const ids = visible.map((r) => r.a.id);
 
-  const [commentRows, votes] = await Promise.all([
+  const [commentRows, votes, marks, requests] = await Promise.all([
     ids.length
       ? db
           .select({ c: comment, name: user.name, image: user.image })
@@ -101,7 +135,15 @@ export async function getDiscussion(ref: string, viewerId: string | null): Promi
           .from(vote)
           .where(and(eq(vote.userId, viewerId), eq(vote.targetType, "answer"), inArray(vote.targetId, ids)))
       : [],
+    ids.length
+      ? db
+          .select({ refId: repEvent.refId, actorId: repEvent.actorId })
+          .from(repEvent)
+          .where(and(eq(repEvent.reason, "beginner_clear"), inArray(repEvent.refId, ids)))
+      : [],
+    ids.length ? db.select({ answerId: reviewRequest.answerId, cohort: reviewRequest.cohortSlug }).from(reviewRequest).where(inArray(reviewRequest.answerId, ids)) : [],
   ]);
+  const requested = new Map(requests.map((r) => [r.answerId, r.cohort]));
   const myVote = new Map(votes.map((v) => [v.targetId, v.value]));
   const pts = await pointsByUser([viewerId, ...visible.map((r) => r.a.authorId), ...commentRows.map((r) => r.c.authorId)]);
   const author = (id: string, name: string, image: string | null): Author => ({ id, name, image, points: pts.get(id) ?? 0 });
@@ -123,8 +165,22 @@ export async function getDiscussion(ref: string, viewerId: string | null): Promi
     createdAt: r.a.createdAt.toISOString(),
     updatedAt: r.a.updatedAt.toISOString(),
     author: author(r.a.authorId, r.name, r.image),
+    reviews: commentRows
+      .filter((c) => c.c.kind === "review" && c.c.review && c.c.targetId === r.a.id && (!c.c.hidden || admin || c.c.authorId === viewerId))
+      .map((c) => ({
+        id: c.c.id,
+        fields: c.c.review!,
+        helpful: c.c.helpful,
+        mine: c.c.authorId === viewerId,
+        hidden: c.c.hidden,
+        createdAt: c.c.createdAt.toISOString(),
+        author: author(c.c.authorId, c.name, c.image),
+      })),
+    beginnerMarks: marks.filter((m) => m.refId === r.a.id).length,
+    markedByMe: marks.some((m) => m.refId === r.a.id && m.actorId === viewerId),
+    reviewCohort: requested.get(r.a.id) ?? null,
     comments: commentRows
-      .filter((c) => c.c.targetId === r.a.id && (!c.c.hidden || admin || c.c.authorId === viewerId))
+      .filter((c) => c.c.kind === "comment" && c.c.targetId === r.a.id && (!c.c.hidden || admin || c.c.authorId === viewerId))
       .map((c) => ({
         id: c.c.id,
         body: c.c.body,
@@ -139,7 +195,8 @@ export async function getDiscussion(ref: string, viewerId: string | null): Promi
     ref,
     postId: p.id,
     explanations,
-    viewer: { id: viewerId, isAdmin: admin, points: pts.get(viewerId) ?? 0, mine: explanations.find((e) => e.mine) ?? null },
+    beginnerMarks,
+    viewer: { id: viewerId, isAdmin: admin, points: pts.get(viewerId) ?? 0, mine: explanations.find((e) => e.mine) ?? null, cohorts },
   };
 }
 
@@ -178,6 +235,7 @@ export async function saveExplanation(userId: string, ref: unknown, input: Recor
   const fields = cleanFields(r, input);
   const body = explanationMarkdown(fields);
   must(checkBody(body));
+  noExamCopy(body);
 
   return getDb().transaction(async (tx) => {
     await lock(tx, `discussion:${r}`);

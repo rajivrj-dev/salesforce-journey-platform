@@ -200,6 +200,9 @@ export const answer = pgTable(
 
 export type CommunityTarget = "post" | "answer" | "comment";
 
+/** Structured parts of a peer review on a discussion explanation (comment.review). */
+export type ReviewFields = { strengths: string; risk: string; suggestion: string };
+
 export const comment = pgTable(
   "comment",
   {
@@ -208,6 +211,11 @@ export const comment = pgTable(
     targetId: text("target_id").notNull(),
     authorId: userRef(),
     body: text("body").notNull(),
+    /** "review": a structured peer review on a discussion explanation, rendered into body as well. */
+    kind: text("kind").$type<"comment" | "review">().notNull().default("comment"),
+    review: jsonb("review").$type<ReviewFields>(),
+    /** Reviews only: the explanation's author marked it helpful (earns the reviewer points). */
+    helpful: boolean("helpful").notNull().default(false),
     hidden: boolean("hidden").notNull().default(false),
     deletedAt: timestamp("deleted_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -249,6 +257,32 @@ export const repEvent = pgTable(
     index("rep_event_user_idx").on(t.userId, t.createdAt),
     index("rep_event_ref_idx").on(t.refId),
   ],
+);
+
+/* ---------- Cohorts and peer reviews (official cohorts are defined in src/lib/collab-rules.ts) ---------- */
+
+export const cohortMember = pgTable(
+  "cohort_member",
+  {
+    cohortSlug: text("cohort_slug").notNull(),
+    userId: userRef(),
+    joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.cohortSlug, t.userId] }), index("cohort_member_user_idx").on(t.userId)],
+);
+
+/** An explanation its author asked a cohort to review. One open request per explanation. */
+export const reviewRequest = pgTable(
+  "review_request",
+  {
+    answerId: text("answer_id")
+      .primaryKey()
+      .references(() => answer.id, { onDelete: "cascade" }),
+    cohortSlug: text("cohort_slug").notNull(),
+    userId: userRef(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("review_request_cohort_idx").on(t.cohortSlug, t.createdAt)],
 );
 
 export const report = pgTable(

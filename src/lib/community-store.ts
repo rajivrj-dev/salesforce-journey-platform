@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { isAdmin } from "@/lib/admin";
 import { canJoinDiscussion } from "@/lib/discussion-access";
 import { parseRef } from "@/lib/discussion-rules";
+import { EXAM_COPY_MESSAGE, looksLikeExamContent } from "@/lib/exam-guard";
 import {
   checkBody,
   checkComment,
@@ -83,7 +84,7 @@ async function revoke(tx: Tx, where: SQL) {
 }
 
 /** Upvote points left today for a member under the daily cap. */
-async function votePointsLeft(tx: Tx, userId: string) {
+export async function votePointsLeft(tx: Tx, userId: string) {
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
   const [r] = await tx
@@ -92,7 +93,7 @@ async function votePointsLeft(tx: Tx, userId: string) {
     .where(
       and(
         eq(repEvent.userId, userId),
-        inArray(repEvent.reason, ["question_upvoted", "answer_upvoted", "explanation_upvoted"]),
+        inArray(repEvent.reason, ["question_upvoted", "answer_upvoted", "explanation_upvoted", "beginner_clear", "review_helpful"]),
         gte(repEvent.createdAt, startOfDay),
       ),
     );
@@ -128,6 +129,11 @@ export async function checkLinks(tx: Tx, userId: string, text: string) {
     fail(400, `New members can include up to ${NEW_MEMBER_MAX_LINKS} links. Earn ${LINKS_MIN_POINTS} points to post more.`);
 }
 
+/** Refuses text that copies a live exam question (community guidelines: no exam dumps). */
+export const noExamCopy = (...texts: string[]) => {
+  if (looksLikeExamContent(texts.join("\n"))) fail(400, EXAM_COPY_MESSAGE);
+};
+
 export const must = (c: { ok: true } | { ok: false; message: string }) => {
   if (!c.ok) fail(400, c.message);
 };
@@ -143,6 +149,7 @@ export async function createPost(userId: string, input: NewPost) {
   const tags = cleanTags(input.tags);
   must(checkTitle(title));
   must(checkBody(body));
+  noExamCopy(title, body);
   let difficulty: Difficulty | null = null;
   if (kind === "challenge") {
     if (!(await isAdmin(userId))) fail(403, "Only admins can set challenges for now.");
@@ -201,6 +208,7 @@ export async function updatePost(userId: string, id: string, input: NewPost & { 
     const body = str(input.body);
     must(checkTitle(title));
     must(checkBody(body));
+    noExamCopy(title, body);
     await checkLinks(tx, p.authorId, body);
     await tx
       .update(post)
@@ -243,6 +251,7 @@ export async function deletePost(userId: string, id: string) {
 export async function createAnswer(userId: string, postId: string, input: { body?: unknown }) {
   const body = str(input.body);
   must(checkBody(body));
+  noExamCopy(body);
   const id = newId();
   await getDb().transaction(async (tx) => {
     const p = await loadPost(tx, postId);
@@ -281,6 +290,7 @@ async function loadAnswer(tx: Db | Tx, id: string) {
 export async function updateAnswer(userId: string, id: string, input: { body?: unknown }) {
   const body = str(input.body);
   must(checkBody(body));
+  noExamCopy(body);
   const admin = await isAdmin(userId);
   await getDb().transaction(async (tx) => {
     const { a, p } = await loadAnswer(tx, id);
@@ -436,6 +446,7 @@ export async function addComment(userId: string, targetType: unknown, targetId: 
   if (typeof targetId !== "string") fail(400, "Unknown target.");
   const body = str(input.body).replace(/\s+/g, " ");
   must(checkComment(body));
+  noExamCopy(body);
   const id = newId();
   await getDb().transaction(async (tx) => {
     let postId: string;
@@ -464,6 +475,8 @@ export async function deleteComment(userId: string, id: string) {
   if (c!.authorId !== userId && !admin) fail(403, "You can only delete your own comments.");
   await getDb().transaction(async (tx) => {
     await tx.update(comment).set({ deletedAt: new Date() }).where(eq(comment.id, id));
+    // Peer reviews can carry points (marked helpful); take them back with the review.
+    await revoke(tx, eq(repEvent.refId, id));
     await resolveReports(tx, [id]);
   });
 }
@@ -531,7 +544,8 @@ export async function moderationQueue(): Promise<QueueItem[]> {
     .from(report)
     .where(isNull(report.resolvedAt))
     .groupBy(report.targetType, report.targetId)
-    .orderBy(desc(sql`count(*)`))
+    // Possible exam leaks first, then the most flagged.
+    .orderBy(desc(sql`bool_or(${report.reason} = 'Shares exam questions or answers')`), desc(sql`count(*)`))
     .limit(100);
   const items: QueueItem[] = [];
   for (const f of flagged) {
@@ -587,7 +601,10 @@ export async function moderate(userId: string, targetType: unknown, targetId: un
     else if (type === "answer") {
       const { a, p } = await loadAnswer(tx, id);
       await removeAnswer(tx, a, p);
-    } else await tx.update(comment).set({ deletedAt: new Date() }).where(eq(comment.id, id));
+    } else {
+      await tx.update(comment).set({ deletedAt: new Date() }).where(eq(comment.id, id));
+      await revoke(tx, eq(repEvent.refId, id));
+    }
     await resolveReports(tx, [id]);
   });
 }

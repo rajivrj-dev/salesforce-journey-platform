@@ -22,6 +22,10 @@ export const REP = {
   answer_upvoted: 10,
   /** A post-submit discussion explanation (lab, war room or decision) upvoted. */
   explanation_upvoted: 10,
+  /** A reader marked a foundation-lab explanation "clear for beginners". */
+  beginner_clear: 5,
+  /** The explanation's author marked your peer review helpful. */
+  review_helpful: 15,
   downvoted: -2,
   downvote_cast: -1,
   answer_accepted: 15,
@@ -34,6 +38,8 @@ export const repLabel: Record<RepReason, string> = {
   question_upvoted: "Question upvoted",
   answer_upvoted: "Answer upvoted",
   explanation_upvoted: "Explanation upvoted",
+  beginner_clear: "Clear for beginners",
+  review_helpful: "Helpful peer review",
   downvoted: "Downvoted",
   downvote_cast: "You downvoted",
   answer_accepted: "Answer accepted",
