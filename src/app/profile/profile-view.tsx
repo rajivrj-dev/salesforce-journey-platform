@@ -35,8 +35,8 @@ export default function ProfileView() {
           </Link>
         )}
         {p.signedIn && (
-          <Link href="/login" className="text-sm text-ink-500 hover:underline">
-            Account
+          <Link href="/settings" className="text-sm text-ink-500 hover:underline">
+            Account settings
           </Link>
         )}
       </header>

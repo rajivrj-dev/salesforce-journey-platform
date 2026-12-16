@@ -24,7 +24,7 @@ export function SiteNav() {
   // Signed-out visitors only see the landing page, so there is nothing to navigate to.
   if (!p.signedIn && p.authConfig?.enabled !== false) return null;
   return (
-    <nav className="order-last flex w-full gap-1 overflow-x-auto text-sm md:order-none md:w-auto">
+    <nav className="order-last -mx-3 flex w-[calc(100%+1.5rem)] gap-1 overflow-x-auto text-sm">
       {nav.map((n) => {
         const active = path === n.href || path.startsWith(n.href + "/");
         return (
