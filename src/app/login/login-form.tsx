@@ -10,12 +10,19 @@ const input =
 
 /** Only same-site paths, so ?next= can't send people to another site. */
 function safeNext(v: string | null) {
-  return v && v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : "/";
+  if (!v || !v.startsWith("/")) return "/";
+  try {
+    // Parse it the way the browser will: catches "//x", "/\\x" and tab/newline tricks like "/\t/x".
+    const url = new URL(v, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
+  } catch {
+    return "/";
+  }
 }
 
 export default function LoginForm({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const nextParam = useSearchParams().get("next");
   const { authConfig, signedIn, user } = useProgress();
   const [mode, setMode] = useState<"in" | "up">(initialMode);
   const [error, setError] = useState<string | null>(null);
@@ -53,12 +60,12 @@ export default function LoginForm({ initialMode = "in" }: { initialMode?: "in" |
     const password = String(form.get("password") ?? "");
     const res =
       mode === "up"
-        ? await authClient.signUp.email({ email, password, name: String(form.get("name") ?? "").trim() || email.split("@")[0] })
+        ? await authClient.signUp.email({ email, password, name: String(form.get("name") ?? "").trim() || "Learner" })
         : await authClient.signIn.email({ email, password });
     setBusy(false);
     if (res.error) setError(res.error.message ?? "Something went wrong. Try again.");
     else {
-      router.push(next);
+      router.push(safeNext(nextParam));
       router.refresh();
     }
   }
@@ -70,7 +77,7 @@ export default function LoginForm({ initialMode = "in" }: { initialMode?: "in" |
           {authConfig.providers.map((p) => (
             <button
               key={p}
-              onClick={() => authClient.signIn.social({ provider: p, callbackURL: next })}
+              onClick={() => authClient.signIn.social({ provider: p, callbackURL: safeNext(nextParam) })}
               className="w-full rounded-md border border-ink-200 px-4 py-2 text-sm font-medium hover:bg-ink-50 dark:border-ink-200 dark:hover:bg-ink-50"
             >
               Continue with {p === "google" ? "Google" : "GitHub"}

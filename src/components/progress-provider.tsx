@@ -106,6 +106,18 @@ function useProgressState() {
     };
   }, [userId, sessionPending]);
 
+  /** Re-read server progress, e.g. after an exam pass the server recorded. */
+  const refresh = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const snap = await api("GET");
+      setDone(snap.done);
+      setStanding({ position: snap.position, learners: snap.learners });
+    } catch {
+      /* re-syncs on next load */
+    }
+  }, [userId]);
+
   const apply = useCallback(
     async (next: string[], call: () => Promise<{ done: string[] } & Standing>) => {
       setDone(next); // optimistic
@@ -165,8 +177,9 @@ function useProgressState() {
       learners: standing?.learners ?? null,
       markDone,
       markUndone,
+      refresh,
     };
-  }, [done, loaded, userId, session, authConfig, standing, markDone, markUndone]);
+  }, [done, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
 }
 
 export type Progress = ReturnType<typeof useProgressState>;

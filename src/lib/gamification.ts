@@ -55,18 +55,31 @@ export const ARCHITECT_XP = 2100;
  */
 export function rankFor(xp: number, done?: Set<string>) {
   let rankIndex = 0;
+  /** Level whose exam is holding back a promotion the learner has the XP for. */
+  let examGate: { slug: string; number: number; title: string } | null = null;
   for (let i = 0; i < ranks.length; i++) {
     if (xp < ranks[i].minXp) break;
     if (done && i > 0) {
       const prev = registry.levels[i - 1];
-      if (prev && examLevels().includes(prev.slug) && !done.has(`exam:${prev.slug}`)) break;
+      if (prev && examLevels().includes(prev.slug) && !done.has(`exam:${prev.slug}`)) {
+        examGate = { slug: prev.slug, number: prev.number, title: prev.title };
+        break;
+      }
     }
     rankIndex = i;
   }
   const rank = ranks[rankIndex];
   const next = ranks[rankIndex + 1] ?? null;
-  const toNext = next ? (xp - rank.minXp) / (next.minXp - rank.minXp) : 1;
-  return { rank, rankIndex, next, toNext, architectPct: Math.min(1, xp / ARCHITECT_XP) };
+  // Clamped: with an exam gate, XP can run past the next rank's threshold.
+  const toNext = next ? Math.min(1, (xp - rank.minXp) / (next.minXp - rank.minXp)) : 1;
+  return { rank, rankIndex, next, toNext, examGate, architectPct: Math.min(1, xp / ARCHITECT_XP) };
+}
+
+/** "250 XP to Developer", or which exam stands between the learner and their next rank. */
+export function nextRankHint({ xp, next, examGate }: Pick<ReturnType<typeof rankFor>, "next" | "examGate"> & { xp: number }) {
+  if (!next) return "Top rank reached";
+  if (examGate) return `Pass the Level ${examGate.number} exam to become ${next.name}`;
+  return `${next.minXp - xp} XP to ${next.name}`;
 }
 
 export function parseActivity(id: string): { kind: ActivityKind; slug: string } | null {

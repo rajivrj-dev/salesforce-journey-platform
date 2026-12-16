@@ -10,12 +10,27 @@ function createAuth() {
   return betterAuth({
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL: {
-      // Production, Vercel previews of this project, and local dev.
-      allowedHosts: ["salesforce-journey-platform*.vercel.app", "localhost:3000", ...(process.env.AUTH_ALLOWED_HOSTS?.split(",") ?? [])],
+      // Production, this deployment's own Vercel URLs (previews), and local dev. Exact hosts only:
+      // a wildcard like "salesforce-journey-platform*.vercel.app" would also trust other people's Vercel projects.
+      allowedHosts: [
+        "salesforce-journey-platform.vercel.app",
+        "localhost:3000",
+        ...[process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter((h): h is string => Boolean(h)),
+        ...(process.env.AUTH_ALLOWED_HOSTS?.split(",") ?? []),
+      ],
       fallback: process.env.BETTER_AUTH_URL ?? "https://salesforce-journey-platform.vercel.app",
     },
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
+    databaseHooks: {
+      user: {
+        // Names show on the public leaderboard: keep them short even when the API is called directly.
+        create: { before: async (u) => ({ data: { ...u, name: u.name.trim().slice(0, 40) || "Learner" } }) },
+        update: {
+          before: async (u) => ({ data: typeof u.name === "string" ? { ...u, name: u.name.trim().slice(0, 40) || "Learner" } : u }),
+        },
+      },
+    },
     socialProviders: {
       ...(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } }

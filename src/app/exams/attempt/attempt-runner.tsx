@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { levels } from "@/content/registry";
 import { useProgress } from "@/components/progress-provider";
+import { XP } from "@/lib/gamification";
 import { CodeBlock, RichText } from "@/components/exams/rich-text";
 
 type PublicQuestion = {
@@ -27,6 +28,8 @@ type Result = {
   submittedAt: string;
   topics: { topic: string; correct: number; total: number }[];
   review: { id: string; picked: number | null; correct: number; explanations: string[]; takeaway: string }[];
+  /** Answers are held back while a retake of this level is in progress. */
+  reviewHidden?: boolean;
 };
 
 type Attempt = {
@@ -59,9 +62,18 @@ export default function AttemptRunner() {
   const id = useSearchParams().get("id") ?? "";
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { refresh } = useProgress();
+  // A pass is recorded on the server: pull the new XP, rank and badges into the header.
+  const graded = useCallback(
+    (a: Attempt) => {
+      setAttempt(a);
+      if (a.result?.passed) void refresh();
+    },
+    [refresh],
+  );
 
   useEffect(() => {
-    fetch(`/api/exams/attempts/${id}`)
+    fetch(`/api/exams/attempts/${encodeURIComponent(id)}`)
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(body.message ?? "Couldn't load this attempt.");
@@ -79,7 +91,7 @@ export default function AttemptRunner() {
     );
   if (!attempt) return <p className="text-ink-500">Loading exam…</p>;
   if (attempt.result) return <Review attempt={attempt} result={attempt.result} />;
-  return <Runner attempt={attempt} onGraded={setAttempt} />;
+  return <Runner attempt={attempt} onGraded={graded} />;
 }
 
 function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt) => void }) {
@@ -107,7 +119,7 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await fetch(`/api/exams/attempts/${attempt.id}/submit`, {
+      const res = await fetch(`/api/exams/attempts/${encodeURIComponent(attempt.id)}/submit`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ answers }),
@@ -310,7 +322,7 @@ function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
           {result.late
             ? "The attempt wasn't submitted before the timer ran out, so it counts as a fail."
             : result.passed
-              ? `You earned 400 XP${signedIn ? " and the exam now counts toward your level badge and rank" : ""}.`
+              ? `You earned ${XP.exam} XP${signedIn ? " and the exam now counts toward your level badge and rank" : ""}.`
               : "Review the explanations below, revisit your weakest topics, then try again after a short cooldown."}
         </p>
       </header>
@@ -337,6 +349,11 @@ function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
         </section>
       )}
 
+      {result.reviewHidden ? (
+        <p className="rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-500">
+          Answers for this attempt are hidden while you have a retake of this exam in progress. They come back once you submit it.
+        </p>
+      ) : (
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-ink-900">Answers and explanations</h2>
@@ -389,6 +406,7 @@ function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
           );
         })}
       </section>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { AttemptQuestion } from "@/db/schema";
 import { examPool, examQuestion } from "@/lib/exam-bank";
@@ -47,9 +47,19 @@ export type PublicQuestion = {
   choices: string[];
 };
 
-function publicQuestion(aq: AttemptQuestion): PublicQuestion | null {
+function publicQuestion(aq: AttemptQuestion): PublicQuestion {
   const q = examQuestion(aq.id);
-  if (!q) return null;
+  // Keep the slot when a question has been removed from the bank, so answer positions still line up.
+  if (!q)
+    return {
+      id: aq.id,
+      difficulty: "Beginner",
+      topics: [],
+      title: "Question retired",
+      scenario: "This question was removed from the bank after the attempt started.",
+      prompt: "Pick any option to move on.",
+      choices: aq.order.map(() => "—"),
+    };
   return {
     id: q.id,
     difficulty: q.difficulty,
@@ -63,6 +73,9 @@ function publicQuestion(aq: AttemptQuestion): PublicQuestion | null {
 }
 
 type AttemptRow = typeof examAttempt.$inferSelect;
+
+/** The pool or a transaction on it. */
+type Db = ReturnType<typeof getDb> | Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 const isOpen = (a: AttemptRow, now = Date.now()) =>
   !a.submittedAt && now <= a.expiresAt.getTime() + SUBMIT_GRACE_SECONDS * 1000;
@@ -83,10 +96,10 @@ export type ExamStatus = {
 
 const pct = (a: AttemptRow) => (a.score === null ? null : Math.round((a.score / a.total) * 100));
 
-export async function examStatuses(userId: string): Promise<ExamStatus[]> {
+export async function examStatuses(userId: string, db: Db = getDb()): Promise<ExamStatus[]> {
   // Close out attempts whose time ran out without a submit.
-  await expireAbandoned(userId);
-  const rows = await getDb()
+  await expireAbandoned(userId, db);
+  const rows = await db
     .select()
     .from(examAttempt)
     .where(eq(examAttempt.userId, userId))
@@ -121,8 +134,7 @@ export async function examStatuses(userId: string): Promise<ExamStatus[]> {
 }
 
 /** Grades expired, never-submitted attempts as fails so the timer can't be dodged by closing the tab. */
-async function expireAbandoned(userId: string) {
-  const db = getDb();
+async function expireAbandoned(userId: string, db: Db = getDb()) {
   const open = await db
     .select()
     .from(examAttempt)
@@ -174,25 +186,27 @@ export type AttemptResult = {
     explanations: string[];
     takeaway: string;
   }[];
+  /** True when the review is withheld because a retake is in progress. */
+  reviewHidden?: boolean;
 };
 
 /** Starts a new attempt, or returns the one already running (so refreshing can't re-roll questions). */
 export async function startAttempt(userId: string, level: string): Promise<string> {
+  if (!Object.hasOwn(examRules, level)) throw new ExamError("This level has no exam.", 404);
   const rules = examRules[level];
-  if (!rules) throw new ExamError("This level has no exam.", 404);
-  const statuses = await examStatuses(userId);
-  const status = statuses.find((s) => s.level === level)!;
-  if (status.openAttemptId) return status.openAttemptId;
-  if (!status.available) throw new ExamError("This exam isn't open yet.", 409);
-  if (status.nextAttemptAt) throw new ExamError("Take a short break and review before retrying.", 429);
+  // One start at a time per learner and level, so parallel requests can't open several attempts.
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`exam:${userId}:${level}`}))`);
+    const status = (await examStatuses(userId, tx)).find((s) => s.level === level)!;
+    if (status.openAttemptId) return status.openAttemptId;
+    if (!status.available) throw new ExamError("This exam isn't open yet.", 409);
+    if (status.nextAttemptAt) throw new ExamError("Take a short break and review before retrying.", 429);
 
-  const picked = draw(examPool(level), rules.questions);
-  const questions: AttemptQuestion[] = picked.map((q) => ({ id: q.id, order: shuffle(q.choices.map((_, i) => i)) }));
-  const id = randomBytes(12).toString("base64url");
-  const now = new Date();
-  await getDb()
-    .insert(examAttempt)
-    .values({
+    const picked = draw(examPool(level), rules.questions);
+    const questions: AttemptQuestion[] = picked.map((q) => ({ id: q.id, order: shuffle(q.choices.map((_, i) => i)) }));
+    const id = randomBytes(12).toString("base64url");
+    const now = new Date();
+    await tx.insert(examAttempt).values({
       id,
       userId,
       level,
@@ -202,7 +216,8 @@ export async function startAttempt(userId: string, level: string): Promise<strin
       startedAt: now,
       expiresAt: new Date(now.getTime() + rules.minutes * 60_000),
     });
-  return id;
+    return id;
+  });
 }
 
 async function loadAttempt(userId: string, id: string) {
@@ -247,6 +262,21 @@ function resultFor(a: AttemptRow): AttemptResult | null {
   };
 }
 
+/**
+ * A graded attempt's result. While the learner has another attempt open at the same level,
+ * the answer review is held back so it can't be read in a second tab during the retake.
+ */
+async function guardedResult(userId: string, a: AttemptRow): Promise<AttemptResult | null> {
+  const result = resultFor(a);
+  if (!result) return null;
+  const [open] = await getDb()
+    .select({ id: examAttempt.id })
+    .from(examAttempt)
+    .where(and(eq(examAttempt.userId, userId), eq(examAttempt.level, a.level), isNull(examAttempt.submittedAt)))
+    .limit(1);
+  return open ? { ...result, review: [], reviewHidden: true } : result;
+}
+
 export async function viewAttempt(userId: string, id: string): Promise<AttemptView> {
   await expireAbandoned(userId);
   const a = await loadAttempt(userId, id);
@@ -257,8 +287,8 @@ export async function viewAttempt(userId: string, id: string): Promise<AttemptVi
     expiresAt: a.expiresAt.toISOString(),
     serverNow: new Date().toISOString(),
     passPct: a.passPct,
-    questions: a.questions.map(publicQuestion).filter((q): q is PublicQuestion => q !== null),
-    result: resultFor(a),
+    questions: a.questions.map(publicQuestion),
+    result: await guardedResult(userId, a),
   };
 }
 

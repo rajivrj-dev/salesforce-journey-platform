@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useProgress, XP, type ActivityKind } from "@/lib/progress";
+import { rankFor } from "@/lib/gamification";
+import { RANKS, useProgress, XP, type ActivityKind } from "@/lib/progress";
 
 /** "Mark as complete" with an XP reward animation and a rank-up banner when a new rank is reached. */
 export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: string; kind: ActivityKind; label?: string }) {
@@ -12,11 +13,11 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
   const [burst, setBurst] = useState<{ rankUp: string | null } | null>(null);
 
   const complete = () => {
-    const before = p.rankIndex;
-    const nextXp = p.xp + XP[kind];
     if (done) return;
+    // Same rule as the server, exam gate included, so the banner never promises a rank that isn't given.
+    const after = rankFor(p.xp + XP[kind], new Set([...p.done, id])).rankIndex;
     p.markDone(id, kind);
-    const rankUp = p.next && nextXp >= p.next.xp && before === p.rankIndex ? p.next.name : null;
+    const rankUp = after > p.rankIndex ? RANKS[after].name : null;
     setBurst({ rankUp });
     setTimeout(() => setBurst(null), rankUp ? 4200 : 2200);
   };
