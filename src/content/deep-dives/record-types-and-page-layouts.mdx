@@ -1,0 +1,66 @@
+## Why it exists
+
+One object often serves several processes. GlobalMart uses Case for **customer complaints**, **store maintenance requests** and **supplier quality issues**. Each needs different picklist values, different fields on the screen and different automation. Creating three objects would split reporting and duplicate logic. **Record types** let one object carry several business processes; **page layouts** and **Dynamic Forms** control what each user sees.
+
+## Mental model
+
+- **Record type** = which **process** this record follows (picklist values, default layout, business process like Sales Process or Support Process).
+- **Page layout** = which **fields, sections, related lists and buttons** appear on the page.
+- **Lightning record page** (App Builder) = the **whole page**: components, tabs, and with Dynamic Forms, field visibility rules.
+
+<Mermaid caption="What the user sees is decided by profile + record type, then refined by Lightning page rules" chart={`flowchart LR
+  U[User's profile] --> A{Page layout assignment}
+  RT[Record's record type] --> A
+  A --> L[Page layout: fields, related lists, buttons]
+  RT --> P[Picklist values available]
+  L --> LP[Lightning record page]
+  LP --> DF[Dynamic Forms: show field when Status = Escalated]`} />
+
+## When to use record types
+
+- **Different processes** on one object: B2B and B2C Accounts, complaint vs maintenance Cases.
+- **Different picklist values** per process: maintenance Cases need "Plumbing, Electrical, HVAC"; complaints need "Product, Delivery, Staff".
+- **Different Sales or Support processes** (stage or status values).
+- You need to **report** across all of them as one object.
+
+## When NOT to use record types
+
+<Callout type="bug" title="Record types just to show different fields">
+If only the visible fields differ and the process is the same, use **Dynamic Forms** visibility rules or different layouts by profile. Each record type adds assignments, picklist maintenance and test data overhead.
+</Callout>
+
+<Callout type="bug" title="Record types as security">
+Hiding a field from the layout doesn't hide it from reports, list views, APIs or search. Use **field-level security** to protect data.
+</Callout>
+
+<Callout type="bug" title="Twenty record types per object">
+Every new picklist value must be enabled per record type, and automation fills with `RecordType.DeveloperName` checks. If processes diverge that much, consider whether they are really different objects.
+</Callout>
+
+## Practical rules
+
+- Reference record types in code and flows by **DeveloperName**, never by Id or label: `Schema.SObjectType.Case.getRecordTypeInfosByDeveloperName().get('Maintenance').getRecordTypeId()`.
+- Assign record types to users through **permission sets** (supported) and keep a default per profile.
+- Dynamic Forms work on custom objects and most standard objects in Lightning; they reduce the number of layouts you need.
+
+## Interview questions
+
+<Reveal label="What's the difference between a record type and a page layout?">
+A record type defines a business process: picklist values, which layout is used, and (for some objects) the sales or support process. A page layout defines the fields, sections, related lists and buttons on the page.
+</Reveal>
+
+<Reveal label="Does removing a field from a page layout secure it?">
+No. The field is still accessible via reports, list views, the API and Apex. Use field-level security.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Service agents and managers both work Cases. Managers should see an extra 'Internal escalation notes' field when Priority is High. The process is the same for both. What do you use?"
+  choices={[
+    { label: "Dynamic Forms visibility rule on the Lightning record page, plus FLS so only managers can read the field", verdict: "best", explanation: "Same process, so no record type. FLS secures the field; the visibility rule tidies the page." },
+    { label: "A new record type for managers", verdict: "wrong", explanation: "Record types describe processes, not user roles. It adds overhead without securing anything." },
+    { label: "A separate page layout for the manager profile", verdict: "possible", explanation: "Works for showing the field, but can't depend on Priority, and still needs FLS." },
+    { label: "Remove the field from the agents' layout only", verdict: "wrong", explanation: "Agents could still see it in reports and list views." }
+  ]}
+/>

@@ -1,0 +1,76 @@
+## Why it exists
+
+Data moves into Salesforce at every stage of a project: the first migration, monthly price updates from finance, nightly customer syncs. The tool you choose decides how many records you can load, whether duplicates are caught, whether related records can be linked, and whether the load can be repeated safely.
+
+## Mental model
+
+<Mermaid caption="Choose by volume, frequency and who runs it" chart={`flowchart TD
+  A{How often?} -->|Once or rarely| B{How many records?}
+  A -->|Every day or real time| ETL[Integration: ETL, MuleSoft, APIs]
+  B -->|Under 50,000 and a supported object| W[Data Import Wizard]
+  B -->|More, or any object, or delete/export| DL[Data Loader]
+  DL --> C{Over a few hundred thousand?}
+  C -->|Yes| BULK[Data Loader with Bulk API]
+  C -->|No| SOAP[Data Loader default SOAP API]`} />
+
+## Comparing the tools
+
+| | Data Import Wizard | Data Loader | ETL / middleware |
+| --- | --- | --- | --- |
+| Where | Setup, in the browser | Desktop app or command line | Separate platform |
+| Volume | 50,000 per import | 5 million per operation | Unlimited |
+| Objects | Common standard + custom | Any API-enabled object | Any |
+| Operations | Insert, update, upsert (some objects) | Insert, update, upsert, delete, hard delete, export | Anything, with transformations |
+| Duplicate checks | Built-in matching for Accounts, Contacts, Leads | Only your duplicate rules | Configurable |
+| Automation | Option to skip workflow for some objects | Triggers and flows run | Triggers and flows run |
+| Scheduling | No | Yes (command line) | Yes |
+
+## SOAP API versus Bulk API in Data Loader
+
+- **SOAP (default):** batches of up to 200 records, synchronous; easier to debug; fine up to a few hundred thousand records.
+- **Bulk API:** large batches processed asynchronously in parallel; much faster for millions of records. Use **serial mode** when parallel batches lock the same parents.
+
+## A safe load plan
+
+1. **Load order:** parents before children (Accounts, then Contacts, then Orders, then Order Lines).
+2. **Keys:** External Id on every object; link children by the parent's External Id.
+3. **Automation:** decide which triggers and flows must run (defaults, roll-ups) and bypass the rest with a switch.
+4. **Sharing:** for very large loads, consider deferring sharing calculations (Defer Sharing Calculations permission, enabled via Support).
+5. **Test** the full load in a Full Copy or Partial Copy sandbox first, and time it.
+6. **Reconcile:** compare counts and totals with the source after loading.
+
+## When NOT to
+
+<Callout type="bug" title="Import Wizard for anything you'll repeat">
+It's manual and click-driven, so the next month's load depends on someone remembering the exact mapping. Save Data Loader mappings (`.sdl` files) or script it.
+</Callout>
+
+<Callout type="bug" title="Hard delete without a backup">
+Hard delete skips the Recycle Bin. Export first, always.
+</Callout>
+
+<Callout type="bug" title="Using Salesforce Ids from another org">
+Sandbox Ids and production Ids differ. Map relationships with External Ids, never with Ids copied from a sandbox export.
+</Callout>
+
+## Interview questions
+
+<Reveal label="When would you choose the Bulk API in Data Loader?">
+For large volumes (hundreds of thousands to millions of records), where asynchronous parallel processing is much faster. Switch to serial mode if parallel batches cause lock contention.
+</Reveal>
+
+<Reveal label="How do you link child records to parents without knowing Salesforce Ids?">
+Upsert the children and map the relationship field to the parent's External Id field.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Finance sends a CSV of 120,000 updated product prices every month. What's the best approach?"
+  choices={[
+    { label: "A scheduled Data Loader command-line upsert on Product External Id, with a saved mapping", verdict: "best", explanation: "Repeatable, handles the volume, and matches on the ERP key." },
+    { label: "Data Import Wizard each month", verdict: "wrong", explanation: "Over the 50,000 limit, and manual every month." },
+    { label: "Manual edits in a list view", verdict: "wrong", explanation: "120,000 edits by hand is not a process." },
+    { label: "Middleware integration with the ERP", verdict: "possible", explanation: "The best long-term answer if the ERP can push changes, but more effort than a monthly file needs today." }
+  ]}
+/>

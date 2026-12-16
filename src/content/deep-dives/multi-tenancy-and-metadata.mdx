@@ -1,0 +1,96 @@
+## Why it exists
+
+Before cloud CRM, each company bought servers, installed CRM software, and spent months on every upgrade. Salesforce's founding idea was to run **one** copy of the software for **every** customer, and upgrade all of them at once, three times a year. Two design choices make that possible: **multi-tenancy** (everyone shares the same infrastructure) and a **metadata-driven** platform (your customisations are data that describes your app, not changes to Salesforce's code).
+
+Almost every rule that puzzles beginners (governor limits, why you can't run any SQL you like, why deployments move "metadata") follows from these two ideas.
+
+## Mental model
+
+Think of an **apartment building**:
+
+- Every tenant shares the foundation, the plumbing and the lift (servers, database, application code).
+- Each apartment is private and locked (your org's data is isolated by an org Id on every row).
+- Tenants decorate and rearrange their own apartment (custom objects, fields, layouts, flows), but nobody can knock down a load-bearing wall.
+- The building has house rules so one noisy tenant doesn't ruin everyone's evening. Those are **governor limits**.
+
+<Mermaid caption="One platform, many orgs. Your org is mostly metadata that the shared engine reads at runtime." chart={`flowchart TB
+  subgraph Shared[Shared by every customer]
+    K[Application kernel: one codebase]
+    DB[(Shared database: rows tagged by Org Id)]
+  end
+  subgraph Yours[Your org]
+    M[Metadata: objects, fields, layouts, flows, Apex, permissions]
+    D[Your data: Accounts, Orders, Cases]
+  end
+  U[User opens an Order] --> K
+  K -->|reads| M
+  K -->|queries with your Org Id| DB
+  D --- DB
+  K --> R[Page rendered from your metadata]`} />
+
+## What "metadata-driven" means in practice
+
+When you create a custom field `Delivery_Window__c`, Salesforce doesn't `ALTER TABLE` a database. It stores a **description** of that field (its type, label, length, help text, who can see it) as metadata. At runtime the kernel reads that description and behaves accordingly.
+
+That's why:
+
+- You can add a field in seconds, with no downtime.
+- Salesforce can upgrade the kernel for every customer and your customisations still work, because they're descriptions, not code patches.
+- **Deployments move metadata.** A change set or `sf project deploy` copies descriptions of objects, fields, flows and Apex from one org to another. Records (data) don't move with them.
+- Everything you configure is available through the **Metadata API**, so it can live in Git.
+
+## Consequences you'll meet every day
+
+| Because of... | You get... |
+| --- | --- |
+| Shared infrastructure | Governor limits on queries, CPU, memory and API calls |
+| Shared database | SOQL instead of raw SQL, and query selectivity rules on large objects |
+| One codebase for everyone | Three automatic releases a year (Spring, Summer, Winter), with release notes to read and sandbox previews |
+| Metadata-driven | Declarative configuration first, and deployments that move metadata, not data |
+| Tenant isolation | Your data is never visible to other customers, but it does live on shared hardware in a region |
+
+## When this knowledge matters most
+
+- **Explaining limits to a business user.** "Salesforce is slow because of limits" is usually "our automation does 90 queries per save". Multi-tenancy explains why the limit exists and why the fix is in your design.
+- **Planning releases.** Each Salesforce release can change behaviour. Preview sandboxes get the release about a month early: run your tests there.
+- **Choosing a data residency region** (Hyperforce lets customers choose the public-cloud region their org runs in).
+
+## Common misconceptions
+
+<Callout type="bug" title="'We can just ask Salesforce to raise our limits'">
+A few limits can be raised by Support (some API request allocations, storage by purchase), but core per-transaction limits like 100 SOQL queries can't. Design within them.
+</Callout>
+
+<Callout type="bug" title="'Deploying the Order object deploys our orders'">
+Deployments copy metadata. Data moves with Data Loader, an ETL tool or a sandbox type that copies data (Partial or Full Copy).
+</Callout>
+
+<Callout type="bug" title="'Multi-tenant means other companies can see our data'">
+Every query the kernel runs is scoped by your org Id; isolation is enforced by the platform, not by your configuration.
+</Callout>
+
+## Interview questions
+
+<Reveal label="Explain multi-tenancy in one sentence to a business stakeholder.">
+All Salesforce customers share the same infrastructure and the same version of the software, with each company's data kept private, which is why everyone gets upgrades at once and why there are fair-use limits.
+</Reveal>
+
+<Reveal label="What does 'metadata-driven' mean?">
+Your customisations (objects, fields, layouts, automation, code) are stored as metadata that describes the app. The shared platform reads that metadata at runtime to build your app, instead of you changing the platform's code.
+</Reveal>
+
+<Reveal label="Why do governor limits exist?">
+Because many customers share the same servers, limits guarantee that one org's inefficient code can't monopolise resources and slow down everyone else.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A new admin deploys a custom object from the sandbox to production with a change set and asks why none of the 300 test records came across. What's the answer?"
+  choices={[
+    { label: "Change sets move metadata (the object's definition), not data (its records)", verdict: "best", explanation: "Records are moved with Data Loader or other data tools. That separation comes from the metadata-driven design." },
+    { label: "The change set failed silently", verdict: "wrong", explanation: "The object arrived, so the deployment worked. Records were never part of it." },
+    { label: "Production has a lower record limit", verdict: "wrong", explanation: "Storage limits exist, but they aren't why records didn't move." },
+    { label: "They need a Full Copy sandbox", verdict: "possible", explanation: "Full Copy sandboxes copy production data down to a sandbox, not the other way. To load test data into production, use a data tool." }
+  ]}
+/>

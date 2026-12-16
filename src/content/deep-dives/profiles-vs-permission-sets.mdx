@@ -1,0 +1,71 @@
+## Why it exists
+
+Profiles were Salesforce's original way to give users permissions: one profile per user, holding everything. As orgs grew, every slight variation ("Sales Rep but can also export reports") became a new cloned profile. Orgs ended up with 150 profiles nobody could audit. **Permission sets** and **permission set groups** fix that by making permissions additive and composable. Salesforce's direction is clear: keep profiles minimal and manage access with permission sets.
+
+## Mental model
+
+<Compare
+  left={{ title: "Profile: the user's base", points: ["Exactly one per user", "Login hours, IP ranges, default apps and record types", "Page layout assignments", "Historically held all permissions", "Today: keep it minimal"] }}
+  right={{ title: "Permission sets: add-ons", points: ["Any number per user", "Object, field, app, Apex class, custom permissions", "Bundled into permission set groups by job role", "Can be assigned and removed without changing the profile", "Where real access should live"] }}
+/>
+
+<Mermaid caption="A clean access design: one minimal profile, access built from groups of permission sets" chart={`flowchart LR
+  P[Profile: Minimum Access - Salesforce] --> U((Maya, Sales Rep EMEA))
+  G[Permission set group: Sales Rep] --> U
+  G --- PS1[PS: Opportunity Management]
+  G --- PS2[PS: Quote Builder]
+  G --- PS3[PS: Sales Reports Read]
+  X[PS: Data Export, temporary] --> U`} />
+
+## When to use what
+
+| Requirement | Use |
+| --- | --- |
+| Login hours, IP restrictions, default app, page layout assignment | Profile |
+| Object and field access for a job | Permission sets bundled in a permission set group |
+| One extra capability for a few people | Individual permission set |
+| Same group, but minus one permission | Muting permission set inside the group |
+| Temporary access | Permission set with an expiration date on the assignment |
+| Feature flags in code and flows (`FeatureManagement.checkPermission`) | Custom permission in a permission set |
+
+## When NOT to
+
+<Callout type="bug" title="Cloning a profile for every variation">
+"Sales Rep", "Sales Rep - Export", "Sales Rep UK", "Sales Rep UK - Export"... Each clone drifts. When a new field arrives, someone forgets two of them.
+</Callout>
+
+<Callout type="bug" title="System Administrator as a shortcut">
+Giving the admin profile to "unblock" a user gives them Modify All Data, View All Data and the ability to change security. Find the missing permission instead.
+</Callout>
+
+<Callout type="bug" title="Permission sets named after people">
+`PS - Priya access` can't be reasoned about when Priya leaves. Name them for capabilities or roles.
+</Callout>
+
+## Auditing access
+
+- **User Access Summary** (on the user record) shows where each permission comes from.
+- The **"View Summary"** of a permission set or group lists everything it grants.
+- Permission sets deploy predictably as metadata; profiles deploy partially, which is another reason to keep them minimal.
+
+## Interview questions
+
+<Reveal label="What's the difference between a profile and a permission set?">
+A user has exactly one profile, which sets baseline settings like login hours, default apps and layout assignments. Permission sets are additive, can be assigned in any number, and are where object, field and feature permissions should live.
+</Reveal>
+
+<Reveal label="What is a muting permission set?">
+A permission set inside a permission set group that removes specific permissions granted by the group's other permission sets, for that group only.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Three of 40 sales reps need to export reports for a quarterly audit, for two weeks only. What's the cleanest approach?"
+  choices={[
+    { label: "Assign a 'Report Export' permission set to the three, with an expiration date", verdict: "best", explanation: "Additive, targeted and removes itself when the audit ends." },
+    { label: "Clone the Sales Rep profile and add Export Reports", verdict: "wrong", explanation: "Creates a drifting profile and someone must remember to switch users back." },
+    { label: "Add Export Reports to the Sales Rep permission set group", verdict: "wrong", explanation: "Grants it to all 40 reps." },
+    { label: "Ask an admin to run the exports for them", verdict: "possible", explanation: "Avoids granting access, but makes the admin a bottleneck for two weeks." }
+  ]}
+/>

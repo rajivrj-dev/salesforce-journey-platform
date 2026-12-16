@@ -74,16 +74,19 @@ export const levels: Level[] = [
 
 export const modules: Module[] = [
   { slug: "crm-basics", level: "fundamentals", number: 1, title: "CRM Basics", summary: "Move a company's Leads and Opportunities from Excel into Salesforce." },
-  { slug: "data-model", level: "admin", number: 2, title: "Data Model", summary: "Design an ERD for Customers, Orders and Products, and fix broken relationships." },
-  { slug: "security", level: "admin", number: 3, title: "Security", summary: "\"I can't see this Account\": trace visibility from OWD to Apex managed sharing." },
-  { slug: "automation", level: "admin", number: 4, title: "Automation", summary: "Flows and approvals, plus the loops and duplicates they cause in production." },
-  { slug: "apex-fundamentals", level: "platform-developer-1", number: 6, title: "Apex Fundamentals", summary: "Types, collections, sharing keywords and governor limits, by fixing code that broke in a data load." },
-  { slug: "apex-oop", level: "platform-developer-1", number: 7, title: "Object-Oriented Apex", summary: "Classes, interfaces and abstract classes, by making GlobalMart's checkout support a second payment gateway." },
-  { slug: "soql-dml", level: "platform-developer-1", number: 8, title: "SOQL, SOSL and DML", summary: "Query across relationships, save data safely, and fix the queries that fail at scale." },
-  { slug: "triggers", level: "platform-developer-1", number: 9, title: "Apex Triggers", summary: "Replace three conflicting Order triggers with one bulk-safe, recursion-proof handler." },
-  { slug: "apex-testing", level: "platform-developer-1", number: 10, title: "Testing Apex", summary: "Unblock a release: factories, isolation, runAs and callout mocks." },
-  { slug: "lwc-fundamentals", level: "platform-developer-1", number: 11, title: "Lightning Web Components", summary: "Build an Order Summary card with wired data, actions and component events." },
-  { slug: "erp-payment-integration", level: "platform-developer-2", number: 5, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
+  { slug: "orgs-and-environments", level: "fundamentals", number: 2, title: "Orgs, Sandboxes and Deployments", summary: "Design GlobalMart's environment strategy after a sandbox refresh sent test orders to the real ERP." },
+  { slug: "data-model", level: "admin", number: 3, title: "Data Model", summary: "Design an ERD for Customers, Orders and Products, and fix broken relationships." },
+  { slug: "security", level: "admin", number: 4, title: "Security", summary: "\"I can't see this Account\": trace visibility from OWD to Apex managed sharing." },
+  { slug: "automation", level: "admin", number: 5, title: "Automation", summary: "Flows and approvals, plus the loops and duplicates they cause in production." },
+  { slug: "apex-fundamentals", level: "platform-developer-1", number: 8, title: "Apex Fundamentals", summary: "Types, collections, sharing keywords and governor limits, by fixing code that broke in a data load." },
+  { slug: "apex-oop", level: "platform-developer-1", number: 9, title: "Object-Oriented Apex", summary: "Classes, interfaces and abstract classes, by making GlobalMart's checkout support a second payment gateway." },
+  { slug: "soql-dml", level: "platform-developer-1", number: 10, title: "SOQL, SOSL and DML", summary: "Query across relationships, save data safely, and fix the queries that fail at scale." },
+  { slug: "triggers", level: "platform-developer-1", number: 11, title: "Apex Triggers", summary: "Replace three conflicting Order triggers with one bulk-safe, recursion-proof handler." },
+  { slug: "apex-testing", level: "platform-developer-1", number: 12, title: "Testing Apex", summary: "Unblock a release: factories, isolation, runAs and callout mocks." },
+  { slug: "lwc-fundamentals", level: "platform-developer-1", number: 13, title: "Lightning Web Components", summary: "Build an Order Summary card with wired data, actions and component events." },
+  { slug: "data-management", level: "admin", number: 6, title: "Data Management", summary: "Migrate 1.2 million customers without duplicates, using External Ids, upsert and duplicate rules." },
+  { slug: "reports-dashboards", level: "admin", number: 7, title: "Reports and Dashboards", summary: "Build the Monday-morning sales dashboard, and make sure each director sees only their region." },
+  { slug: "erp-payment-integration", level: "platform-developer-2", number: 14, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
 ];
 
 export const errors: ErrorEntry[] = [
@@ -127,6 +130,20 @@ export const scenarioSets: ScenarioSet[] = [
 
 /** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */
 export const deepDives: DeepDiveEntry[] = [
+  { slug: "multi-tenancy-and-metadata", title: "Multi-tenancy and the metadata-driven platform", summary: "The two design ideas behind governor limits, releases and deployments.", level: "fundamentals", module: "crm-basics", minutes: 8, tags: ["Platform", "Architecture"] },
+  { slug: "clicks-or-code", title: "Clicks or code?", summary: "When Flow and configuration win, when Apex wins, and how they work together.", level: "fundamentals", module: "crm-basics", minutes: 8, tags: ["Flow", "Apex", "Design"] },
+  { slug: "sandbox-strategy", title: "Sandbox strategy", summary: "Which sandbox for which job, and the post-refresh checklist that prevents incidents.", level: "fundamentals", module: "orgs-and-environments", minutes: 9, tags: ["DevOps", "Environments"] },
+  { slug: "deployment-options", title: "Change sets, DevOps Center or CI/CD?", summary: "How metadata moves to production, and how to choose for your team.", level: "fundamentals", module: "orgs-and-environments", minutes: 9, tags: ["DevOps", "Deployment"] },
+  { slug: "lookup-vs-master-detail", title: "Lookup or master-detail?", summary: "Ownership, sharing, deletes and roll-ups: the relationship choice you live with for years.", level: "admin", module: "data-model", minutes: 10, tags: ["Data Model", "Security"] },
+  { slug: "record-types-and-page-layouts", title: "Record types, page layouts and Dynamic Forms", summary: "One object, several processes, and why hiding a field is not security.", level: "admin", module: "data-model", minutes: 7, tags: ["Data Model", "UI"] },
+  { slug: "sharing-model-layers", title: "The sharing model, layer by layer", summary: "Walk any 'I can't see this record' ticket from OWD to Apex sharing.", level: "admin", module: "security", minutes: 10, tags: ["Security", "Sharing"] },
+  { slug: "profiles-vs-permission-sets", title: "Profiles, permission sets and groups", summary: "Why access lives in permission sets now, and how to design it cleanly.", level: "admin", module: "security", minutes: 7, tags: ["Security"] },
+  { slug: "flow-types-explained", title: "Which type of Flow?", summary: "Before save, after save, screen, scheduled, autolaunched and event-triggered, and when each fits.", level: "admin", module: "automation", minutes: 9, tags: ["Flow", "Automation"] },
+  { slug: "flow-bulkification-and-faults", title: "Bulk-safe flows and fault paths", summary: "Why flows fail on data loads, and how to handle errors like a developer.", level: "admin", module: "automation", minutes: 8, tags: ["Flow", "Automation", "Bulkification"] },
+  { slug: "data-import-tools", title: "Import Wizard, Data Loader or ETL?", summary: "Choose by volume, frequency and who runs it, and plan a safe load.", level: "admin", module: "data-management", minutes: 7, tags: ["Data", "Migration"] },
+  { slug: "duplicate-management", title: "Matching rules and duplicate rules", summary: "Catch duplicates without blocking integrations or losing inbound leads.", level: "admin", module: "data-management", minutes: 7, tags: ["Data", "Data Quality"] },
+  { slug: "custom-report-types", title: "Report types and joins", summary: "Why reports miss records, and how to answer 'with' and 'without' questions.", level: "admin", module: "reports-dashboards", minutes: 6, tags: ["Reporting"] },
+  { slug: "dashboard-running-user", title: "Dashboard running users", summary: "Specified user or dynamic: who sees what, and the most common reporting data leak.", level: "admin", module: "reports-dashboards", minutes: 6, tags: ["Reporting", "Security"] },
   {
     slug: "apex-oop-abstract-vs-interface",
     title: "Abstract class or interface in Apex?",

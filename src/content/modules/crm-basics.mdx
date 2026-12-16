@@ -22,6 +22,8 @@ Thousands of companies run on the same Salesforce infrastructure, the way tenant
 
 This is the reason **governor limits** exist. Because resources are shared, Salesforce caps what one transaction can use (queries, CPU time, records changed) so that one org cannot slow down its neighbours. You will meet these limits again in every level of this journey.
 
+<DeepDive slug="multi-tenancy-and-metadata" />
+
 ### The metadata-driven platform
 
 In Salesforce, almost everything you build is stored as **metadata**: data that describes your org. When you create a custom field, a page layout or a validation rule, you are not changing the database structure. You are adding a metadata record that tells the platform how to behave.
@@ -42,6 +44,8 @@ Model-View-Controller is a way of separating an application into three layers. S
 | Controller | Handles logic between the two | Flows, Apex classes and triggers |
 
 When something goes wrong, asking "which layer is this in?" is the first step of good debugging.
+
+<DeepDive slug="clicks-or-code" />
 
 ## Real project scenario
 

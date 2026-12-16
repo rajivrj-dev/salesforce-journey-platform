@@ -1,0 +1,83 @@
+## Why it exists
+
+"Who can see this record?" is the most common ticket an admin receives. Salesforce answers it with a **layered** model: start from the most restrictive baseline, then open access step by step. Once you can walk the layers in order, any visibility ticket takes minutes instead of hours.
+
+## Mental model
+
+Picture a building where the default is **every door locked** for that type of record (OWD). Each layer hands out more keys. **No layer takes a key away** (except restriction rules, below).
+
+<Mermaid caption="Record access is the sum of these layers, from most restrictive to most open" chart={`flowchart TB
+  OWD[1. Organization-Wide Defaults: baseline for each object] --> RH[2. Role hierarchy: managers inherit their team's access]
+  RH --> SR[3. Sharing rules: owner-based or criteria-based, to roles and groups]
+  SR --> TM[4. Teams: Account, Opportunity and Case teams]
+  TM --> MS[5. Manual sharing: the Share button on one record]
+  MS --> AS[6. Apex managed sharing: code creates share records]
+  AS --> R((User's record access))
+  RR[Restriction rules: filter what users with access actually see] -.-> R`} />
+
+Separately, **object and field permissions** (profiles and permission sets) decide whether the user can do anything with that **type** of record at all. Both must allow access.
+
+## Walking a ticket
+
+*"Agent B can't see the Harbor Foods Account."*
+
+1. **Object permission:** does Agent B have Read on Account? (Permission sets, profile.)
+2. **OWD:** if Account is Public Read Only, everyone can see it, so the issue is elsewhere (maybe a restriction rule or field-level). If Private, continue.
+3. **Ownership and role hierarchy:** is Agent B the owner, or above the owner in the role hierarchy?
+4. **Sharing rules:** does any rule share this Account with Agent B's role, group or territory?
+5. **Teams and manual shares:** is Agent B on the Account Team or manually shared?
+6. **Apex sharing:** does code create `AccountShare` records for this case?
+
+The **Sharing** button's "Expand list" and the **Sharing Hierarchy** view show who has access and why.
+
+## When to use each layer
+
+| Need | Layer |
+| --- | --- |
+| Set the default for everyone | OWD, as restrictive as the most restricted user needs |
+| Managers see their team's records | Role hierarchy ("Grant Access Using Hierarchies") |
+| Region EMEA support sees EMEA Accounts | Criteria-based sharing rule |
+| A deal team collaborates on one Opportunity | Opportunity Teams |
+| One-off exception | Manual share |
+| Access based on a lookup, like "the Project Lead" | Apex managed sharing |
+| Hide some records from users who would otherwise see them (e.g. in list views and reports) | Restriction rules |
+
+## When NOT to
+
+<Callout type="bug" title="Opening OWD to fix one ticket">
+Setting Account to Public Read/Write so one agent can see one record exposes every Account to every user. Find the missing layer instead.
+</Callout>
+
+<Callout type="bug" title="Roles mirroring the HR org chart in full detail">
+Roles exist for **data access**, not for printing org charts. Hundreds of roles make sharing recalculation slow. Keep the hierarchy as flat as access needs allow.
+</Callout>
+
+<Callout type="bug" title="Manual sharing as a process">
+Manual shares are removed when the owner changes, and nobody can audit them easily. If the same kind of share happens every week, it's a sharing rule or team.
+</Callout>
+
+## Interview questions
+
+<Reveal label="Can a sharing rule restrict access below the OWD?">
+No. Sharing rules only grant additional access. To limit what users see among records they could access, use restriction rules (or set a more restrictive OWD and open up).
+</Reveal>
+
+<Reveal label="What two things must be true for a user to edit a record?">
+They need Edit permission on the object (profile or permission set) and Read/Write access to the specific record (through the sharing layers).
+</Reveal>
+
+<Reveal label="How do you choose the OWD for an object?">
+Find the user who should see the fewest records of that object and set the OWD for them; then open access for others with the role hierarchy, sharing rules and teams.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Account OWD is Private. Support agents in EMEA need read access to all Accounts where Region = EMEA. What do you build?"
+  choices={[
+    { label: "A criteria-based sharing rule: Region equals EMEA, shared Read Only with the EMEA Support role", verdict: "best", explanation: "Grants exactly the access needed, automatically, for current and future Accounts." },
+    { label: "Change OWD to Public Read Only", verdict: "wrong", explanation: "Gives every user access to every region's Accounts." },
+    { label: "Make the agents' role higher than the sales reps", verdict: "wrong", explanation: "Distorts the hierarchy and still doesn't target Region." },
+    { label: "Manually share each Account", verdict: "wrong", explanation: "Doesn't scale and misses new Accounts." }
+  ]}
+/>

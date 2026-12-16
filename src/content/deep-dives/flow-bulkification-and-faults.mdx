@@ -1,0 +1,74 @@
+## Why it exists
+
+Flows feel like they work on one record: you design them looking at "the record". But when a data load or integration saves 200 records at once, the flow runs for all 200 **in the same transaction**, sharing the same governor limits as Apex. A flow that's fine in manual testing can fail on the first data load, and when it fails, the whole save is rolled back.
+
+## Mental model
+
+Flow runs many interviews (one per record) **side by side**, and at each data element it **batches** what they all asked for into one operation. That only works if every interview reaches the same element at the same time, which loops and different paths can break.
+
+<Mermaid caption="200 records saved together: one Get Records for all, unless you put it inside a loop" chart={`flowchart LR
+  subgraph Good[Bulk-friendly]
+    G1[200 interviews] --> G2[Get Records: 1 query for all] --> G3[Assignment] --> G4[Update Records: 1 DML for all]
+  end
+  subgraph Bad[Not bulk-friendly]
+    B1[1 interview] --> B2[Loop over 50 Order Lines] --> B3[Get Records inside loop: 50 queries] --> B4[Update inside loop: 50 DML]
+  end`} />
+
+## Rules for bulk-safe flows
+
+1. **No Get, Create, Update or Delete elements inside loops.** Build a collection inside the loop with Assignment, then do one Create or Update after it.
+2. **Use entry conditions** so the flow only runs when relevant fields change.
+3. **Prefer before-save** for same-record updates.
+4. **Use collection filters and the Transform element** instead of loops where possible.
+5. **Test with 200 records**: Data Loader or a quick Apex script in a sandbox.
+
+## Fault handling
+
+Every Get, Create, Update, Delete, Action and Subflow element can fail (validation rule, locked row, missing permission, callout error). Without a fault path:
+
+- In a record-triggered flow, the user's save fails with an "unhandled fault" error and the admin gets an email.
+- In a screen flow, the user sees a technical error page.
+
+A good fault path:
+
+<Flow caption="A reusable fault handler" steps={["Element fails", "Fault connector", "Create Error_Log__c: flow name, record Id, $Flow.FaultMessage", "Screen: friendly message (screen flows only)", "End, or roll back if needed"]} />
+
+Make it a **subflow** so every flow logs errors the same way. Admins can then report on failures instead of reading emails.
+
+## When NOT to catch everything
+
+<Callout type="bug" title="Swallowing errors in record-triggered flows">
+If a fault path logs the error and **ends normally**, the user's save succeeds even though, say, the related Invoice wasn't created. Sometimes that's right (a non-critical notification). For critical work, use a **Custom Error** element to block the save with a clear message instead.
+</Callout>
+
+<Callout type="bug" title="Callouts without an asynchronous path">
+Calling an external system from a synchronous record-triggered flow is blocked or slows every save. Run integrations on the asynchronous path, which has its own transaction and its own fault handling.
+</Callout>
+
+## Debugging a flow
+
+- **Debug** in Flow Builder, with "Run as another user" and rollback mode.
+- **Debug logs** with the Workflow category at FINER show every flow element.
+- **Flow error emails** contain the interview's path: read them top to bottom to see which element failed and with what values.
+
+## Interview questions
+
+<Reveal label="Why shouldn't you put Get Records inside a loop?">
+Each iteration runs a separate query, so a loop over 101 items exceeds the 100 SOQL query limit in a synchronous transaction, and the limit is shared with everything else in the save.
+</Reveal>
+
+<Reveal label="How do you show a validation-style error from a record-triggered flow?">
+Use the Custom Error element (available in record-triggered flows), which blocks the save and shows a message on the record or a field, like a validation rule.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="A flow loops over an Order's lines and updates each line's Status with an Update Records element inside the loop. A 300-line order fails. What's the fix?"
+  choices={[
+    { label: "Inside the loop, set Status with an Assignment and add the line to a collection; after the loop, one Update Records on the collection", verdict: "best", explanation: "One DML instead of 300, the standard bulk pattern in Flow." },
+    { label: "Add a fault path", verdict: "wrong", explanation: "It would catch the failure, but the lines still wouldn't update." },
+    { label: "Make the flow asynchronous", verdict: "possible", explanation: "Async limits are higher for some things, but the DML-statement limit is the same. Fix the design." },
+    { label: "Split orders so none has more than 150 lines", verdict: "wrong", explanation: "Changing the business to suit a flow design is backwards." }
+  ]}
+/>
