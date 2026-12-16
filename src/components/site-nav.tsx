@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useProgress } from "@/components/progress-provider";
 
 const nav = [
   { href: "/journey", label: "My journey" },
   { href: "/path", label: "Courses" },
+  { href: "/exams", label: "Exams" },
   { href: "/errors", label: "Error Encyclopedia" },
   { href: "/war-rooms", label: "War Rooms" },
   { href: "/scenarios", label: "Scenarios" },
@@ -15,6 +17,9 @@ const nav = [
 
 export function SiteNav() {
   const path = usePathname();
+  const p = useProgress();
+  // Signed-out visitors only see the landing page, so there is nothing to navigate to.
+  if (!p.signedIn && p.authConfig?.enabled !== false) return null;
   return (
     <nav className="order-last flex w-full gap-1 overflow-x-auto text-sm md:order-none md:w-auto">
       {nav.map((n) => {

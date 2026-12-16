@@ -1,17 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useProgress } from "@/components/progress-provider";
 
 const input =
   "w-full rounded-md border border-ink-200 bg-white px-3 py-2 text-sm dark:border-ink-200 dark:bg-ink-50";
 
-export default function LoginForm() {
+/** Only same-site paths, so ?next= can't send people to another site. */
+function safeNext(v: string | null) {
+  return v && v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : "/";
+}
+
+export default function LoginForm({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
   const router = useRouter();
+  const next = safeNext(useSearchParams().get("next"));
   const { authConfig, signedIn, user } = useProgress();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [mode, setMode] = useState<"in" | "up">(initialMode);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +57,10 @@ export default function LoginForm() {
         : await authClient.signIn.email({ email, password });
     setBusy(false);
     if (res.error) setError(res.error.message ?? "Something went wrong. Try again.");
-    else router.push("/profile");
+    else {
+      router.push(next);
+      router.refresh();
+    }
   }
 
   return (
@@ -61,7 +70,7 @@ export default function LoginForm() {
           {authConfig.providers.map((p) => (
             <button
               key={p}
-              onClick={() => authClient.signIn.social({ provider: p, callbackURL: "/profile" })}
+              onClick={() => authClient.signIn.social({ provider: p, callbackURL: next })}
               className="w-full rounded-md border border-ink-200 px-4 py-2 text-sm font-medium hover:bg-ink-50 dark:border-ink-200 dark:hover:bg-ink-50"
             >
               Continue with {p === "google" ? "Google" : "GitHub"}
