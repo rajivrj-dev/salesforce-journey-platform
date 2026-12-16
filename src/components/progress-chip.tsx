@@ -6,6 +6,7 @@ import { useProgress } from "@/lib/progress";
 /** Header chip: current rank and progress to the next one. */
 export function ProgressChip() {
   const p = useProgress();
+  if (!p.signedIn && p.authConfig?.enabled !== false) return null;
   return (
     <Link
       href="/journey"
