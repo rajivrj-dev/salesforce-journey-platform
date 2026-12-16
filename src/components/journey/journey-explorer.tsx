@@ -148,7 +148,7 @@ export default function JourneyExplorer({ levels }: { levels: JourneyLevel[] }) 
 }
 
 function LevelPanel({ level, onBack }: { level: JourneyLevel; onBack: () => void }) {
-  const doneIds = Object.keys(useProgress().done);
+  const doneIds = useProgress().done;
   const open = level.status === "available";
   return (
     <div className="animate-[panel-in_250ms_ease-out]" aria-live="polite">

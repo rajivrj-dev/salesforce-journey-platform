@@ -4,6 +4,8 @@ import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import { ProgressChip } from "@/components/progress-chip";
 import { SiteNav } from "@/components/site-nav";
 import "./globals.css";
+import { ProgressProvider } from "@/components/progress-provider";
+import UserMenu from "@/components/user-menu";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -19,8 +21,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
+        <ProgressProvider>
         <header data-chrome className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-6 py-3">
             <Link href="/" className="flex items-center gap-2.5">
               <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden>
                 <rect width="32" height="32" rx="9" fill="#1b41b8" />
@@ -33,13 +36,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
             </Link>
             <SiteNav />
-            <ProgressChip />
+            <div className="flex items-center gap-3">
+              <ProgressChip />
+              <UserMenu />
+            </div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
         <footer data-chrome className="border-t border-ink-100 bg-white py-8 text-center text-xs text-ink-500">
           Independent learning resource. Not affiliated with or endorsed by Salesforce, Inc.
         </footer>
+        </ProgressProvider>
       </body>
     </html>
   );

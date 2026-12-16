@@ -10,6 +10,7 @@ const nav = [
   { href: "/war-rooms", label: "War Rooms" },
   { href: "/scenarios", label: "Scenarios" },
   { href: "/decisions", label: "Decisions" },
+  { href: "/leaderboard", label: "Leaderboard" },
 ];
 
 export function SiteNav() {
@@ -22,7 +23,7 @@ export function SiteNav() {
           <Link
             key={n.href}
             href={n.href}
-            className={`whitespace-nowrap rounded-full px-3 py-1.5 transition ${
+            className={`whitespace-nowrap rounded-full px-3 py-1.5 lg:px-2.5 transition ${
               active ? "bg-brand-50 font-medium text-brand-700" : "text-ink-500 hover:bg-ink-50 hover:text-ink-900"
             }`}
           >

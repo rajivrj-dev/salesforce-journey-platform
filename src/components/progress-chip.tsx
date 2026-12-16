@@ -17,11 +17,16 @@ export function ProgressChip() {
       </span>
       <span className="hidden flex-col leading-tight sm:flex">
         <span className="text-xs font-semibold text-ink-900">{p.rank.name}</span>
-        <span className="mt-0.5 h-1 w-24 overflow-hidden rounded-full bg-ink-100">
+        <span className="mt-0.5 h-1 w-16 overflow-hidden rounded-full bg-ink-100">
           <span className="block h-full rounded-full bg-brand-600 transition-[width] duration-700" style={{ width: `${Math.round(p.toNext * 100)}%` }} />
         </span>
       </span>
       <span className="text-xs font-semibold tabular-nums text-brand-700">{p.xp} XP</span>
+      {p.position && (
+        <span className="text-xs font-semibold tabular-nums text-gold-600" title={`#${p.position} of ${p.learners} learners globally`}>
+          #{p.position}
+        </span>
+      )}
     </Link>
   );
 }
