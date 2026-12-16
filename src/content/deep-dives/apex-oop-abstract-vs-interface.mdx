@@ -1,0 +1,19 @@
+## Why it exists
+
+Both let you write code against a *shape* instead of a concrete class. An **interface** says *what* a class can do. An **abstract class** says what it can do *and* shares some of *how*.
+
+<Compare
+  left={{ title: "Interface", points: ["A contract: method signatures only", "A class can implement many", "No shared state or code"], verdict: "Use for capabilities that unrelated classes share" }}
+  right={{ title: "Abstract class", points: ["Partial implementation plus abstract methods", "A class can extend only one", "Shares fields and helper methods"], verdict: "Use for a family of classes with common behaviour" }}
+/>
+
+## How to choose
+
+<Mermaid caption="Choosing between interface and abstract class" chart={`flowchart TD
+  A[Several classes need the same method names] --> B{Do they share real code or state?}
+  B -- No --> C[Interface]
+  B -- Yes --> D{Is it an is-a family?}
+  D -- Yes --> E[Abstract class]
+  D -- No --> F[Interface plus a helper class]`} />
+
+_Full deep dive coming soon: code walkthrough, when not to use either, common mistakes and interview questions._
