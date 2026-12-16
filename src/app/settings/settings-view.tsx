@@ -134,23 +134,25 @@ function PasswordForm() {
 function SignOutCard() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <Card title="Log out" blurb="Your progress stays saved to your account.">
       <button
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          try {
-            await authClient.signOut();
-          } finally {
-            router.push("/");
-            router.refresh();
-          }
+          setFailed(false);
+          const ok = await authClient.signOut().then((r) => !r.error, () => false);
+          setBusy(false);
+          if (!ok) return setFailed(true);
+          router.push("/");
+          router.refresh();
         }}
         className="rounded-md border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
       >
         {busy ? "Logging out…" : "Log out"}
       </button>
+      {failed && <p role="alert" className="mt-2 text-sm text-red-600">Couldn&apos;t log out. Check your connection and try again.</p>}
     </Card>
   );
 }

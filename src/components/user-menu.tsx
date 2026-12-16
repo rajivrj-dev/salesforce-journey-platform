@@ -29,6 +29,7 @@ function AccountMenu() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -62,14 +63,14 @@ function AccountMenu() {
 
   async function signOut() {
     setSigningOut(true);
-    try {
-      await authClient.signOut();
-    } finally {
-      setOpen(false);
-      setSigningOut(false);
-      router.push("/");
-      router.refresh();
-    }
+    setSignOutError(false);
+    // better-auth reports failures as { error } (and throws only on network errors): only leave once it really worked.
+    const ok = await authClient.signOut().then((r) => !r.error, () => false);
+    setSigningOut(false);
+    if (!ok) return setSignOutError(true);
+    setOpen(false);
+    router.push("/");
+    router.refresh();
   }
 
   const name = p.user?.name ?? "Learner";
@@ -152,7 +153,7 @@ function AccountMenu() {
             )}
           </div>
 
-          <nav className="p-2" aria-label="Account">
+          <nav className="p-2" aria-label="Account" onClick={() => setOpen(false)}>
             <Link href="/profile" className={item}>
               <Icon d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" />
               Profile and badges
@@ -180,6 +181,11 @@ function AccountMenu() {
               <Icon d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
               {signingOut ? "Signing out…" : "Log out"}
             </button>
+            {signOutError && (
+              <p role="alert" className="px-3 pb-1 text-xs text-red-600">
+                Couldn&apos;t log out. Check your connection and try again.
+              </p>
+            )}
           </div>
         </div>
       )}
