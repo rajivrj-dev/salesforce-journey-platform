@@ -1,0 +1,86 @@
+## Why it exists
+
+Internal sharing models assume employees: roles, managers, teams. External users are different. There may be millions of them, they belong to customer and partner Accounts, and some aren't logged in at all. Salesforce gives external users a separate set of sharing tools so you can expose exactly the right records without slowing down the org or leaking data to the internet.
+
+## Mental model
+
+<Mermaid caption="How an external user gets access to a record" chart={`flowchart TD
+  U[External user] --> L{Licence}
+  L -->|Customer Community, high volume| SS[Sharing sets: match user's Account or Contact to the record]
+  L -->|Customer Community Plus or Partner| RO[Partner/customer roles under the Account owner + sharing rules]
+  SS --> EOWD[Starting point: External OWD]
+  RO --> EOWD
+  G[Guest visitor, not logged in] --> GSR[Guest user sharing rules only, read-only]
+  EOWD --> R((Record access))
+  GSR --> R`} />
+
+## The building blocks
+
+| Tool | For | Example |
+| --- | --- | --- |
+| **External OWD** | Baseline for all external users per object | Case external OWD = Private, internal = Public Read Only |
+| **Sharing sets** | High-volume licence users | Access Orders where `Order.Account = User.Contact.Account` |
+| **Share groups** | Let internal users see records owned by high-volume users | Support team sees cases created by customers |
+| **External roles** (up to 3 per Account) | Plus and Partner licences | Partner Executive sees records of Partner Users below them |
+| **Sharing rules** | Plus and Partner | Share all "EMEA" Opportunities with partner roles in EMEA |
+| **Guest user sharing rules** | Unauthenticated visitors | Read-only access to Store records where Public = true |
+
+## Why high-volume users have no roles
+
+Roles make sharing recalculation expensive. With hundreds of thousands of customers, role-based sharing would be unmanageably slow, so high-volume licences use **sharing sets**, which are evaluated without storing share rows per record.
+
+## Guest user security rules
+
+- Guest users **can't own records** created through the site; records are reassigned to a default owner.
+- Guest record access only through **guest user sharing rules**, read-only.
+- Guest users can't be given Edit or Delete on objects' records through sharing; design submissions as creates via controlled Apex or flows.
+- Every `@AuraEnabled` method in a class the guest profile can access is callable by **anyone** who knows the endpoint.
+
+```apex
+// A safe guest-facing method: with sharing, narrow query, no user-controlled fields
+public with sharing class StoreLocatorController {
+    @AuraEnabled(cacheable=true)
+    public static List<Store__c> storesNear(String postcodePrefix) {
+        String safe = String.escapeSingleQuotes(postcodePrefix).left(4) + '%';
+        return [
+            SELECT Name, Address__c, Opening_Hours__c
+            FROM Store__c
+            WHERE Public__c = true AND Postcode__c LIKE :safe
+            WITH USER_MODE
+            LIMIT 20
+        ];
+    }
+}
+```
+
+## When NOT to
+
+<Callout type="bug" title="Plus licences for everyone 'to be safe'">
+Customer Community Plus costs more and creates role overhead. If customers only need their own Account's data, Customer Community with sharing sets is enough.
+</Callout>
+
+<Callout type="bug" title="without sharing for guest pages">
+It's tempting when guest access "doesn't work". It turns a page into an open data API. Grant precise guest sharing rules instead.
+</Callout>
+
+## Interview questions
+
+<Reveal label="How do high-volume external users get record access?">
+Through sharing sets that grant access to records related to the user's Account or Contact, because high-volume licences don't have roles.
+</Reveal>
+
+<Reveal label="What can guest users access by default?">
+Nothing beyond what guest user sharing rules grant (read-only), plus whatever object and field permissions the guest profile has. They can't own records.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="200,000 GlobalMart customers must see only their own Orders on the site. Which design?"
+  choices={[
+    { label: "Customer Community licence, External OWD Private, sharing set on Order by Contact or Account", verdict: "best", explanation: "Scales to hundreds of thousands of users without role-based sharing costs." },
+    { label: "Customer Community Plus with a role per customer", verdict: "wrong", explanation: "200,000 roles would make sharing recalculation unmanageable, and costs more." },
+    { label: "External OWD Public Read Only", verdict: "wrong", explanation: "Every customer would see every order." },
+    { label: "A without sharing Apex class filtering by user", verdict: "possible", explanation: "Can work, but one bug exposes all orders. Platform sharing is safer." }
+  ]}
+/>

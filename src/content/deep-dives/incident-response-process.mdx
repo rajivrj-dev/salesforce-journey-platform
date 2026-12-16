@@ -1,0 +1,88 @@
+## Why it exists
+
+In a real incident, the technical fix is often the easy part. What goes wrong is everything around it: three people fixing the same thing, nobody telling the business, a "quick fix" in production that makes it worse, evidence deleted before anyone looked. A simple, practised **incident process** keeps people calm and the damage small.
+
+## Mental model
+
+Think of a hospital emergency room: **stabilise the patient first, diagnose second, treat third, and write it up afterwards**. Never perform surgery to find out what's wrong while the patient is bleeding.
+
+<Mermaid caption="Roles and flow in a Sev 1 incident" chart={`sequenceDiagram
+  participant SD as Service desk
+  participant IC as Incident commander
+  participant TL as Tech lead
+  participant BIZ as Business owner
+  SD->>IC: 30 tickets: can't submit orders
+  IC->>IC: declare Sev 1, open channel, start timeline
+  IC->>TL: investigate, mitigation options in 15 min
+  IC->>BIZ: impact statement, next update 09:15
+  TL->>IC: option: switch off OrderTrigger stock handler via metadata
+  IC->>BIZ: approve mitigation (stock updated manually today)
+  TL->>TL: apply switch, verify orders submit
+  IC->>BIZ: mitigated 09:05, root-cause fix tonight
+  TL->>IC: fix deployed 19:30, switch back on
+  IC->>IC: schedule post-incident review`} />
+
+## Roles
+
+- **Incident commander**: runs the incident, decides, communicates. Doesn't debug.
+- **Tech lead(s)**: investigate and propose mitigations and fixes.
+- **Communications**: updates the business and users at fixed intervals.
+- **Scribe** (often the commander in small teams): timestamps every action and finding.
+
+## Mitigation options in Salesforce
+
+| Option | Speed | Risk |
+| --- | --- | --- |
+| Switch off a handler or flow via custom metadata or a feature flag | Minutes | Business logic skipped while off |
+| Deactivate a flow version / activate the previous one | Minutes | Same as above |
+| Roll back a deployment (redeploy previous version from Git) | 30 to 90 minutes | Other changes in the release are rolled back too |
+| Pause an integration (disable a scheduled job, mark credential inactive) | Minutes | Backlog builds up; must be replayed |
+| Workaround for users (manual step, different screen) | Immediate | Error-prone, needs communication |
+
+Design features with an **off switch** so the first row is always available.
+
+## The post-incident review
+
+Blameless, within a few days, one page:
+
+1. **Timeline**: detection, decisions, mitigation, resolution, with times.
+2. **Impact**: users, orders, revenue, customers affected.
+3. **Root cause and contributing factors**: "query in a loop" plus "no bulk test" plus "release on Saturday without monitoring".
+4. **What went well** and **what didn't**.
+5. **Actions** with owners and dates: a test with 200 records, a pipeline gate for Code Analyzer, alerting on SOQL limit exceptions.
+
+## When NOT to
+
+<Callout type="bug" title="Fixing forward in production under pressure">
+Editing Apex or flows directly in production (where possible) without tests or review often creates a second incident. Mitigate with a switch, then deploy a tested fix.
+</Callout>
+
+<Callout type="bug" title="Blame">
+"Ravi deployed the bad code" ends learning. The real causes are missing tests, missing review gates and missing alerts. Fix the system.
+</Callout>
+
+<Callout type="bug" title="Deleting evidence">
+Purging failed records or resubmitting events before capturing logs and samples makes root cause analysis guesswork. Export first.
+</Callout>
+
+## Interview questions
+
+<Reveal label="What do you do first in a Sev 1 incident?">
+Establish impact and scope, assign an incident commander, start communication, and mitigate to stop the damage. Root cause comes after the business is stable.
+</Reveal>
+
+<Reveal label="What makes a post-incident review useful?">
+It's blameless, has an accurate timeline, identifies root cause and contributing factors, and ends with specific, owned actions that prevent recurrence.
+</Reveal>
+
+## Quick check
+
+<ChoiceQuiz
+  question="Customers are being charged twice right now. The cause is unknown. What's the best first action?"
+  choices={[
+    { label: "Pause the payment capture integration (switch or credential), then investigate", verdict: "best", explanation: "Stops new double charges immediately. Investigation and refunds follow." },
+    { label: "Read the code until you find the bug", verdict: "wrong", explanation: "Customers keep being charged while you read." },
+    { label: "Refund all of today's payments", verdict: "wrong", explanation: "Refunds legitimate payments too, and doesn't stop new duplicates." },
+    { label: "Email the payment provider and wait", verdict: "possible", explanation: "You'll need them, but only after you stop the damage on your side." }
+  ]}
+/>
