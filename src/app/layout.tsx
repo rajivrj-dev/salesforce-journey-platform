@@ -23,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <ProgressProvider>
         <header data-chrome className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-6 py-3">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3">
             <Link href="/" className="flex items-center gap-2.5">
               <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden>
                 <rect width="32" height="32" rx="9" fill="#1b41b8" />
