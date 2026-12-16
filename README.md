@@ -49,6 +49,6 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 | --- | --- | --- |
 | `DATABASE_URL` | yes | Added for you by the Neon integration. Use the pooled connection string. |
 | `BETTER_AUTH_SECRET` | yes | 32+ random characters, e.g. `openssl rand -base64 32`. |
-| `BETTER_AUTH_URL` | no | Defaults to `https://salesforce-journey-platform.vercel.app`. |
+| `BETTER_AUTH_URL` | no | Defaults to the Vercel production domain. Sign-in also works on every Vercel alias/preview of the project; add other custom domains to `AUTH_ALLOWED_HOSTS` (comma separated). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables "Continue with Google". Redirect URI: `<site>/api/auth/callback/google`. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | no | Enables "Continue with GitHub". Callback: `<site>/api/auth/callback/github`. |

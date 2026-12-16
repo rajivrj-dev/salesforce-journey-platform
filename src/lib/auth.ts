@@ -7,22 +7,41 @@ import { getDb, isDbConfigured, schema } from "@/db";
 
 const cleanName = (name: string) => name.trim().slice(0, 40) || "Learner";
 
+const hostOf = (url?: string) => url?.trim().replace(/^https?:\/\//, "").split(/[/?#]/)[0] || null;
+
+/**
+ * Hosts sign-in may run on. Covers the production domain and every Vercel alias
+ * and preview of this deployment automatically (from Vercel's system env vars),
+ * our known domains, and any custom domain listed in AUTH_ALLOWED_HOSTS
+ * (comma separated, e.g. "learn.example.com,www.example.com").
+ */
+function allowedHosts() {
+  const hosts = [
+    // Exact hosts only: a wildcard like "sfjourney*.vercel.app" would also trust other people's Vercel projects.
+    // Previews and aliases of this deployment come from Vercel's env vars below.
+    "sfjourney.vercel.app",
+    "salesforce-journey-platform.vercel.app",
+    "localhost:3000",
+    hostOf(process.env.BETTER_AUTH_URL),
+    hostOf(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+    hostOf(process.env.VERCEL_URL),
+    hostOf(process.env.VERCEL_BRANCH_URL),
+    ...(process.env.AUTH_ALLOWED_HOSTS?.split(",").map(hostOf) ?? []),
+  ];
+  return [...new Set(hosts.filter((h): h is string => Boolean(h)))];
+}
+
+function fallbackURL() {
+  if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL;
+  const prod = hostOf(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  return prod ? `https://${prod}` : "https://sfjourney.vercel.app";
+}
+
 function createAuth() {
   const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = process.env;
   return betterAuth({
     secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: {
-      // Production, this deployment's own Vercel URLs (previews), and local dev. Exact hosts only:
-      // a wildcard like "salesforce-journey-platform*.vercel.app" would also trust other people's Vercel projects.
-      allowedHosts: [
-        "sfjourney.vercel.app",
-        "salesforce-journey-platform.vercel.app",
-        "localhost:3000",
-        ...[process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter((h): h is string => Boolean(h)),
-        ...(process.env.AUTH_ALLOWED_HOSTS?.split(",") ?? []),
-      ],
-      fallback: process.env.BETTER_AUTH_URL ?? "https://salesforce-journey-platform.vercel.app",
-    },
+    baseURL: { allowedHosts: allowedHosts(), fallback: fallbackURL() },
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
     databaseHooks: {
