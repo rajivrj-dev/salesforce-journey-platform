@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { DiscussionPanel } from "@/components/discussions/discussion-panel";
 import { RichText } from "@/components/exams/rich-text";
 import { Evidence } from "@/components/labs/evidence";
 import { LabReveal } from "@/components/labs/reveal";
@@ -103,10 +104,23 @@ async function Decision({ slug, prompt, options }: { slug: string; prompt: strin
       </Notice>
     );
   const attempt = await getLabAttempt(userId, slug);
-  if (!attempt) return <LabSubmitForm slug={slug} prompt={prompt} options={options} reasoningMax={REASONING_MAX} />;
+  // The panel checks access itself: before submitting it shows only a count and a lock.
+  const discussion = <DiscussionPanel discussionRef={`lab:${slug}`} options={options} lockedHint="Submit your diagnosis above to join it." />;
+  if (!attempt)
+    return (
+      <>
+        <LabSubmitForm slug={slug} prompt={prompt} options={options} reasoningMax={REASONING_MAX} />
+        {discussion}
+      </>
+    );
   const lab = getLab(slug)!;
   const counts = await labChoiceCounts(slug, lab.body.options.length);
-  return <LabReveal body={lab.body} attempt={attempt} counts={counts} />;
+  return (
+    <>
+      <LabReveal body={lab.body} attempt={attempt} counts={counts} />
+      {discussion}
+    </>
+  );
 }
 
 function Notice({ children }: { children: React.ReactNode }) {

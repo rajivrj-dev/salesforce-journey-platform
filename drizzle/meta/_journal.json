@@ -29,6 +29,13 @@
       "when": 1797436993289,
       "tag": "0003_labs",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797437596610,
+      "tag": "0004_discussions",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { isAdmin } from "@/lib/admin";
+import { canJoinDiscussion } from "@/lib/discussion-access";
+import { parseRef } from "@/lib/discussion-rules";
 import {
   checkBody,
   checkComment,
@@ -30,7 +32,7 @@ import {
 const { post, answer, comment, vote, repEvent, report, user } = schema;
 
 type Db = ReturnType<typeof getDb>;
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** A refusal with the HTTP status the API should answer with. */
 export class CommunityError extends Error {
@@ -42,11 +44,11 @@ export class CommunityError extends Error {
   }
 }
 
-const fail = (status: number, message: string): never => {
+export const fail = (status: number, message: string): never => {
   throw new CommunityError(status, message);
 };
 
-const newId = () => randomBytes(9).toString("base64url");
+export const newId = () => randomBytes(9).toString("base64url");
 const dayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
@@ -60,7 +62,7 @@ export async function memberPoints(userId: string, db: Db | Tx = getDb()) {
   return r?.points ?? 0;
 }
 
-async function pointsByUser(ids: string[]) {
+export async function pointsByUser(ids: string[]) {
   const map = new Map<string, number>();
   if (!ids.length) return map;
   const rows = await getDb()
@@ -72,7 +74,7 @@ async function pointsByUser(ids: string[]) {
   return map;
 }
 
-async function award(tx: Tx, userId: string, reason: RepReason, refId: string, points: number, actorId = "") {
+export async function award(tx: Tx, userId: string, reason: RepReason, refId: string, points: number, actorId = "") {
   await tx.insert(repEvent).values({ userId, reason, refId, actorId, points }).onConflictDoNothing();
 }
 
@@ -90,7 +92,7 @@ async function votePointsLeft(tx: Tx, userId: string) {
     .where(
       and(
         eq(repEvent.userId, userId),
-        inArray(repEvent.reason, ["question_upvoted", "answer_upvoted"]),
+        inArray(repEvent.reason, ["question_upvoted", "answer_upvoted", "explanation_upvoted"]),
         gte(repEvent.createdAt, startOfDay),
       ),
     );
@@ -100,9 +102,9 @@ async function votePointsLeft(tx: Tx, userId: string) {
 /* ---------- Limits ---------- */
 
 /** Serialises one member's writes of one kind so two quick requests can't both slip under a limit. */
-const lock = (tx: Tx, key: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+export const lock = (tx: Tx, key: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
 
-async function underDailyLimit(tx: Tx, userId: string, kind: keyof typeof DAILY_LIMITS) {
+export async function underDailyLimit(tx: Tx, userId: string, kind: keyof typeof DAILY_LIMITS) {
   await lock(tx, `community:${kind}:${userId}`);
   const since = dayAgo();
   const count = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
@@ -120,13 +122,13 @@ async function underDailyLimit(tx: Tx, userId: string, kind: keyof typeof DAILY_
   if (used >= DAILY_LIMITS[kind]) fail(429, `You've reached today's limit of ${DAILY_LIMITS[kind]}. Try again tomorrow.`);
 }
 
-async function checkLinks(tx: Tx, userId: string, text: string) {
+export async function checkLinks(tx: Tx, userId: string, text: string) {
   if (countLinks(text) <= NEW_MEMBER_MAX_LINKS) return;
   if ((await memberPoints(userId, tx)) < LINKS_MIN_POINTS)
     fail(400, `New members can include up to ${NEW_MEMBER_MAX_LINKS} links. Earn ${LINKS_MIN_POINTS} points to post more.`);
 }
 
-const must = (c: { ok: true } | { ok: false; message: string }) => {
+export const must = (c: { ok: true } | { ok: false; message: string }) => {
   if (!c.ok) fail(400, c.message);
 };
 
@@ -169,10 +171,24 @@ async function loadPost(tx: Db | Tx, id: string) {
   return p ?? fail(404, "That post no longer exists.");
 }
 
+/**
+ * Discussions open only after the member submits their own attempt, so their explanations
+ * are refused by id, as if they didn't exist, to anyone who hasn't. Their post-level actions
+ * (edit, vote, comment, answer) go through the lab or war room page instead.
+ */
+async function requireDiscussionAccess(tx: Db | Tx, userId: string, p: typeof post.$inferSelect) {
+  if (!(await canJoinDiscussion(userId, p.ref, tx))) fail(404, "That post no longer exists.");
+}
+
+const notForDiscussions = (p: typeof post.$inferSelect) => {
+  if (p.kind === "discussion") fail(400, "Discussions are joined from their lab or war room page.");
+};
+
 export async function updatePost(userId: string, id: string, input: NewPost & { status?: unknown }) {
   const admin = await isAdmin(userId);
   await getDb().transaction(async (tx) => {
     const p = await loadPost(tx, id);
+    notForDiscussions(p);
     // Closing a challenge reveals every solution; only admins can do it.
     if (input.status !== undefined) {
       if (!admin || p.kind !== "challenge") fail(403, "Only admins can open or close challenges.");
@@ -214,6 +230,7 @@ export async function deletePost(userId: string, id: string) {
   await getDb().transaction(async (tx) => {
     const p = await loadPost(tx, id);
     if (!admin) {
+      notForDiscussions(p);
       if (p.authorId !== userId) fail(403, "You can only delete your own posts.");
       if (p.acceptedAnswerId) fail(409, "This question has an accepted answer, so it stays up to help others.");
     }
@@ -229,6 +246,7 @@ export async function createAnswer(userId: string, postId: string, input: { body
   const id = newId();
   await getDb().transaction(async (tx) => {
     const p = await loadPost(tx, postId);
+    notForDiscussions(p);
     if (p.hidden) fail(409, "This post is under review.");
     if (p.kind === "challenge") {
       if (p.status === "closed") fail(409, "This challenge is closed.");
@@ -266,6 +284,7 @@ export async function updateAnswer(userId: string, id: string, input: { body?: u
   const admin = await isAdmin(userId);
   await getDb().transaction(async (tx) => {
     const { a, p } = await loadAnswer(tx, id);
+    notForDiscussions(p);
     if (a.authorId !== userId && !admin) fail(403, "You can only edit your own answers.");
     if (a.approved && !admin) fail(409, "Approved solutions are locked.");
     // Closing reveals every solution, so later edits could copy a winning one.
@@ -309,6 +328,7 @@ export async function acceptAnswer(userId: string, id: string) {
   return getDb().transaction(async (tx) => {
     await lock(tx, `community:accept:${id}`);
     const { a, p } = await loadAnswer(tx, id);
+    notForDiscussions(p);
     if (a.hidden || p.hidden) fail(409, "This is under review.");
     await lock(tx, `community:accept-post:${p.id}`);
     const [fresh] = await tx.select().from(post).where(eq(post.id, p.id));
@@ -343,7 +363,8 @@ export async function acceptAnswer(userId: string, id: string) {
 async function visibleAnswer(tx: Tx, userId: string, id: string) {
   const { a, p } = await loadAnswer(tx, id);
   if (p.kind === "challenge" && !(await canSeeSolution(userId, a.authorId, p))) fail(404, "That answer no longer exists.");
-  return a;
+  if (p.kind === "discussion") await requireDiscussionAccess(tx, userId, p);
+  return { ...a, postKind: p.kind };
 }
 
 /* ---------- Votes ---------- */
@@ -359,6 +380,8 @@ export async function castVote(userId: string, targetType: unknown, targetId: un
   return getDb().transaction(async (tx) => {
     await lock(tx, `community:vote:${userId}:${type}:${tid}`);
     const target = type === "post" ? await loadPost(tx, tid) : await visibleAnswer(tx, userId, tid);
+    const discussion = "postKind" in target ? target.postKind === "discussion" : target.kind === "discussion";
+    if (type === "post" && discussion) fail(400, "Vote on the explanations instead.");
     if (target.hidden) fail(409, "This is under review.");
     if (target.authorId === userId) fail(403, "You can't vote on your own post.");
 
@@ -388,7 +411,7 @@ export async function castVote(userId: string, targetType: unknown, targetId: un
         .onConflictDoUpdate({ target: [vote.userId, vote.targetType, vote.targetId], set: { value: v, createdAt: new Date() } });
 
     if (v === 1) {
-      const reason = type === "post" ? "question_upvoted" : "answer_upvoted";
+      const reason = type === "post" ? "question_upvoted" : discussion ? "explanation_upvoted" : "answer_upvoted";
       const pts = Math.min(REP[reason], await votePointsLeft(tx, target.authorId));
       await award(tx, target.authorId, reason, tid, pts, userId);
     } else if (v === -1) {
@@ -418,6 +441,7 @@ export async function addComment(userId: string, targetType: unknown, targetId: 
     let postId: string;
     if (targetType === "post") {
       const p = await loadPost(tx, targetId as string);
+      notForDiscussions(p);
       if (p.hidden) fail(409, "This is under review.");
       postId = p.id;
     } else {
@@ -462,6 +486,12 @@ export async function reportItem(userId: string, targetType: unknown, targetId: 
     if (!t) fail(404, "That item no longer exists.");
     if (t!.authorId === userId) fail(400, "You can't flag your own post.");
     if (type === "answer") await visibleAnswer(tx, userId, targetId as string);
+    if (type === "post") notForDiscussions(await loadPost(tx, targetId as string));
+    if (type === "comment") {
+      // A comment on a private solution or a locked discussion is as hidden as the answer it is on.
+      const [c] = await tx.select({ targetType: comment.targetType, targetId: comment.targetId }).from(comment).where(eq(comment.id, targetId as string));
+      if (c?.targetType === "answer") await visibleAnswer(tx, userId, c.targetId);
+    }
     await underDailyLimit(tx, userId, "report");
     await tx
       .insert(report)
@@ -479,6 +509,8 @@ export type QueueItem = {
   targetType: keyof typeof targetTable;
   targetId: string;
   postId: string;
+  /** Where the item is shown: the community post, or the lab or war room page for discussions. */
+  href: string;
   excerpt: string;
   authorName: string;
   hidden: boolean;
@@ -523,10 +555,12 @@ export async function moderationQueue(): Promise<QueueItem[]> {
     }
     if (!row) continue;
     const [author] = await db.select({ name: user.name }).from(user).where(eq(user.id, row.authorId));
+    const [parent] = await db.select({ kind: post.kind, ref: post.ref }).from(post).where(eq(post.id, row.postId));
     items.push({
       targetType: type,
       targetId: f.targetId,
       postId: row.postId,
+      href: (parent?.kind === "discussion" && parseRef(parent.ref)?.href) || `/community/p/${row.postId}`,
       excerpt: (row.title ? `${row.title}: ` : "") + row.body.slice(0, 240),
       authorName: author?.name ?? "Unknown",
       hidden: row.hidden,
@@ -626,7 +660,7 @@ export async function listPosts({ kind, sort = "active", tag, q, page = 1 }: Fee
   const pts = await pointsByUser(rows.map((r) => r.p.authorId));
   const items: FeedItem[] = rows.map(({ p, name, image }) => ({
     id: p.id,
-    kind: p.kind,
+    kind,
     title: p.title,
     excerpt: excerpt(p.body),
     tags: p.tags,
@@ -723,6 +757,8 @@ export async function getPost(id: string, viewerId: string | null): Promise<Post
     .where(and(eq(post.id, id), isNull(post.deletedAt)));
   if (!row) return null;
   const { p } = row;
+  // Discussions are shown on their lab or war room page, behind the submit-first gate.
+  if (p.kind === "discussion") return null;
   const admin = await isAdmin(viewerId);
   if (p.hidden && !admin && viewerId !== p.authorId) return null;
 
@@ -870,7 +906,11 @@ export async function communityStanding(userId: string) {
           from (select sum(${repEvent.points}) as total from ${repEvent} group by ${repEvent.userId} having sum(${repEvent.points}) > 0) t`,
     ).then((r) => r.rows),
     db.select({ questions: n }).from(post).where(and(eq(post.authorId, userId), eq(post.kind, "question"), isNull(post.deletedAt))),
-    db.select({ answers: n }).from(answer).where(and(eq(answer.authorId, userId), isNull(answer.deletedAt))),
+    db
+      .select({ answers: n })
+      .from(answer)
+      .innerJoin(post, eq(post.id, answer.postId))
+      .where(and(eq(answer.authorId, userId), isNull(answer.deletedAt), sql`${post.kind} <> 'discussion'`)),
     db.select({ accepted: n }).from(repEvent).where(and(eq(repEvent.userId, userId), eq(repEvent.reason, "answer_accepted"))),
     db.select({ solved: n }).from(repEvent).where(and(eq(repEvent.userId, userId), eq(repEvent.reason, "challenge_solved"))),
   ]);

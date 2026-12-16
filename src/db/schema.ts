@@ -114,16 +114,43 @@ export const labAttempt = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.labSlug] }), index("lab_attempt_lab_idx").on(t.labSlug)],
 );
 
+/** War room and decision picks that unlock their discussion (labs use lab_attempt). */
+export const discussionUnlock = pgTable(
+  "discussion_unlock",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    ref: text("ref").notNull(),
+    choice: integer("choice").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.ref] })],
+);
+
 /* ---------- Community: questions, challenges, answers, comments, votes, points ---------- */
 
 const userRef = () => text("user_id").notNull().references(() => user.id, { onDelete: "cascade" });
 
-/** A question someone needs help with, or an official challenge (written by admins, solved for points). */
+/** Structured parts of a discussion explanation (answer.fields). */
+export type ExplanationFields = {
+  rootCause: string;
+  ruledOut: { option: string; why: string };
+  trap: "bulk-scale" | "sharing-permissions" | "agent-guardrails" | "edge-cases" | "other";
+  trapNote: string;
+};
+
+/**
+ * A question someone needs help with, an official challenge (written by admins, solved for points),
+ * or a discussion: the post-submit thread on one lab, war room or decision (see `ref`).
+ */
 export const post = pgTable(
   "post",
   {
     id: text("id").primaryKey(),
-    kind: text("kind").$type<"question" | "challenge">().notNull(),
+    kind: text("kind").$type<"question" | "challenge" | "discussion">().notNull(),
+    /** Discussions only: what it is about, e.g. "lab:ai-erp-flow-retry" or "war-room:customers-charged-twice". */
+    ref: text("ref").unique(),
     authorId: userRef(),
     title: text("title").notNull(),
     body: text("body").notNull(),
@@ -161,6 +188,8 @@ export const answer = pgTable(
     score: integer("score").notNull().default(0),
     /** Challenge solutions only: approved by an admin, which awards the challenge's points. */
     approved: boolean("approved").notNull().default(false),
+    /** Discussion explanations only: the structured fields the body is rendered from. */
+    fields: jsonb("fields").$type<ExplanationFields>(),
     hidden: boolean("hidden").notNull().default(false),
     deletedAt: timestamp("deleted_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
