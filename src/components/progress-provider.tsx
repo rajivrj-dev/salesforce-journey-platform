@@ -18,13 +18,33 @@ type AuthConfig = { enabled: boolean; providers: ("google" | "github")[] };
 
 type Standing = { position: number | null; learners: number };
 
-function readGuest(): string[] {
+/** Key used by the redesign's browser-only stand-in: { done: { [id]: { kind, at } } }. */
+const LEGACY_KEY = "sjp-progress-v1";
+
+function readLegacy(): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(GUEST_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string" && isKnownActivity(x)) : [];
+    const v = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? "null") as { done?: Record<string, unknown> } | null;
+    return v?.done && typeof v.done === "object" ? Object.keys(v.done) : [];
   } catch {
     return [];
   }
+}
+
+function readGuest(): string[] {
+  let ids: unknown[] = [];
+  try {
+    const v = JSON.parse(localStorage.getItem(GUEST_KEY) ?? "[]");
+    if (Array.isArray(v)) ids = v;
+  } catch {
+    /* ignore corrupt storage */
+  }
+  const legacy = readLegacy();
+  const merged = [...new Set([...ids, ...legacy])].filter((x): x is string => typeof x === "string" && isKnownActivity(x));
+  if (legacy.length) {
+    localStorage.setItem(GUEST_KEY, JSON.stringify(merged));
+    localStorage.removeItem(LEGACY_KEY);
+  }
+  return merged;
 }
 
 const writeGuest = (ids: string[]) => localStorage.setItem(GUEST_KEY, JSON.stringify(ids));
