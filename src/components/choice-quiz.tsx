@@ -26,7 +26,7 @@ export function ChoiceQuiz({ question, choices }: { question: string; choices: C
   const answered = picked !== null;
 
   return (
-    <div className="not-prose my-8 rounded-lg border border-zinc-200 p-5 dark:border-zinc-800">
+    <div className="not-prose my-8 rounded-lg border border-ink-100 p-5 dark:border-zinc-800">
       <p className="mb-4 font-semibold">{question}</p>
       <ul className="space-y-2">
         {choices.map((c, i) => (
@@ -38,8 +38,8 @@ export function ChoiceQuiz({ question, choices }: { question: string; choices: C
               className={`w-full rounded-md border-2 p-3 text-left text-sm transition ${
                 answered
                   ? verdictStyle[c.verdict]
-                  : "border-zinc-200 hover:border-sky-600 dark:border-zinc-700"
-              } ${answered && picked === i ? "ring-2 ring-sky-600 ring-offset-2 dark:ring-offset-zinc-950" : ""}`}
+                  : "border-ink-100 hover:border-brand-500 hover:shadow-md hover:-translate-y-0.5 transition bg-white dark:border-zinc-700"
+              } ${answered && picked === i ? "ring-2 ring-brand-600 ring-offset-2 dark:ring-offset-zinc-950" : ""}`}
             >
               <span className="font-medium">{c.label}</span>
               {answered && (
@@ -56,7 +56,7 @@ export function ChoiceQuiz({ question, choices }: { question: string; choices: C
         ))}
       </ul>
       {answered && (
-        <button type="button" onClick={() => setPicked(null)} className="mt-4 text-sm text-sky-700 hover:underline dark:text-sky-400">
+        <button type="button" onClick={() => setPicked(null)} className="mt-4 text-sm text-brand-700 hover:underline ">
           Try again
         </button>
       )}

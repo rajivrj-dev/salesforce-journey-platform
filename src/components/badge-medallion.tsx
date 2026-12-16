@@ -1,57 +1,35 @@
-import type { BadgeTone } from "@/lib/gamification";
-
-type Props = {
-  name: string;
-  icon: string;
+/** Circular medallion used for badges and ranks. Blue ring = skill, gold ring = rank or incident. */
+export function BadgeMedallion({
+  label,
+  earned,
+  tone = "blue",
+  size = 64,
+  glyph,
+}: {
+  label: string;
   earned: boolean;
-  tone?: BadgeTone;
-  /** 0..1, drawn as an arc on locked badges. */
-  progress?: number | null;
-  size?: "sm" | "md" | "lg";
-  caption?: string;
-};
-
-const ring = { skill: "#2453e0", gold: "#e09b1a" };
-const px = { sm: 36, md: 64, lg: 88 };
-
-/** Circular medallion: navy centre, blue ring for skill badges, gold for incident/rank badges, grey when locked. */
-export default function BadgeMedallion({ name, icon, earned, tone = "skill", progress, size = "md", caption }: Props) {
-  const d = px[size];
-  const r = d / 2 - 3;
-  const c = 2 * Math.PI * r;
-  const p = earned ? 1 : Math.max(0, Math.min(1, progress ?? 0));
+  tone?: "blue" | "gold";
+  size?: number;
+  glyph?: string;
+}) {
+  const ring = tone === "gold" ? "#e09b1a" : "#2453e0";
+  const initials = glyph ?? label.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <figure className="flex flex-col items-center gap-1.5 text-center" title={caption ? `${name}: ${caption}` : name}>
-      <div className="relative" style={{ width: d, height: d }}>
-        <svg width={d} height={d} viewBox={`0 0 ${d} ${d}`} aria-hidden>
-          <circle cx={d / 2} cy={d / 2} r={r} fill={earned ? "#0f1b33" : "transparent"} stroke="#cbd5e1" strokeWidth={3} />
-          {p > 0 && (
-            <circle
-              cx={d / 2}
-              cy={d / 2}
-              r={r}
-              fill="none"
-              stroke={ring[tone]}
-              strokeWidth={3}
-              strokeDasharray={`${c * p} ${c}`}
-              strokeLinecap="round"
-              transform={`rotate(-90 ${d / 2} ${d / 2})`}
-            />
-          )}
-        </svg>
-        <span
-          className={`absolute inset-0 flex items-center justify-center ${earned ? "" : "opacity-35 grayscale"}`}
-          style={{ fontSize: d * 0.42 }}
-        >
-          {icon}
-        </span>
-      </div>
-      {size !== "sm" && (
-        <figcaption className="max-w-24 text-xs leading-tight">
-          <span className={earned ? "font-semibold" : "text-zinc-500"}>{name}</span>
-          <span className="sr-only">{earned ? " (earned)" : " (locked)"}</span>
-        </figcaption>
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={`${label}${earned ? "" : " (locked)"}`} className={earned ? "drop-shadow-md" : "opacity-60"}>
+      <defs>
+        <linearGradient id={`g-${tone}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#22325a" />
+          <stop offset="1" stopColor="#0f1b33" />
+        </linearGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30" fill={earned ? ring : "#e3e9f5"} />
+      <circle cx="32" cy="32" r="25" fill={earned ? `url(#g-${tone})` : "#f2f5fb"} stroke={earned ? "#fff" : "#c5d1e8"} strokeWidth="1.5" />
+      {earned && (
+        <path d="M32 9 l2 4 4 .6-3 2.8.8 4.2-3.8-2-3.8 2 .8-4.2-3-2.8 4-.6z" fill="#f2b544" transform="translate(0 -3) scale(1)" />
       )}
-    </figure>
+      <text x="32" y="38" textAnchor="middle" fontSize="15" fontWeight="700" fill={earned ? "#fff" : "#8a9ab8"} fontFamily="system-ui, sans-serif">
+        {earned ? initials : "🔒"}
+      </text>
+    </svg>
   );
 }

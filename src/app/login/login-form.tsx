@@ -6,7 +6,7 @@ import { authClient } from "@/lib/auth-client";
 import { useProgress } from "@/components/progress-provider";
 
 const input =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded-md border border-ink-200 bg-white px-3 py-2 text-sm dark:border-ink-200 dark:bg-ink-50";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -33,7 +33,7 @@ export default function LoginForm() {
             await authClient.signOut();
             router.refresh();
           }}
-          className="rounded-md border border-zinc-300 px-4 py-2 dark:border-zinc-700"
+          className="rounded-md border border-ink-200 px-4 py-2 dark:border-ink-200"
         >
           Sign out
         </button>
@@ -62,12 +62,12 @@ export default function LoginForm() {
             <button
               key={p}
               onClick={() => authClient.signIn.social({ provider: p, callbackURL: "/profile" })}
-              className="w-full rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              className="w-full rounded-md border border-ink-200 px-4 py-2 text-sm font-medium hover:bg-ink-50 dark:border-ink-200 dark:hover:bg-ink-50"
             >
               Continue with {p === "google" ? "Google" : "GitHub"}
             </button>
           ))}
-          <p className="text-center text-xs text-zinc-500">or use email</p>
+          <p className="text-center text-xs text-ink-500">or use email</p>
         </div>
       )}
       <form action={submit} className="space-y-3">
@@ -83,13 +83,13 @@ export default function LoginForm() {
           required
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <button disabled={busy} className="w-full rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50">
+        <button disabled={busy} className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           {busy ? "Please wait…" : mode === "up" ? "Create account" : "Sign in"}
         </button>
       </form>
-      <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-center text-sm text-ink-500 dark:text-ink-500">
         {mode === "in" ? "New here? " : "Already have an account? "}
-        <button onClick={() => setMode(mode === "in" ? "up" : "in")} className="text-sky-700 underline dark:text-sky-400">
+        <button onClick={() => setMode(mode === "in" ? "up" : "in")} className="text-brand-600 underline dark:text-brand-200">
           {mode === "in" ? "Create an account" : "Sign in"}
         </button>
       </p>

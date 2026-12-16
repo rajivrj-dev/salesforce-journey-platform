@@ -1,7 +1,6 @@
-import CompleteButton from "@/components/complete-button";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DetailShell } from "@/components/detail-shell";
 import { warRooms } from "@/content/registry";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -21,18 +20,8 @@ export default async function DetailPage({ params }: Props) {
   if (!item) notFound();
   const { default: Body } = await import(`@/content/war-rooms/${item.slug}.mdx`);
   return (
-    <article className="space-y-6">
-      <Link href="/war-rooms" className="text-sm text-sky-700 hover:underline dark:text-sky-400">
-        War Rooms
-      </Link>
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">{item.title}</h1>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">{item.summary}</p>
-      </header>
-      <div className="prose prose-zinc max-w-none dark:prose-invert">
-        <Body />
-      </div>
-      <CompleteButton id={`war-room:${item.slug}`} />
-    </article>
+    <DetailShell kind="war-room" id={`war-room:${item.slug}`} back={{ href: "/war-rooms", label: "War Rooms" }} eyebrow={`War room ${item.number}`} title={item.title} summary={item.summary}>
+      <Body />
+    </DetailShell>
   );
 }

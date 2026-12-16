@@ -26,19 +26,21 @@ export const kindLabel: Record<ActivityKind, string> = {
   scenario: "Scenario set",
 };
 
-export type Rank = { name: string; minXp: number; level: string };
+export type Rank = { name: string; minXp: number; /** Same as minXp. */ xp: number; level: string; blurb: string };
 
 /** Career ladder, one rank per level of the journey. */
-export const ranks: Rank[] = [
-  { name: "Trainee", minXp: 0, level: "fundamentals" },
-  { name: "Junior Admin", minXp: 300, level: "admin" },
-  { name: "Developer", minXp: 800, level: "platform-developer-1" },
-  { name: "Senior Developer", minXp: 1400, level: "platform-developer-2" },
-  { name: "Solution Architect", minXp: 2100, level: "architect-thinking" },
-  { name: "On-call Architect", minXp: 2900, level: "war-rooms" },
-  { name: "Domain Architect", minXp: 3800, level: "domain-architectures" },
-  { name: "Principal Architect", minXp: 4800, level: "mock-project" },
-];
+export const ranks: Rank[] = (
+  [
+    ["Trainee", 0, "fundamentals", "You just joined GlobalMart's Salesforce team."],
+    ["Junior Admin", 300, "admin", "You can model data, secure it and automate it."],
+    ["Developer", 800, "platform-developer-1", "You write Apex that survives governor limits."],
+    ["Senior Developer", 1400, "platform-developer-2", "You build integrations that don't break on Black Friday."],
+    ["Solution Architect", 2100, "architect-thinking", "You decide what should be built, and why."],
+    ["On-call Architect", 2900, "war-rooms", "You lead the war room when production is down."],
+    ["Domain Architect", 3800, "domain-architectures", "You design Sales, Service and Revenue Cloud end to end."],
+    ["Principal Architect", 4800, "mock-project", "You lead GlobalMart's whole Salesforce programme."],
+  ] as const
+).map(([name, minXp, level, blurb]) => ({ name, minXp, xp: minXp, level, blurb }));
 
 export const ARCHITECT_XP = 2100;
 
@@ -95,7 +97,7 @@ export const totalXp = (ids: Iterable<string>) => {
 
 /* ---------- Badges ---------- */
 
-export type BadgeTone = "skill" | "gold";
+export type BadgeTone = "blue" | "gold";
 
 export type Badge = {
   id: string;
@@ -137,7 +139,7 @@ export const levelBadges: Badge[] = registry.levels.map((l) => {
     name: meta.name,
     description: `Finish every module in Level ${l.number}: ${l.title}.`,
     icon: meta.icon,
-    tone: "skill",
+    tone: "blue",
     level: l.number,
     progress: (done) =>
       allOf(done, [
@@ -155,7 +157,7 @@ export const achievementBadges: Badge[] = [
     name: "First Day at GlobalMart",
     description: "Finish your first module.",
     icon: "👋",
-    tone: "skill",
+    tone: "blue",
     progress: (d) => Math.min(1, count(d, "module")),
   },
   {
@@ -163,7 +165,7 @@ export const achievementBadges: Badge[] = [
     name: "Deep Diver",
     description: "Finish 3 deep dives.",
     icon: "🤿",
-    tone: "skill",
+    tone: "blue",
     progress: (d) => (deepDives().length ? Math.min(1, count(d, "deep-dive") / 3) : null),
   },
   {
@@ -187,7 +189,7 @@ export const achievementBadges: Badge[] = [
     name: "Architect Mindset",
     description: "Make 3 architecture decisions.",
     icon: "🧠",
-    tone: "skill",
+    tone: "blue",
     progress: (d) => Math.min(1, count(d, "decision") / 3),
   },
   {
@@ -195,7 +197,7 @@ export const achievementBadges: Badge[] = [
     name: "Integration Plumber",
     description: "Finish every scenario set.",
     icon: "🔧",
-    tone: "skill",
+    tone: "blue",
     progress: (d) => allOf(d, registry.scenarioSets.map((s) => `scenario:${s.slug}`)),
   },
 ];

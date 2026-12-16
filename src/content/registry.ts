@@ -45,6 +45,16 @@ export type ScenarioSet = {
   summary: string;
 };
 
+export type DeepDiveEntry = {
+  slug: string;
+  title: string;
+  summary: string;
+  level: string; // Level slug
+  module: string; // Module slug the deep dive belongs to
+  minutes: number;
+  tags: string[];
+};
+
 export type Decision = {
   slug: string;
   title: string;
@@ -108,6 +118,21 @@ export const scenarioSets: ScenarioSet[] = [
   { slug: "integration-intermediate", difficulty: "Intermediate", title: "Debugging GlobalMart's ERP and payment code", summary: "Read real Apex, LWC and test code and find what breaks in production." },
   { slug: "integration-expert", difficulty: "Expert", title: "Designing GlobalMart's integration architecture", summary: "Idempotency, reconciliation, sandbox safety, bidirectional sync and PCI scope." },
 ];
+
+/** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */
+export const deepDives: DeepDiveEntry[] = [
+  {
+    slug: "apex-oop-abstract-vs-interface",
+    title: "Abstract class or interface in Apex?",
+    summary: "Why both exist, when each is the right tool, and when neither is.",
+    level: "platform-developer-1",
+    module: "apex-oop",
+    minutes: 12,
+    tags: ["Apex", "OOP", "Design"],
+  },
+];
+
+export const deepDivesForModule = (slug: string) => deepDives.filter((d) => d.module === slug);
 
 export const getLevel = (slug: string) => levels.find((l) => l.slug === slug);
 export const modulesForLevel = (slug: string) => modules.filter((m) => m.level === slug);

@@ -1,8 +1,10 @@
-import CompleteButton from "@/components/complete-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLevel, modules } from "@/content/registry";
+import { deepDivesForModule, getLevel, modules } from "@/content/registry";
+import FocusMode from "@/components/focus-mode";
+import { CompleteButton } from "@/components/complete-button";
+import { DeepDive } from "@/components/deep-dive-link";
 
 type Props = { params: Promise<{ level: string; module: string }> };
 
@@ -23,20 +25,63 @@ export default async function ModulePage({ params }: Props) {
   const lvl = getLevel(level);
   if (!mod || !lvl) notFound();
   const { default: Body } = await import(`@/content/modules/${mod.slug}.mdx`);
+  const dives = deepDivesForModule(mod.slug);
+  const idx = modules.indexOf(mod);
+  const next = modules[idx + 1];
+
   return (
-    <article className="space-y-6">
-      <Link href="/path" className="text-sm text-sky-700 hover:underline dark:text-sky-400">
-        Level {lvl.number}: {lvl.title}
-      </Link>
-      <header>
-        <p className="font-mono text-xs text-zinc-500">Module {mod.number}</p>
-        <h1 className="text-3xl font-bold tracking-tight">{mod.title}</h1>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">{mod.summary}</p>
+    <article className="focus-article space-y-8">
+      <FocusMode />
+      <nav className="flex flex-wrap items-center gap-2 text-sm text-ink-500" aria-label="Breadcrumb">
+        <Link href="/path" className="hover:text-brand-700">Courses</Link>
+        <span aria-hidden>/</span>
+        <span>Level {lvl.number}: {lvl.title}</span>
+      </nav>
+
+      <header className="relative overflow-hidden rounded-3xl bg-ink-900 p-8 text-white sm:p-10">
+        <svg aria-hidden viewBox="0 0 300 300" className="absolute -right-16 -top-16 h-72 w-72 opacity-30">
+          <circle cx="150" cy="150" r="100" fill="none" stroke="#3b6cf5" strokeWidth="2" />
+          <circle cx="150" cy="150" r="140" fill="none" stroke="#f2b544" strokeWidth="1" strokeDasharray="4 8" />
+          <circle cx="250" cy="150" r="8" fill="#f2b544" />
+        </svg>
+        <p className="relative text-xs font-semibold uppercase tracking-[0.2em] text-gold-400">Module {mod.number} · Level {lvl.number}</p>
+        <h1 className="relative mt-2 text-3xl font-semibold sm:text-4xl">{mod.title}</h1>
+        <p className="relative mt-3 max-w-2xl text-ink-200">{mod.summary}</p>
+        <div className="relative mt-5 flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full bg-white/10 px-3 py-1">Concepts</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">Real scenario</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">Lab</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">Real bugs</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">Architect lesson</span>
+        </div>
       </header>
-      <div className="prose prose-zinc max-w-none dark:prose-invert">
+
+      {dives.length > 0 && (
+        <section aria-label="Deep dives in this module" className="rounded-2xl border border-ink-100 bg-white p-5">
+          <p className="text-sm font-semibold text-ink-900">Go deeper on this module</p>
+          <div className="-my-3">
+            {dives.map((d) => (
+              <DeepDive key={d.slug} slug={d.slug} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="prose prose-slate max-w-none prose-headings:text-ink-900 prose-a:text-brand-700">
         <Body />
       </div>
-      <CompleteButton id={`module:${mod.slug}`} />
+
+      <CompleteButton id={`module:${mod.slug}`} kind="module" />
+
+      {next && (
+        <Link href={`/path/${next.level}/${next.slug}`} className="group flex items-center justify-between rounded-2xl border border-ink-100 bg-white p-5 transition hover:border-brand-500 hover:shadow-md">
+          <span>
+            <span className="block text-xs font-semibold uppercase tracking-wider text-ink-500">Next module</span>
+            <span className="block font-display text-lg font-semibold text-ink-900">{next.title}</span>
+          </span>
+          <span className="text-brand-700 transition group-hover:translate-x-1">→</span>
+        </Link>
+      )}
     </article>
   );
 }

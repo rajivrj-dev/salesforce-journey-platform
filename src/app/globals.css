@@ -1,9 +1,13 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Professional light theme only: dark: utilities apply only under an explicit .dark class (never set). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f1b33;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -11,16 +15,67 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-display: var(--font-display);
+  /* Brand: deep navy ink, trustworthy blue, warm gold for achievements */
+  --color-ink-50: #f2f5fb;
+  --color-ink-100: #e3e9f5;
+  --color-ink-200: #c5d1e8;
+  --color-ink-500: #4a5d82;
+  --color-ink-700: #22325a;
+  --color-ink-900: #0f1b33;
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe7ff;
+  --color-brand-200: #b9cffd;
+  --color-brand-500: #3b6cf5;
+  --color-brand-600: #2453e0;
+  --color-brand-700: #1b41b8;
+  --color-gold-100: #fdf2d3;
+  --color-gold-400: #f2b544;
+  --color-gold-500: #e09b1a;
+  --color-gold-600: #b97a0c;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+h1, h2, h3 { font-family: var(--font-display), var(--font-geist-sans), serif; letter-spacing: -0.01em; }
+
+.prose :where(h2, h3) { font-family: var(--font-display), serif; }
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dash { to { stroke-dashoffset: 0; } }
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes pop-in { 0% { opacity: 0; transform: translateY(12px) scale(0.9); } 60% { opacity: 1; transform: translateY(-4px) scale(1.04); } 100% { transform: none; } }
+@keyframes shine { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+.animate-float { animation: float-y 6s ease-in-out infinite; }
+.animate-pop { animation: pop-in 500ms cubic-bezier(.2,.9,.3,1.2) both; }
+.text-shine {
+  background: linear-gradient(90deg, var(--color-brand-700), var(--color-gold-500), var(--color-brand-700));
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+/* Focus mode: hide site chrome and narrow the reading column. */
+html[data-focus] [data-chrome] { display: none; }
+html[data-focus] .focus-article { max-width: 70ch; margin-inline: auto; }
+html[data-focus] body { background: #fbf8f1; }
+
+/* Inline code in lessons: a soft chip instead of literal backticks. */
+.prose :where(code):not(:where(pre code))::before,
+.prose :where(code):not(:where(pre code))::after { content: none; }
+.prose :where(code):not(:where(pre code)) {
+  background: var(--color-ink-50); border: 1px solid var(--color-ink-100);
+  border-radius: 6px; padding: 0.1em 0.4em; font-weight: 500; color: var(--color-brand-700);
 }
