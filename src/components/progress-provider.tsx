@@ -18,6 +18,8 @@ type AuthConfig = { enabled: boolean; providers: ("google" | "github")[] };
 
 type Standing = { position: number | null; learners: number };
 
+type Snapshot = { done: string[] } & Standing;
+
 /** Key used by the redesign's browser-only stand-in: { done: { [id]: { kind, at } } }. */
 const LEGACY_KEY = "sjp-progress-v1";
 
@@ -56,7 +58,7 @@ async function api(method: "GET" | "POST" | "DELETE", body?: unknown) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error(`progress ${res.status}`);
-  return (await res.json()) as { done: string[] } & Standing;
+  return (await res.json()) as Snapshot;
 }
 
 function useProgressState() {
@@ -66,6 +68,11 @@ function useProgressState() {
   const [standing, setStanding] = useState<Standing | null>(null);
   const [loaded, setLoaded] = useState(false);
   const userId = session?.user.id ?? null;
+
+  const applySnapshot = useCallback((snap: Snapshot) => {
+    setDone(snap.done);
+    setStanding({ position: snap.position, learners: snap.learners });
+  }, []);
 
   useEffect(() => {
     fetch("/api/auth-config")
@@ -91,10 +98,7 @@ function useProgressState() {
         const guest = readGuest();
         const snap = guest.length ? await api("POST", { ids: guest }) : await api("GET");
         if (guest.length) writeGuest([]);
-        if (!cancelled) {
-          setDone(snap.done);
-          setStanding({ position: snap.position, learners: snap.learners });
-        }
+        if (!cancelled) applySnapshot(snap);
       } catch {
         if (!cancelled) setDone(readGuest());
       } finally {
@@ -104,24 +108,32 @@ function useProgressState() {
     return () => {
       cancelled = true;
     };
-  }, [userId, sessionPending]);
+  }, [userId, sessionPending, applySnapshot]);
+
+  /** Re-read server progress, e.g. after an exam pass the server recorded. */
+  const refresh = useCallback(async () => {
+    if (!userId) return;
+    try {
+      applySnapshot(await api("GET"));
+    } catch {
+      /* re-syncs on next load */
+    }
+  }, [userId, applySnapshot]);
 
   const apply = useCallback(
-    async (next: string[], call: () => Promise<{ done: string[] } & Standing>) => {
+    async (next: string[], call: () => Promise<Snapshot>) => {
       setDone(next); // optimistic
       if (!userId) {
         writeGuest(next);
         return;
       }
       try {
-        const snap = await call();
-        setDone(snap.done);
-        setStanding({ position: snap.position, learners: snap.learners });
+        applySnapshot(await call());
       } catch {
         /* keep optimistic state; it re-syncs on next load */
       }
     },
-    [userId],
+    [userId, applySnapshot],
   );
 
   const markDone = useCallback(
@@ -165,8 +177,9 @@ function useProgressState() {
       learners: standing?.learners ?? null,
       markDone,
       markUndone,
+      refresh,
     };
-  }, [done, loaded, userId, session, authConfig, standing, markDone, markUndone]);
+  }, [done, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
 }
 
 export type Progress = ReturnType<typeof useProgressState>;

@@ -5,6 +5,8 @@ import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { getDb, isDbConfigured, schema } from "@/db";
 
+const cleanName = (name: string) => name.trim().slice(0, 40) || "Learner";
+
 const hostOf = (url?: string) => url?.trim().replace(/^https?:\/\//, "").split(/[/?#]/)[0] || null;
 
 /**
@@ -15,9 +17,10 @@ const hostOf = (url?: string) => url?.trim().replace(/^https?:\/\//, "").split(/
  */
 function allowedHosts() {
   const hosts = [
+    // Exact hosts only: a wildcard like "sfjourney*.vercel.app" would also trust other people's Vercel projects.
+    // Previews and aliases of this deployment come from Vercel's env vars below.
     "sfjourney.vercel.app",
-    "sfjourney*.vercel.app",
-    "salesforce-journey-platform*.vercel.app",
+    "salesforce-journey-platform.vercel.app",
     "localhost:3000",
     hostOf(process.env.BETTER_AUTH_URL),
     hostOf(process.env.VERCEL_PROJECT_PRODUCTION_URL),
@@ -41,6 +44,13 @@ function createAuth() {
     baseURL: { allowedHosts: allowedHosts(), fallback: fallbackURL() },
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
+    databaseHooks: {
+      user: {
+        // Names show on the public leaderboard: keep them short even when the API is called directly.
+        create: { before: async (u) => ({ data: { ...u, name: cleanName(u.name) } }) },
+        update: { before: async (u) => ({ data: typeof u.name === "string" ? { ...u, name: cleanName(u.name) } : u }) },
+      },
+    },
     socialProviders: {
       ...(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } }
