@@ -1,0 +1,39 @@
+<Callout type="note" title="Real public event">Based on Salesforce's advisory of 19 November 2025 as reported by the press. Salesforce said there was no indication of a Salesforce platform vulnerability.</Callout>
+
+## What happened
+
+On **19 November 2025**, Salesforce announced it had detected unusual activity involving **Gainsight-published applications** connected to customers' Salesforce orgs. The activity may have allowed unauthorised access to some customers' data through those apps' connections.
+
+Salesforce **revoked all active access and refresh tokens** for Gainsight-published apps and temporarily removed them from AppExchange. Google's threat intelligence team said it was aware of **more than 200 potentially affected Salesforce instances** and linked the activity to the same group behind the Salesloft Drift campaign three months earlier.
+
+## Root cause
+
+Again, compromised **third-party OAuth tokens**: a trusted integration's access was reused by attackers. The pattern was now clear: attackers had found it easier to steal one vendor's tokens than to break into hundreds of orgs one by one.
+
+## Impact
+
+Business disruption for Gainsight customers (their integration stopped when tokens were revoked) and potential data exposure for affected orgs.
+
+## The debug path for a customer
+
+<DebugFlow steps={["Gainsight sync suddenly fails with auth errors", "Check Salesforce and vendor security advisories before 'fixing' the auth", "Review the app's integration user activity in Event Monitoring", "Re-authorise only after the vendor confirms remediation", "Reduce the app's scopes and permissions when you reconnect"]} />
+
+## Lessons for Salesforce teams
+
+- **An integration failing with auth errors might be a security response, not a bug.** Check advisories before you re-authenticate.
+- **Plan for vendor revocation.** If a critical vendor's tokens are revoked, what business process stops? Have a manual fallback.
+- **Use reconnection as a chance to cut access.** Most apps run with far more access than they use.
+
+<ChoiceQuiz
+  question="The customer success team's Gainsight sync stops on a Wednesday with 'invalid token'. What's the best first step?"
+  choices={[
+    { label: "Re-authorise the app immediately so the team can work", verdict: "wrong", explanation: "If tokens were revoked for security reasons, re-authorising may reopen the door." },
+    { label: "Check Salesforce and vendor security advisories, then decide", verdict: "best", explanation: "Right. Revocation by Salesforce is a signal. Confirm the situation before restoring access." },
+    { label: "Raise a support case with Salesforce and wait", verdict: "possible", explanation: "Reasonable alongside checking advisories, but advisories usually answer the question faster." }
+  ]}
+/>
+
+## Sources
+
+- [The Register: Salesforce-linked data breach claims 200+ victims (20 Nov 2025)](https://www.theregister.com/2025/11/20/salesforce_gainsight_breach)
+- [BleepingComputer: Salesforce investigates customer data theft via Gainsight breach](https://www.bleepingcomputer.com/news/security/salesforce-investigates-customer-data-theft-via-gainsight-breach/)

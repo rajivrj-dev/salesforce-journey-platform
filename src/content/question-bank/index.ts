@@ -8,7 +8,6 @@ import { questions as incidentsExpert } from "./incidents-expert";
 
 export type { Question, QuestionChoice, QuestionDifficulty, QuestionTopic } from "./types";
 
-/** Every scenario-bank question. Exam-only banks (exam-*.ts) are imported by src/lib/exams directly. */
 /** Banks by name, used by <QuestionSet bank="..."/> on /scenarios pages. */
 export const banks = {
   "admin-beginner": adminBeginner,
@@ -21,6 +20,7 @@ export const banks = {
 
 export type BankName = keyof typeof banks;
 
+/** Every scenario-bank question. Exam-only banks (exam-*.ts) are imported by src/lib/exams directly. */
 export const allQuestions: Question[] = Object.values(banks).flat();
 
 export function questionsBy(filter: { difficulty?: QuestionDifficulty; level?: string; topics?: QuestionTopic[]; set?: string[] } = {}): Question[] {

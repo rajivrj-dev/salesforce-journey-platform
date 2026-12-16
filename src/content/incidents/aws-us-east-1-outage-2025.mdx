@@ -1,0 +1,37 @@
+<Callout type="note" title="Real public event (outside Salesforce)">Based on AWS's published post-event summary. Included because so many systems that integrate with Salesforce run on AWS.</Callout>
+
+## What happened
+
+From **23:48 PDT on 19 October to 14:20 PDT on 20 October 2025**, AWS's us-east-1 region had a major disruption. It began with DynamoDB API errors and spread to EC2 launches, load balancers, Lambda, IAM sign-in and many other services. Thousands of apps and websites around the world were affected.
+
+## Root cause
+
+- DynamoDB uses automation to manage its DNS records: a **Planner** creates DNS plans and **Enactors** apply them.
+- A **race condition**: a delayed Enactor applied an old plan over a newer one, then a clean-up process deleted that old plan, which **removed every IP address** for the regional DynamoDB endpoint.
+- The system was left in a state its automation couldn't repair; operators had to fix it by hand.
+
+## The cascade
+
+After DynamoDB recovered, **EC2's instance management** (which depends on DynamoDB) had a huge backlog and went into congestive collapse. Then **load balancer health checks** removed healthy capacity because new instances weren't fully networked yet. Each recovery step created the next problem.
+
+<DebugFlow steps={["DynamoDB endpoint resolves to nothing", "Manual DNS repair", "EC2 lease backlog collapses under load", "Throttle work, restart hosts", "Load balancer health checks flap; disable automatic failover until stable"]} />
+
+## Lessons for Salesforce teams
+
+- **Recovery causes its own incidents.** When the ERP comes back after an outage, every integration retries at once. Use backoff with jitter and limit how fast queued work is replayed.
+- **Race conditions hide for years.** Two Salesforce jobs updating the same records (a batch and an integration) can work for months, then collide.
+- **Know which region your partners use.** "AWS is down" may mean your payment gateway, middleware or warehouse system is down. Your runbook should map systems to providers.
+
+<ChoiceQuiz
+  question="GlobalMart's ERP has been down for three hours. 40,000 sync jobs are queued in Salesforce. It's back now. What's the safest restart?"
+  choices={[
+    { label: "Release all 40,000 jobs at once to catch up quickly", verdict: "wrong", explanation: "You may knock the recovering ERP straight back over, exactly the cascade AWS saw." },
+    { label: "Replay in throttled batches, watching ERP response times, and speed up as it stays healthy", verdict: "best", explanation: "Right. Controlled replay protects the recovering system and still clears the backlog." },
+    { label: "Delete the queue and run a full nightly sync instead", verdict: "possible", explanation: "Sometimes the right call if the full sync is safe and idempotent, but it delays everything to tonight." }
+  ]}
+/>
+
+## Sources
+
+- [AWS: Summary of the Amazon DynamoDB service disruption in us-east-1](https://aws.amazon.com/message/101925)
+- [The Register: A single DNS race condition brought Amazon's cloud to its knees](https://www.theregister.com/2025/10/23/amazon_outage_postmortem/)
