@@ -237,7 +237,8 @@ function resultFor(a: AttemptRow, hideReview = false): AttemptResult | null {
   const topics = new Map<string, { correct: number; total: number }>();
   const review = a.questions.map((aq, i) => {
     const q = examQuestion(aq.id);
-    const correct = q ? aq.order.findIndex((orig) => q.choices[orig].correct) : null;
+    // A retired question was graded as correct, so show whatever was picked as right.
+    const correct = q ? aq.order.findIndex((orig) => q.choices[orig].correct) : (a.answers![i] ?? null);
     const picked = a.answers![i] ?? null;
     for (const t of q?.topics ?? []) {
       const s = topics.get(t) ?? { correct: 0, total: 0 };
