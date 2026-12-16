@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { earnedBadges, isKnownActivity, parseActivity, XP, rankFor, type BadgeTone } from "@/lib/gamification";
+import { earnedBadges, isKnownActivity, isServerAwarded, parseActivity, XP, rankFor, type BadgeTone } from "@/lib/gamification";
 
 const { completion, user } = schema;
 
@@ -20,8 +20,8 @@ export async function listCompletions(userId: string) {
 }
 
 export async function addCompletions(userId: string, ids: string[]) {
-  // Exam passes are only awarded by the exam grader, never claimed from the browser.
-  const valid = [...new Set(ids)].filter((id) => isKnownActivity(id) && !id.startsWith("exam:")).slice(0, 500);
+  // Exam passes and lab submissions are only recorded by the server, never claimed from the browser.
+  const valid = [...new Set(ids)].filter((id) => isKnownActivity(id) && !isServerAwarded(id)).slice(0, 500);
   if (!valid.length) return;
   await getDb()
     .insert(completion)
@@ -35,7 +35,7 @@ export async function addCompletions(userId: string, ids: string[]) {
 }
 
 export async function removeCompletion(userId: string, id: string) {
-  if (id.startsWith("exam:")) return;
+  if (isServerAwarded(id)) return;
   await getDb()
     .delete(completion)
     .where(and(eq(completion.userId, userId), eq(completion.activityId, id)));

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDiscussionUnlock } from "@/components/discussions/unlock-context";
 
 export type Choice = {
   label: string;
@@ -23,6 +24,8 @@ const verdictLabel = { best: "Best answer", possible: "Sometimes right", wrong: 
  */
 export function ChoiceQuiz({ question, choices }: { question: string; choices: Choice[] }) {
   const [picked, setPicked] = useState<number | null>(null);
+  // On war room and decision pages, the first pick also opens the discussion.
+  const unlock = useDiscussionUnlock();
   const answered = picked !== null;
 
   return (
@@ -34,7 +37,10 @@ export function ChoiceQuiz({ question, choices }: { question: string; choices: C
             <button
               type="button"
               disabled={answered}
-              onClick={() => setPicked(i)}
+              onClick={() => {
+                setPicked(i);
+                unlock?.(i);
+              }}
               className={`w-full rounded-md border-2 p-3 text-left text-sm transition ${
                 answered
                   ? verdictStyle[c.verdict]

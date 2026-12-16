@@ -17,3 +17,6 @@ const byId = new Map(pool.map((q) => [q.id, q]));
 export const examQuestion = (id: string) => byId.get(id);
 
 export const examPool = (level: string) => pool.filter((q) => q.level === level);
+
+/** Every exam question, for the community's exam-copy check. Server-only. */
+export const examQuestions = () => pool;

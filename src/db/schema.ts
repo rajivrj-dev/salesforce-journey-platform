@@ -96,16 +96,61 @@ export const examAttempt = pgTable(
   (t) => [index("exam_attempt_user_level_idx").on(t.userId, t.level)],
 );
 
+/* Scenario Labs: one row per member per lab. The first submission is the one that counts. */
+
+export const labAttempt = pgTable(
+  "lab_attempt",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    labSlug: text("lab_slug").notNull(),
+    /** Option index as written in the lab body. */
+    choice: integer("choice").notNull(),
+    reasoning: text("reasoning").notNull().default(""),
+    correct: boolean("correct").notNull(),
+    submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.labSlug] }), index("lab_attempt_lab_idx").on(t.labSlug)],
+);
+
+/** War room and decision picks that unlock their discussion (labs use lab_attempt). */
+export const discussionUnlock = pgTable(
+  "discussion_unlock",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    ref: text("ref").notNull(),
+    choice: integer("choice").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.ref] })],
+);
+
 /* ---------- Community: questions, challenges, answers, comments, votes, points ---------- */
 
 const userRef = () => text("user_id").notNull().references(() => user.id, { onDelete: "cascade" });
 
-/** A question someone needs help with, or an official challenge (written by admins, solved for points). */
+/** Structured parts of a discussion explanation (answer.fields). */
+export type ExplanationFields = {
+  rootCause: string;
+  ruledOut: { option: string; why: string };
+  trap: "bulk-scale" | "sharing-permissions" | "agent-guardrails" | "edge-cases" | "other";
+  trapNote: string;
+};
+
+/**
+ * A question someone needs help with, an official challenge (written by admins, solved for points),
+ * or a discussion: the post-submit thread on one lab, war room or decision (see `ref`).
+ */
 export const post = pgTable(
   "post",
   {
     id: text("id").primaryKey(),
-    kind: text("kind").$type<"question" | "challenge">().notNull(),
+    kind: text("kind").$type<"question" | "challenge" | "discussion">().notNull(),
+    /** Discussions only: what it is about, e.g. "lab:ai-erp-flow-retry" or "war-room:customers-charged-twice". */
+    ref: text("ref").unique(),
     authorId: userRef(),
     title: text("title").notNull(),
     body: text("body").notNull(),
@@ -143,6 +188,8 @@ export const answer = pgTable(
     score: integer("score").notNull().default(0),
     /** Challenge solutions only: approved by an admin, which awards the challenge's points. */
     approved: boolean("approved").notNull().default(false),
+    /** Discussion explanations only: the structured fields the body is rendered from. */
+    fields: jsonb("fields").$type<ExplanationFields>(),
     hidden: boolean("hidden").notNull().default(false),
     deletedAt: timestamp("deleted_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -153,6 +200,9 @@ export const answer = pgTable(
 
 export type CommunityTarget = "post" | "answer" | "comment";
 
+/** Structured parts of a peer review on a discussion explanation (comment.review). */
+export type ReviewFields = { strengths: string; risk: string; suggestion: string };
+
 export const comment = pgTable(
   "comment",
   {
@@ -161,6 +211,11 @@ export const comment = pgTable(
     targetId: text("target_id").notNull(),
     authorId: userRef(),
     body: text("body").notNull(),
+    /** "review": a structured peer review on a discussion explanation, rendered into body as well. */
+    kind: text("kind").$type<"comment" | "review">().notNull().default("comment"),
+    review: jsonb("review").$type<ReviewFields>(),
+    /** Reviews only: the explanation's author marked it helpful (earns the reviewer points). */
+    helpful: boolean("helpful").notNull().default(false),
     hidden: boolean("hidden").notNull().default(false),
     deletedAt: timestamp("deleted_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -202,6 +257,32 @@ export const repEvent = pgTable(
     index("rep_event_user_idx").on(t.userId, t.createdAt),
     index("rep_event_ref_idx").on(t.refId),
   ],
+);
+
+/* ---------- Cohorts and peer reviews (official cohorts are defined in src/lib/collab-rules.ts) ---------- */
+
+export const cohortMember = pgTable(
+  "cohort_member",
+  {
+    cohortSlug: text("cohort_slug").notNull(),
+    userId: userRef(),
+    joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.cohortSlug, t.userId] }), index("cohort_member_user_idx").on(t.userId)],
+);
+
+/** An explanation its author asked a cohort to review. One open request per explanation. */
+export const reviewRequest = pgTable(
+  "review_request",
+  {
+    answerId: text("answer_id")
+      .primaryKey()
+      .references(() => answer.id, { onDelete: "cascade" }),
+    cohortSlug: text("cohort_slug").notNull(),
+    userId: userRef(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("review_request_cohort_idx").on(t.cohortSlug, t.createdAt)],
 );
 
 export const report = pgTable(

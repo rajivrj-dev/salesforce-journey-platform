@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { deepDives, errors, levels, modules, warRooms, decisions, scenarioSets } from "@/content/registry";
+import { deepDives, errors, labs, levels, modules, warRooms, decisions, scenarioSets } from "@/content/registry";
 import { FadeIn } from "@/components/fade-in";
 import { HeroIllustration } from "@/components/hero-illustration";
 import { CountUp } from "@/components/count-up";
@@ -13,6 +13,13 @@ const features = [
     body: "A Sev-1 lands. Read the logs, find the root cause, choose the fix. Exactly what support and architects do.",
     icon: "M12 3 2 21h20L12 3Zm0 6v5m0 3v.5",
     tone: "bg-red-50 text-red-600",
+  },
+  {
+    href: "/labs",
+    title: "Scenario Labs",
+    body: "AI-generated code that breaks at scale, agents that overstep. Make your diagnosis, then the architect's reasoning unlocks.",
+    icon: "M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3M8 3h8",
+    tone: "bg-amber-50 text-amber-600",
   },
   {
     href: "/exams",
@@ -35,6 +42,13 @@ const features = [
     icon: "M12 3v6m0 0-5 5m5-5 5 5M5 14v7m14-7v7",
     tone: "bg-gold-100 text-gold-600",
   },
+  {
+    href: "/community",
+    title: "Community",
+    body: "Ask when you're stuck, answer when you know, and take on challenges set by architects for community points.",
+    icon: "M17 20h5v-2a4 4 0 0 0-5-3.9M9 20H2v-2a4 4 0 0 1 7-2.6M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+    tone: "bg-emerald-50 text-emerald-600",
+  },
 ];
 
 /** Home for signed-in learners (and everyone when sign-in is switched off). */
@@ -43,7 +57,7 @@ export function MemberHome() {
     { n: modules.length, label: "modules" },
     { n: deepDives.length, label: "deep dives" },
     { n: errors.length, label: "real errors explained" },
-    { n: warRooms.length + decisions.length + scenarioSets.length, label: "war rooms and challenges" },
+    { n: warRooms.length + decisions.length + scenarioSets.length + labs.length, label: "war rooms and challenges" },
   ];
   return (
     <div className="space-y-24">

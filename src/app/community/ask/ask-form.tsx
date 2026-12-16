@@ -31,7 +31,8 @@ export default function AskForm() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState(questionTemplate);
   const [tagInput, setTagInput] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
+  // A cohort page links here with ?tag=cohort-... so the question shows on that cohort's board.
+  const [tags, setTags] = useState<string[]>(() => cleanTags([params.get("tag") ?? ""]));
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [similar, setSimilar] = useState<Similar[]>([]);
   const [busy, setBusy] = useState(false);

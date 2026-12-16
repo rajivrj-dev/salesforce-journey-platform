@@ -1,6 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { connection } from "next/server";
 import { CompleteButton } from "@/components/complete-button";
+import { DiscussionPanel } from "@/components/discussions/discussion-panel";
+import { DiscussionUnlockProvider } from "@/components/discussions/unlock-context";
 import type { ActivityKind } from "@/lib/progress";
 
 const theme: Record<string, { label: string; accent: string; bg: string }> = {
@@ -9,7 +12,16 @@ const theme: Record<string, { label: string; accent: string; bg: string }> = {
   scenario: { label: "Scenario set", accent: "text-brand-200", bg: "from-ink-900 via-ink-700 to-brand-700" },
 };
 
-/** Shared page frame for war rooms, decisions and scenario sets: branded header, body, XP claim. */
+/** Per-request part: the discussion depends on who is viewing. */
+async function Discussion({ discussionRef }: { discussionRef: string }) {
+  await connection();
+  return <DiscussionPanel discussionRef={discussionRef} lockedHint="Pick your answer above to join it." />;
+}
+
+/**
+ * Shared page frame for war rooms, decisions and scenario sets: branded header, body, XP claim.
+ * War rooms and decisions also get a discussion that opens once the learner picks an answer.
+ */
 export function DetailShell({
   kind,
   id,
@@ -28,6 +40,7 @@ export function DetailShell({
   children: ReactNode;
 }) {
   const t = theme[kind];
+  const discussionRef = kind === "scenario" ? null : id;
   return (
     <article className="focus-article space-y-8">
       <Link href={back.href} className="text-sm text-ink-500 hover:text-brand-700">
@@ -42,8 +55,19 @@ export function DetailShell({
         <h1 className="relative mt-2 text-3xl font-semibold sm:text-4xl">{title}</h1>
         <p className="relative mt-3 max-w-2xl text-ink-200">{summary}</p>
       </header>
-      <div className="prose prose-slate max-w-none prose-headings:text-ink-900 prose-a:text-brand-700">{children}</div>
+      {discussionRef ? (
+        <DiscussionUnlockProvider discussionRef={discussionRef}>
+          <div className="prose prose-slate max-w-none prose-headings:text-ink-900 prose-a:text-brand-700">{children}</div>
+        </DiscussionUnlockProvider>
+      ) : (
+        <div className="prose prose-slate max-w-none prose-headings:text-ink-900 prose-a:text-brand-700">{children}</div>
+      )}
       <CompleteButton id={id} kind={kind} label={kind === "war-room" ? "Incident resolved" : "Mark as complete"} />
+      {discussionRef && (
+        <Suspense fallback={null}>
+          <Discussion discussionRef={discussionRef} />
+        </Suspense>
+      )}
     </article>
   );
 }

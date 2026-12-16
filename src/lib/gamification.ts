@@ -6,7 +6,7 @@
 import * as registry from "@/content/registry";
 import { examLevels } from "@/lib/exam-rules";
 
-export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario" | "exam";
+export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario" | "lab" | "exam";
 
 /** Activity ids look like "module:crm-basics" or "war-room:customers-charged-twice". */
 export type ActivityId = `${ActivityKind}:${string}`;
@@ -17,6 +17,8 @@ export const XP: Record<ActivityKind, number> = {
   "war-room": 250,
   decision: 100,
   scenario: 120,
+  /** Submitting a Scenario Lab. Only the server can award this (see src/lib/lab-store.ts). */
+  lab: 100,
   /** Passing a level exam. Only the server can award this (see src/lib/exam-store.ts). */
   exam: 400,
 };
@@ -27,6 +29,7 @@ export const kindLabel: Record<ActivityKind, string> = {
   "war-room": "War room",
   decision: "Decision",
   scenario: "Scenario set",
+  lab: "Scenario lab",
   exam: "Level exam",
 };
 
@@ -82,6 +85,11 @@ export function nextRankHint({ xp, next, examGate }: Pick<ReturnType<typeof rank
   return `${next.minXp - xp} XP to ${next.name}`;
 }
 
+/** Kinds only the server may record (graded or submitted server-side), never claimed from the browser. */
+export const serverAwardedKinds: ActivityKind[] = ["exam", "lab"];
+
+export const isServerAwarded = (id: string) => serverAwardedKinds.some((k) => id.startsWith(`${k}:`));
+
 export function parseActivity(id: string): { kind: ActivityKind; slug: string } | null {
   const i = id.indexOf(":");
   if (i < 1) return null;
@@ -102,6 +110,7 @@ export function catalog(): Record<ActivityKind, Slugged[]> {
     "war-room": registry.warRooms,
     decision: registry.decisions,
     scenario: registry.scenarioSets,
+    lab: registry.labs,
     exam: examLevels().map((slug) => ({ slug, level: slug })),
   };
 }
@@ -234,6 +243,14 @@ export const achievementBadges: Badge[] = [
 ];
 
 achievementBadges.push(
+  {
+    id: "flaw-finder",
+    name: "Flaw Finder",
+    description: "Submit 5 Scenario Labs.",
+    icon: "🔍",
+    tone: "gold",
+    progress: (d) => (registry.labs.length ? Math.min(1, count(d, "lab") / 5) : null),
+  },
   {
     id: "first-pass",
     name: "Exam Ready",

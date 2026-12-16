@@ -20,6 +20,12 @@ export const pointsFor = (d: Difficulty) => difficulties.find((x) => x.id === d)
 export const REP = {
   question_upvoted: 5,
   answer_upvoted: 10,
+  /** A post-submit discussion explanation (lab, war room or decision) upvoted. */
+  explanation_upvoted: 10,
+  /** A reader marked a foundation-lab explanation "clear for beginners". */
+  beginner_clear: 5,
+  /** The explanation's author marked your peer review helpful. */
+  review_helpful: 15,
   downvoted: -2,
   downvote_cast: -1,
   answer_accepted: 15,
@@ -31,6 +37,9 @@ export type RepReason = keyof typeof REP | "challenge_solved";
 export const repLabel: Record<RepReason, string> = {
   question_upvoted: "Question upvoted",
   answer_upvoted: "Answer upvoted",
+  explanation_upvoted: "Explanation upvoted",
+  beginner_clear: "Clear for beginners",
+  review_helpful: "Helpful peer review",
   downvoted: "Downvoted",
   downvote_cast: "You downvoted",
   answer_accepted: "Answer accepted",
@@ -85,7 +94,13 @@ export const suggestedTags = [
   "career",
 ];
 
-export const reportReasons = ["Spam or advertising", "Rude or abusive", "Contains credentials or customer data", "Off-topic"];
+export const reportReasons = [
+  "Spam or advertising",
+  "Rude or abusive",
+  "Contains credentials or customer data",
+  "Shares exam questions or answers",
+  "Off-topic",
+];
 
 /** Lowercase, hyphenated, deduplicated tags; anything else is dropped. */
 export function cleanTags(input: unknown): string[] {

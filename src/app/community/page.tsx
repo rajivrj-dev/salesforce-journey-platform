@@ -73,6 +73,12 @@ async function Feed({ searchParams }: { searchParams: Search }) {
             <p className="mt-1 text-ink-500">Ask, answer and solve real Salesforce problems with people around the world.</p>
           </div>
           <div className="flex items-center gap-3">
+          <Link href="/community/cohorts" className="text-sm text-ink-500 hover:text-ink-900 hover:underline">
+            Cohorts
+          </Link>
+          <Link href="/community/guidelines" className="text-sm text-ink-500 hover:text-ink-900 hover:underline">
+            Rules
+          </Link>
           {admin && (
             <Link href="/community/moderation" className="text-sm text-ink-500 hover:text-ink-900 hover:underline">
               Moderation

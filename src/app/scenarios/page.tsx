@@ -19,6 +19,17 @@ export default function ListPage() {
           Real project situations at GlobalMart, as interview and on-the-job questions. Pick an answer to see why each option is right or wrong.
         </p>
       </header>
+      <Link
+        href="/labs"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-ink-900 via-ink-900 to-violet-900 p-6 text-white transition hover:-translate-y-0.5 hover:shadow-lg"
+      >
+        <span className="max-w-xl">
+          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-400">New: Scenario Labs</span>
+          <span className="mt-1 block text-xl font-semibold">Spot the AI build flaw. Find the missing agent guardrail.</span>
+          <span className="mt-1 block text-sm text-ink-200">Diagnose first, then the explanation, safer design and trade-offs unlock.</span>
+        </span>
+        <span className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-ink-900">Open the labs →</span>
+      </Link>
       {order.map(({ difficulty, blurb }) => {
         const sets = scenarioSets.filter((s) => s.difficulty === difficulty);
         if (sets.length === 0) return null;

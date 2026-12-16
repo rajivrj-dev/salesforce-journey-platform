@@ -39,7 +39,7 @@ async function Queue() {
             <span className="font-semibold text-rose-700">{i.flags} {i.flags === 1 ? "flag" : "flags"}</span>
             {i.hidden && <span className="text-amber-700">Hidden</span>}
             <span className="text-ink-500">by {i.authorName}</span>
-            <Link href={`/community/p/${i.postId}`} className="ml-auto text-brand-700 hover:underline">
+            <Link href={i.href} className="ml-auto text-brand-700 hover:underline">
               Open
             </Link>
           </div>
