@@ -129,6 +129,12 @@ export const scenarioSets: ScenarioSet[] = [
   { slug: "integration-beginner", difficulty: "Beginner", title: "Integration basics at GlobalMart", summary: "What connects to what, where credentials live and how to read an integration log." },
   { slug: "integration-intermediate", difficulty: "Intermediate", title: "Debugging GlobalMart's ERP and payment code", summary: "Read real Apex, LWC and test code and find what breaks in production." },
   { slug: "integration-expert", difficulty: "Expert", title: "Designing GlobalMart's integration architecture", summary: "Idempotency, reconciliation, sandbox safety, bidirectional sync and PCI scope." },
+  { slug: "admin-beginner", difficulty: "Beginner", title: "Your first month as GlobalMart's admin", summary: "Visibility tickets, data model choices, flows, data loads and dashboards, as they really arrive." },
+  { slug: "support-beginner", difficulty: "Beginner", title: "On the production support rota", summary: "Audit trail, debug logs, login history, limits and triage: the first tools of every support engineer." },
+  { slug: "developer-intermediate", difficulty: "Intermediate", title: "Code review: GlobalMart's Apex and LWC", summary: "Review real-looking Apex, triggers, tests and components, and find what breaks in production." },
+  { slug: "async-integration-intermediate", difficulty: "Intermediate", title: "Async jobs, events and callouts", summary: "Named Credentials, Queueables, batches, Platform Events, CDC and idempotent endpoints." },
+  { slug: "architecture-expert", difficulty: "Expert", title: "Architecture decisions at GlobalMart's scale", summary: "Data skew, selectivity, archiving, portal sharing, event-driven design, delivery and org strategy." },
+  { slug: "incidents-expert", difficulty: "Expert", title: "Incident command: triage from the evidence", summary: "Lock storms, suspended subscribers, expired certificates, data leaks and token theft." },
 ];
 
 /** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */
