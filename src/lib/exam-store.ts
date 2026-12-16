@@ -57,7 +57,7 @@ function publicQuestion(aq: AttemptQuestion): PublicQuestion {
       topics: [],
       title: "Question retired",
       scenario: "This question was removed from the bank after the attempt started.",
-      prompt: "Pick any option to move on.",
+      prompt: "It counts as correct whatever you pick.",
       choices: aq.order.map(() => "—"),
     };
   return {
@@ -134,7 +134,8 @@ export async function examStatuses(userId: string, db: Db = getDb()): Promise<Ex
 }
 
 /** Grades expired, never-submitted attempts as fails so the timer can't be dodged by closing the tab. */
-async function expireAbandoned(userId: string, db: Db = getDb()) {
+/** Returns the attempts that are still open. */
+async function expireAbandoned(userId: string, db: Db = getDb()): Promise<AttemptRow[]> {
   const open = await db
     .select()
     .from(examAttempt)
@@ -146,6 +147,7 @@ async function expireAbandoned(userId: string, db: Db = getDb()) {
       .set({ submittedAt: a.expiresAt, score: 0, passed: false, late: true, answers: a.questions.map(() => null) })
       .where(and(eq(examAttempt.id, a.id), isNull(examAttempt.submittedAt)));
   }
+  return open.filter((a) => isOpen(a));
 }
 
 export class ExamError extends Error {
@@ -180,8 +182,8 @@ export type AttemptResult = {
     id: string;
     /** Shown-order index the learner picked, or null. */
     picked: number | null;
-    /** Shown-order index of the right answer; -1 when held back (wrong answer in a failed attempt). */
-    correct: number;
+    /** Shown-order index of the right answer; null when held back (wrong answer in a failed attempt) or retired. */
+    correct: number | null;
     /** Explanations in shown order. */
     explanations: string[];
     takeaway: string;
@@ -229,12 +231,13 @@ async function loadAttempt(userId: string, id: string) {
   return a;
 }
 
-function resultFor(a: AttemptRow): AttemptResult | null {
+/** hideReview: a retake of this level is open, so no answers may be shown. */
+function resultFor(a: AttemptRow, hideReview = false): AttemptResult | null {
   if (!a.submittedAt || a.score === null || !a.answers) return null;
   const topics = new Map<string, { correct: number; total: number }>();
   const review = a.questions.map((aq, i) => {
     const q = examQuestion(aq.id);
-    const correct = q ? aq.order.findIndex((orig) => q.choices[orig].correct) : -1;
+    const correct = q ? aq.order.findIndex((orig) => q.choices[orig].correct) : null;
     const picked = a.answers![i] ?? null;
     for (const t of q?.topics ?? []) {
       const s = topics.get(t) ?? { correct: 0, total: 0 };
@@ -248,7 +251,7 @@ function resultFor(a: AttemptRow): AttemptResult | null {
     return {
       id: aq.id,
       picked,
-      correct: reveal ? correct : -1,
+      correct: reveal ? correct : null,
       explanations: q && reveal ? aq.order.map((orig) => q.choices[orig].explanation) : [],
       takeaway: reveal ? (q?.takeaway ?? "") : "",
     };
@@ -261,28 +264,16 @@ function resultFor(a: AttemptRow): AttemptResult | null {
     late: a.late,
     submittedAt: a.submittedAt.toISOString(),
     topics: [...topics].map(([topic, s]) => ({ topic, ...s })).sort((x, y) => x.correct / x.total - y.correct / y.total),
-    review,
+    ...(hideReview ? { review: [], reviewHidden: true } : { review }),
   };
 }
 
-/**
- * A graded attempt's result. While the learner has another attempt open at the same level,
- * the answer review is held back so it can't be read in a second tab during the retake.
- */
-async function guardedResult(userId: string, a: AttemptRow): Promise<AttemptResult | null> {
-  const result = resultFor(a);
-  if (!result) return null;
-  const [open] = await getDb()
-    .select({ id: examAttempt.id })
-    .from(examAttempt)
-    .where(and(eq(examAttempt.userId, userId), eq(examAttempt.level, a.level), isNull(examAttempt.submittedAt)))
-    .limit(1);
-  return open ? { ...result, review: [], reviewHidden: true } : result;
-}
-
 export async function viewAttempt(userId: string, id: string): Promise<AttemptView> {
-  await expireAbandoned(userId);
+  // Sequential: expiring first means an attempt whose time ran out loads already graded.
+  const open = await expireAbandoned(userId);
   const a = await loadAttempt(userId, id);
+  // While a retake of this level is open, older attempts' answers stay hidden (no second-tab lookups).
+  const retakeOpen = open.some((o) => o.level === a.level && o.id !== a.id);
   return {
     id: a.id,
     level: a.level,
@@ -291,7 +282,7 @@ export async function viewAttempt(userId: string, id: string): Promise<AttemptVi
     serverNow: new Date().toISOString(),
     passPct: a.passPct,
     questions: a.questions.map(publicQuestion),
-    result: await guardedResult(userId, a),
+    result: resultFor(a, retakeOpen),
   };
 }
 
@@ -310,7 +301,9 @@ export async function submitAttempt(userId: string, id: string, answers: unknown
     : a.questions.reduce((sum, aq, i) => {
         const q = examQuestion(aq.id);
         const pick = clean[i];
-        return sum + (q && pick !== null && q.choices[aq.order[pick]]?.correct ? 1 : 0);
+        // A question retired from the bank mid-attempt counts as correct, so it can't cost a pass.
+        if (!q) return sum + 1;
+        return sum + (pick !== null && q.choices[aq.order[pick]]?.correct ? 1 : 0);
       }, 0);
   const passed = !late && score * 100 >= a.passPct * a.total;
 

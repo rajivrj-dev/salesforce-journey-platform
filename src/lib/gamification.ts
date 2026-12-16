@@ -55,14 +55,14 @@ export const ARCHITECT_XP = 2100;
  */
 export function rankFor(xp: number, done?: Set<string>) {
   let rankIndex = 0;
-  /** Level whose exam is holding back a promotion the learner has the XP for. */
-  let examGate: { slug: string; number: number; title: string } | null = null;
+  /** Number of the level whose exam is holding back a promotion the learner has the XP for. */
+  let examGate: number | null = null;
   for (let i = 0; i < ranks.length; i++) {
     if (xp < ranks[i].minXp) break;
     if (done && i > 0) {
       const prev = registry.levels[i - 1];
       if (prev && examLevels().includes(prev.slug) && !done.has(`exam:${prev.slug}`)) {
-        examGate = { slug: prev.slug, number: prev.number, title: prev.title };
+        examGate = prev.number;
         break;
       }
     }
@@ -78,7 +78,7 @@ export function rankFor(xp: number, done?: Set<string>) {
 /** "250 XP to Developer", or which exam stands between the learner and their next rank. */
 export function nextRankHint({ xp, next, examGate }: Pick<ReturnType<typeof rankFor>, "next" | "examGate"> & { xp: number }) {
   if (!next) return "Top rank reached";
-  if (examGate) return `Pass the Level ${examGate.number} exam to become ${next.name}`;
+  if (examGate !== null) return `Pass the Level ${examGate} exam to become ${next.name}`;
   return `${next.minXp - xp} XP to ${next.name}`;
 }
 

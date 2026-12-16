@@ -27,7 +27,7 @@ type Result = {
   late: boolean;
   submittedAt: string;
   topics: { topic: string; correct: number; total: number }[];
-  review: { id: string; picked: number | null; correct: number; explanations: string[]; takeaway: string }[];
+  review: { id: string; picked: number | null; correct: number | null; explanations: string[]; takeaway: string }[];
   /** Answers are held back while a retake of this level is in progress. */
   reviewHidden?: boolean;
 };
@@ -298,9 +298,7 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
 
 function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
   const lvl = levels.find((l) => l.slug === attempt.level);
-  const [onlyWrong, setOnlyWrong] = useState(!result.passed);
   const { signedIn } = useProgress();
-  const items = attempt.questions.map((q, i) => ({ q, r: result.review[i], n: i + 1 })).filter(({ r }) => !onlyWrong || r.picked !== r.correct);
 
   return (
     <div className="space-y-8">
@@ -349,69 +347,81 @@ function Review({ attempt, result }: { attempt: Attempt; result: Result }) {
         </section>
       )}
 
-      {result.reviewHidden ? (
-        <p className="rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-500">
-          Answers for this attempt are hidden while you have a retake of this exam in progress. They come back once you submit it.
-        </p>
-      ) : (
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ink-900">{result.passed ? "Answers and explanations" : "Your answers"}</h2>
-          <label className="flex items-center gap-2 text-sm text-ink-500">
-            <input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} /> Only show mistakes
-          </label>
-        </div>
-        {items.length === 0 && <p className="text-sm text-ink-500">No mistakes. Nicely done.</p>}
-        {items.map(({ q, r, n }) => {
-          const right = r.picked === r.correct;
-          return (
-            <article key={q.id} className="space-y-4 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="font-display text-lg font-semibold text-ink-900">
-                  {n}. {q.title}
-                </h3>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${right ? "bg-emerald-50 text-emerald-700" : r.picked === null ? "bg-ink-50 text-ink-500" : "bg-red-50 text-red-600"}`}>
-                  {right ? "Correct" : r.picked === null ? "Skipped" : "Wrong"}
-                </span>
-              </div>
-              <RichText text={q.scenario} className="text-sm text-ink-700" />
-              {q.code && <CodeBlock code={q.code} />}
-              <p className="font-semibold text-ink-900">{q.prompt}</p>
-              <ul className="space-y-2">
-                {q.choices.map((c, i) => {
-                  const isCorrect = i === r.correct;
-                  const isPicked = i === r.picked;
-                  return (
-                    <li
-                      key={i}
-                      className={`rounded-xl border px-4 py-3 text-sm ${isCorrect ? "border-emerald-300 bg-emerald-50" : isPicked ? "border-red-200 bg-red-50" : "border-ink-100"}`}
-                    >
-                      <p className="flex gap-3 text-ink-900">
-                        <span className="font-mono text-xs text-ink-500">{letter(i)}</span>
-                        <span className="font-medium">{c}</span>
-                        {isCorrect && <span className="ml-auto text-xs font-semibold text-emerald-700">Right answer</span>}
-                        {isPicked && !isCorrect && <span className="ml-auto text-xs font-semibold text-red-600">Your answer</span>}
-                      </p>
-                      {r.explanations[i] && <p className="mt-1 pl-6 text-ink-500">{r.explanations[i]}</p>}
-                    </li>
-                  );
-                })}
-              </ul>
-              {r.correct === -1 && (
-                <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                  The right answer unlocks when you pass this exam. Topic: {q.topics.join(", ") || "General"}.
-                </p>
-              )}
-              {r.takeaway && (
-                <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
-                  <strong>Remember:</strong> {r.takeaway}
-                </p>
-              )}
-            </article>
-          );
-        })}
-      </section>
-      )}
+      <AnswerList attempt={attempt} result={result} />
     </div>
+  );
+}
+
+/** Each question with the learner's pick and, where revealed, the right answer and explanations. */
+function AnswerList({ attempt, result }: { attempt: Attempt; result: Result }) {
+  const [onlyWrong, setOnlyWrong] = useState(!result.passed);
+  if (result.reviewHidden)
+    return (
+      <p className="rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-500">
+        Answers for this attempt are hidden while you have a retake of this exam in progress. They come back once you submit it.
+      </p>
+    );
+  // A hidden answer is null, so check picked too: a skip must never match it.
+  const isRight = (r: Result["review"][number]) => r.picked !== null && r.picked === r.correct;
+  const items = attempt.questions.map((q, i) => ({ q, r: result.review[i], n: i + 1 })).filter(({ r }) => !onlyWrong || !isRight(r));
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-ink-900">{result.passed ? "Answers and explanations" : "Your answers"}</h2>
+        <label className="flex items-center gap-2 text-sm text-ink-500">
+          <input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} /> Only show mistakes
+        </label>
+      </div>
+      {items.length === 0 && <p className="text-sm text-ink-500">No mistakes. Nicely done.</p>}
+      {items.map(({ q, r, n }) => {
+        const right = isRight(r);
+        return (
+          <article key={q.id} className="space-y-4 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="font-display text-lg font-semibold text-ink-900">
+                {n}. {q.title}
+              </h3>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${right ? "bg-emerald-50 text-emerald-700" : r.picked === null ? "bg-ink-50 text-ink-500" : "bg-red-50 text-red-600"}`}>
+                {right ? "Correct" : r.picked === null ? "Skipped" : "Wrong"}
+              </span>
+            </div>
+            <RichText text={q.scenario} className="text-sm text-ink-700" />
+            {q.code && <CodeBlock code={q.code} />}
+            <p className="font-semibold text-ink-900">{q.prompt}</p>
+            <ul className="space-y-2">
+              {q.choices.map((c, i) => {
+                const isCorrect = i === r.correct;
+                const isPicked = i === r.picked;
+                return (
+                  <li
+                    key={i}
+                    className={`rounded-xl border px-4 py-3 text-sm ${isCorrect ? "border-emerald-300 bg-emerald-50" : isPicked ? "border-red-200 bg-red-50" : "border-ink-100"}`}
+                  >
+                    <p className="flex gap-3 text-ink-900">
+                      <span className="font-mono text-xs text-ink-500">{letter(i)}</span>
+                      <span className="font-medium">{c}</span>
+                      {isCorrect && <span className="ml-auto text-xs font-semibold text-emerald-700">Right answer</span>}
+                      {isPicked && !isCorrect && <span className="ml-auto text-xs font-semibold text-red-600">Your answer</span>}
+                    </p>
+                    {r.explanations[i] && <p className="mt-1 pl-6 text-ink-500">{r.explanations[i]}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+            {r.correct === null && (
+              <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                The right answer unlocks when you pass this exam. Topic: {q.topics.join(", ") || "General"}.
+              </p>
+            )}
+            {r.takeaway && (
+              <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
+                <strong>Remember:</strong> {r.takeaway}
+              </p>
+            )}
+          </article>
+        );
+      })}
+    </section>
   );
 }

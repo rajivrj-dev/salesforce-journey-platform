@@ -5,6 +5,8 @@ import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { getDb, isDbConfigured, schema } from "@/db";
 
+const cleanName = (name: string) => name.trim().slice(0, 40) || "Learner";
+
 function createAuth() {
   const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = process.env;
   return betterAuth({
@@ -25,10 +27,8 @@ function createAuth() {
     databaseHooks: {
       user: {
         // Names show on the public leaderboard: keep them short even when the API is called directly.
-        create: { before: async (u) => ({ data: { ...u, name: u.name.trim().slice(0, 40) || "Learner" } }) },
-        update: {
-          before: async (u) => ({ data: typeof u.name === "string" ? { ...u, name: u.name.trim().slice(0, 40) || "Learner" } : u }),
-        },
+        create: { before: async (u) => ({ data: { ...u, name: cleanName(u.name) } }) },
+        update: { before: async (u) => ({ data: typeof u.name === "string" ? { ...u, name: cleanName(u.name) } : u }) },
       },
     },
     socialProviders: {
