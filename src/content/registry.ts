@@ -55,6 +55,18 @@ export type DeepDiveEntry = {
   tags: string[];
 };
 
+export type IncidentEntry = {
+  slug: string;
+  title: string;
+  /** Who it happened to, e.g. "Salesforce", "Cloudflare" or "GlobalMart (fictional)". */
+  org: string;
+  /** Year it happened, or "Illustrative". */
+  when: string;
+  kind: "Real public event" | "Illustrative";
+  category: "Platform outage" | "Security" | "Cloud and internet" | "Deployment" | "Governor limits" | "Large data" | "Integration";
+  summary: string;
+};
+
 export type Decision = {
   slug: string;
   title: string;
@@ -135,10 +147,36 @@ export const decisions: Decision[] = [
   { slug: "show-payment-transactions", title: "Showing payment transactions in Salesforce", summary: "External objects, a copied object, or a live lookup in a component?" },
 ];
 
+/** Incident Library: real public production incidents and illustrative GlobalMart ones. Body: src/content/incidents/<slug>.mdx */
+export const incidents: IncidentEntry[] = [
+  { slug: "salesforce-na14-outage-2016", title: "The NA14 outage and five lost hours", org: "Salesforce", when: "2016", kind: "Real public event", category: "Platform outage", summary: "A database integrity failure forced a restore from backup and erased five hours of customer data." },
+  { slug: "salesforce-permissions-incident-2019", title: "The script that gave everyone access", org: "Salesforce", when: "2019", kind: "Real public event", category: "Security", summary: "A database script granted broad data access in Pardot-linked orgs, and Salesforce cut off 100+ instances to contain it." },
+  { slug: "salesforce-dns-outage-2021", title: "The emergency DNS change", org: "Salesforce", when: "2021", kind: "Real public event", category: "Deployment", summary: "A DNS change pushed globally through an emergency process locked customers out for about five hours." },
+  { slug: "experience-cloud-guest-user-leaks-2023", title: "Public sites leaking private data", org: "Many Salesforce customers", when: "2023", kind: "Real public event", category: "Security", summary: "Misconfigured guest user access exposed Social Security and bank numbers on public Experience Cloud sites." },
+  { slug: "unc6040-vishing-data-loader-2025", title: "The phone call that installed Data Loader", org: "Many Salesforce customers", when: "2025", kind: "Real public event", category: "Security", summary: "Attackers posing as IT support talked employees into authorising a malicious connected app, then exported data." },
+  { slug: "salesloft-drift-oauth-token-theft-2025", title: "Stolen OAuth tokens from a trusted app", org: "Salesloft Drift customers", when: "2025", kind: "Real public event", category: "Security", summary: "Tokens stolen from a third-party chat app were used to export data from hundreds of Salesforce orgs and hunt for secrets." },
+  { slug: "gainsight-connected-app-tokens-2025", title: "When Salesforce revoked a vendor's tokens", org: "Gainsight customers", when: "2025", kind: "Real public event", category: "Security", summary: "Unusual activity through a vendor's connected apps led Salesforce to revoke every token and pull the apps." },
+  { slug: "heroku-outage-2025", title: "The update that cut off the network", org: "Heroku", when: "2025", kind: "Real public event", category: "Platform outage", summary: "An unplanned automatic OS update broke outbound networking, and the status tools went down with it." },
+  { slug: "cloudflare-outage-2025", title: "The config file that doubled in size", org: "Cloudflare", when: "2025", kind: "Real public event", category: "Cloud and internet", summary: "A permissions change doubled a generated file past a hard limit, and code crashed instead of coping." },
+  { slug: "aws-us-east-1-outage-2025", title: "A DNS race condition and a cascading recovery", org: "AWS", when: "2025", kind: "Real public event", category: "Cloud and internet", summary: "An empty DNS record took down DynamoDB in us-east-1, and every recovery step triggered the next failure." },
+  { slug: "google-cloud-outage-2025", title: "A null pointer with no feature flag", org: "Google Cloud", when: "2025", kind: "Real public event", category: "Deployment", summary: "Unflagged new code crashed on blank fields replicated worldwide, and restarts overloaded the database." },
+  { slug: "crowdstrike-channel-file-291-2024", title: "21 fields expected, 20 supplied", org: "CrowdStrike", when: "2024", kind: "Real public event", category: "Deployment", summary: "A content update that passed validation crashed more than 8 million Windows machines at once." },
+  { slug: "knight-capital-deployment-2012", title: "$460 million in 45 minutes", org: "Knight Capital", when: "2012", kind: "Real public event", category: "Deployment", summary: "An incomplete deployment and a reused flag woke dead code that flooded the market with orders." },
+  { slug: "globalmart-black-friday-cpu-storm", title: "Black Friday CPU storm", org: "GlobalMart (fictional)", when: "Illustrative", kind: "Illustrative", category: "Governor limits", summary: "A loyalty recalculation that scaled with order history hit CPU limits at peak, and retries made it worse." },
+  { slug: "globalmart-sharing-recalculation-freeze", title: "The reorg that froze the org", org: "GlobalMart (fictional)", when: "Illustrative", kind: "Illustrative", category: "Large data", summary: "One role change triggered a sharing recalculation over 4.2 million records owned by an integration user." },
+  { slug: "globalmart-retry-storm", title: "The retry storm after the ERP came back", org: "GlobalMart (fictional)", when: "Illustrative", kind: "Illustrative", category: "Integration", summary: "18,000 queued jobs retried in the same second, knocked the ERP over again and drained shared limits." },
+];
+
 export const scenarioSets: ScenarioSet[] = [
   { slug: "integration-beginner", difficulty: "Beginner", title: "Integration basics at GlobalMart", summary: "What connects to what, where credentials live and how to read an integration log." },
   { slug: "integration-intermediate", difficulty: "Intermediate", title: "Debugging GlobalMart's ERP and payment code", summary: "Read real Apex, LWC and test code and find what breaks in production." },
   { slug: "integration-expert", difficulty: "Expert", title: "Designing GlobalMart's integration architecture", summary: "Idempotency, reconciliation, sandbox safety, bidirectional sync and PCI scope." },
+  { slug: "admin-beginner", difficulty: "Beginner", title: "Your first month as GlobalMart's admin", summary: "Visibility tickets, data model choices, flows, data loads and dashboards, as they really arrive." },
+  { slug: "support-beginner", difficulty: "Beginner", title: "On the production support rota", summary: "Audit trail, debug logs, login history, limits and triage: the first tools of every support engineer." },
+  { slug: "developer-intermediate", difficulty: "Intermediate", title: "Code review: GlobalMart's Apex and LWC", summary: "Review real-looking Apex, triggers, tests and components, and find what breaks in production." },
+  { slug: "async-integration-intermediate", difficulty: "Intermediate", title: "Async jobs, events and callouts", summary: "Named Credentials, Queueables, batches, Platform Events, CDC and idempotent endpoints." },
+  { slug: "architecture-expert", difficulty: "Expert", title: "Architecture decisions at GlobalMart's scale", summary: "Data skew, selectivity, archiving, portal sharing, event-driven design, delivery and org strategy." },
+  { slug: "incidents-expert", difficulty: "Expert", title: "Incident command: triage from the evidence", summary: "Lock storms, suspended subscribers, expired certificates, data leaks and token theft." },
 ];
 
 /** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */

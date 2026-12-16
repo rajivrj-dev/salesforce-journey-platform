@@ -6,6 +6,7 @@ import { DebugFlow } from "@/components/debug-flow";
 import { DeepDive } from "@/components/deep-dive-link";
 import { Flow } from "@/components/flow";
 import { Mermaid } from "@/components/mermaid";
+import { QuestionSet } from "@/components/question-set";
 import { Reveal } from "@/components/reveal";
 
 const components: MDXComponents = {
@@ -16,6 +17,7 @@ const components: MDXComponents = {
   DeepDive,
   Flow,
   Mermaid,
+  QuestionSet,
   Reveal,
 };
 

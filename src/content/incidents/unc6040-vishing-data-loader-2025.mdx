@@ -1,0 +1,42 @@
+<Callout type="note" title="Real public event">Based on Google Threat Intelligence Group's report (June 2025, updated August 2025). Google stated attackers manipulated users; no Salesforce vulnerability was exploited.</Callout>
+
+## What happened
+
+From late 2024 into 2025, a group Google tracks as **UNC6040** phoned employees of many companies pretending to be IT support. During the call, they talked the employee through Salesforce's **connected app setup page** and had them enter a "connection code". That authorised an attacker-controlled, often modified, version of **Data Loader** to access the org as that employee.
+
+The attackers then bulk-exported data immediately, and sometimes used harvested credentials to move on to other cloud services. Extortion demands, claiming links to the "ShinyHunters" brand, sometimes came months later. Google's own corporate Salesforce instance was one of the victims (mostly basic business contact data).
+
+## Root cause
+
+- **Social engineering**, not a software bug.
+- Users were able to authorise new connected apps, and the users targeted had **API access and broad read access**.
+- Large exports didn't trigger alerts.
+
+## Impact
+
+Data theft and extortion across many organisations, with attackers using VPN and Tor addresses that made attribution harder.
+
+## How to detect it
+
+<DebugFlow steps={["Connected Apps OAuth Usage: any app you don't recognise?", "Which users authorised it, and when?", "Event Monitoring: API and bulk query volume by user and IP", "Login History: Tor or VPN IP ranges, unusual locations", "Revoke tokens, block the app, reset credentials, then review what was queried"]} />
+
+## Lessons for Salesforce teams
+
+- **Control who can authorise connected apps.** Use admin-approved apps only, and restrict "Customize Application" and "Manage Connected Apps".
+- **API Enabled is a powerful permission.** Most users never need it. Grant it through a permission set, only where required.
+- **IP restrictions and MFA everywhere,** with training on phone-based social engineering.
+- **Alert on bulk exports** with Event Monitoring or Transaction Security policies.
+
+<ChoiceQuiz
+  question="Which single control would most directly have stopped this attack in GlobalMart's org?"
+  choices={[
+    { label: "A stronger password policy with 90-day expiry", verdict: "wrong", explanation: "The user willingly authorised the app; password strength doesn't matter." },
+    { label: "Only allowing admin-approved connected apps, with API Enabled removed from normal users", verdict: "best", explanation: "Right. If users can't authorise unknown apps and don't have API access, the 'connection code' trick fails." },
+    { label: "Turning on field history tracking for Contact", verdict: "wrong", explanation: "History tracks edits. The attackers only read data." }
+  ]}
+/>
+
+## Sources
+
+- [Google Cloud: The cost of a call, from voice phishing to data extortion](https://cloud.google.com/blog/topics/threat-intelligence/voice-phishing-data-extortion)
+- [Google Cloud: Proactive hardening recommendations against UNC6040](https://cloud.google.com/blog/topics/threat-intelligence/unc6040-proactive-hardening-recommendations)

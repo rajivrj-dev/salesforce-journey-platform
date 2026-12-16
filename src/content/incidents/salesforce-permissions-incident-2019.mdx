@@ -1,0 +1,43 @@
+<Callout type="note" title="Real public event">Based on Salesforce's public statements as reported at the time.</Callout>
+
+## What happened
+
+On **17 May 2019**, Salesforce deployed a database script that, for orgs that used or had used **Pardot**, gave every user broad "modify all" style access to the org's data. Any user could suddenly see and edit records their sharing model was supposed to hide.
+
+To stop the exposure, Salesforce **cut access to every instance hosting affected customers**, more than 100 instances. That locked out unaffected customers on those instances too.
+
+## Root cause
+
+A database script with a scope that was far wider than intended. In Salesforce's words: *"The deployment of a database script resulted in granting users broader data access than intended."*
+
+## Impact
+
+- Hours of total outage on the affected instances on a Friday.
+- Salesforce restored access first for System Administrators, then for unaffected orgs.
+- For affected orgs, **admins had to repair profiles and permission sets themselves** where automatic restoration didn't fully work. Some were still fixing permissions days later.
+
+## How you would have debugged it as a customer
+
+<DebugFlow steps={["Users report seeing records they shouldn't", "Check Setup Audit Trail: no change made by your admins", "Check Trust status and Salesforce communications", "When access returns: compare profiles and permission sets with a source-controlled baseline", "Restore from metadata in Git, not from memory"]} />
+
+## Lessons for Salesforce teams
+
+- **Keep your security model in source control.** Orgs that had profiles and permission sets in Git could compare and redeploy. Orgs that configured them only by clicking had to rebuild from memory.
+- **Least privilege by design.** Prefer permission sets and groups; a clean, documented model is far easier to verify after an incident.
+- **Containment beats convenience.** Salesforce chose a broad outage over continued exposure. In your own incidents, stopping a data leak is worth a temporary outage.
+- **Scripts against production data need the same rigour as code:** a dry run, a narrow scope and a tested rollback.
+
+<ChoiceQuiz
+  question="After an incident like this, how do you prove your users' access is back to normal?"
+  choices={[
+    { label: "Ask each team lead whether their users can still do their jobs", verdict: "wrong", explanation: "That checks for too little access, not too much. Over-permissioned users never complain." },
+    { label: "Compare the org's profiles and permission sets against the version in source control", verdict: "best", explanation: "Right. A diff against a known-good baseline shows every unexpected permission, and you can redeploy the baseline." },
+    { label: "Run the 'User Access and Permissions Assistant' for a few sample users", verdict: "possible", explanation: "Helpful for spot checks, but samples can miss affected profiles. A full baseline comparison is stronger." }
+  ]}
+/>
+
+## Sources
+
+- [SecurityWeek: Faulty database script exposed Salesforce data to wrong users](https://www.securityweek.com/faulty-database-script-exposed-salesforce-data-wrong-users)
+- [The Register: Salesforce database outage (17 May 2019)](https://www.theregister.com/2019/05/17/salesforce_database_outage/)
+- [Computer Weekly: Salesforce completes Pardot fix after 12 days of disruption](https://www.computerweekly.com/news/252464214/Salesforce-completes-Pardot-fix-after-12-days-disruption)

@@ -1,0 +1,44 @@
+<Callout type="note" title="Real public event">Based on Google Threat Intelligence Group's advisory (26 August 2025) and press reports. The issue came from a third-party app's tokens, not the core Salesforce platform.</Callout>
+
+## What happened
+
+Between about **8 and 18 August 2025**, a group Google tracks as **UNC6395** used **OAuth tokens stolen from the Salesloft Drift app** (a chat and sales tool connected to many companies' Salesforce orgs) to log in to those orgs and export data at scale.
+
+On **20 August**, Salesloft and Salesforce revoked all Drift access and refresh tokens and removed the app from AppExchange.
+
+## What the attackers did
+
+1. Ran `SELECT COUNT()` queries on Account, Opportunity, User and Case to size each org.
+2. Exported large volumes of records, including Cases.
+3. **Searched the stolen data for secrets**: AWS access keys, passwords, and Snowflake tokens that people had pasted into Case comments and descriptions.
+4. Deleted their query jobs to cover tracks, but the logs remained.
+
+## Root cause
+
+- A trusted third-party vendor was breached, and its stored OAuth tokens were stolen.
+- Each token carried whatever access the connected app's integration user had, often broad.
+- Many orgs stored **credentials inside records**, which turned a CRM data leak into a cloud breach.
+
+## How to investigate in your org
+
+<DebugFlow steps={["List connected apps and their integration users", "Event Monitoring: UniqueQuery and API events for that user", "Look for unusual user agents and Tor IPs", "Search your records for 'AKIA', 'password', 'secret', tokens", "Revoke tokens, rotate every secret found, limit app scopes"]} />
+
+## Lessons for Salesforce teams
+
+- **Every connected app is part of your attack surface.** Inventory them, give each its own least-privilege integration user, avoid the `full` scope and add IP restrictions.
+- **Never store secrets in records.** Support agents paste credentials into Cases; scan for them and educate.
+- **Event Monitoring pays for itself** the day you need to know exactly what was queried.
+
+<ChoiceQuiz
+  question="A vendor whose app connects to GlobalMart's org announces a token breach. What do you do first?"
+  choices={[
+    { label: "Wait for the vendor's full investigation report", verdict: "wrong", explanation: "Their report may take weeks. Attackers act within hours." },
+    { label: "Revoke the app's tokens and block it, then review its user's API activity", verdict: "best", explanation: "Right. Contain first, then investigate what the integration user queried, then rotate anything sensitive it could reach." },
+    { label: "Reset the passwords of all Salesforce users", verdict: "wrong", explanation: "The attacker uses the app's OAuth token, not user passwords." }
+  ]}
+/>
+
+## Sources
+
+- [Google Cloud: Widespread data theft targets Salesforce instances via Salesloft Drift](https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift)
+- [BleepingComputer: Salesloft breached to steal OAuth tokens for Salesforce data theft attacks](https://www.bleepingcomputer.com/news/security/salesloft-breached-to-steal-oauth-tokens-for-salesforce-data-theft-attacks)

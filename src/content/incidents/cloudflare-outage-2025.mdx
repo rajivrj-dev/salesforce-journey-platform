@@ -1,0 +1,40 @@
+<Callout type="note" title="Real public event (outside Salesforce)">Based on Cloudflare's own postmortem. Included because the failure pattern applies directly to Salesforce configuration and integrations.</Callout>
+
+## What happened
+
+On **18 November 2025**, from about 11:20 UTC, a large share of the internet behind Cloudflare returned HTTP 5xx errors. Core traffic recovered at 14:30 UTC when a known-good file was deployed; everything was restored by 17:06 UTC. Cloudflare stated it was not a cyberattack.
+
+## Root cause
+
+1. A **database permissions change** made a query return duplicate rows.
+2. That query builds the **Bot Management "feature file"**, which doubled in size.
+3. The file was pushed to every server. The proxy code had a **hard limit of 200 features** (normally about 60 are used); the oversized file exceeded it.
+4. The code **panicked on the unexpected input** instead of handling it, so requests failed.
+
+## Why it was confusing
+
+The file was regenerated every five minutes, and only some database nodes produced bad files, so the network **flapped between working and failing**. Cloudflare's status page (hosted elsewhere) coincidentally went down too, which made the team suspect an attack.
+
+## The debug path
+
+<DebugFlow steps={["Global 5xx errors, intermittent", "Suspect DDoS because of the flapping and status page", "Correlate with feature file generation every 5 minutes", "Find doubled file size from duplicate query results", "Stop generation, deploy last good file"]} />
+
+## Lessons for Salesforce teams
+
+- **Treat internal config like user input.** Custom metadata, custom settings and files your own jobs produce can still be wrong. Validate them before use.
+- **Hard limits need graceful handling.** In Apex, check sizes before you hit governor limits, and fail soft (skip and log) instead of failing the whole transaction.
+- **Flapping symptoms point to something periodic**: a scheduled job, a cache refresh, a 5-minute poll.
+- **Kill switches.** A custom metadata flag that turns a feature off instantly is one of the cheapest incident tools you can build.
+
+<ChoiceQuiz
+  question="A GlobalMart scheduled job rebuilds a pricing cache every 15 minutes. Checkout fails for 15 minutes, works for 15, then fails again. What's your first hypothesis?"
+  choices={[
+    { label: "The payment gateway has intermittent capacity problems", verdict: "possible", explanation: "Possible, but the exact 15-minute rhythm matches your own job, so check that first." },
+    { label: "Some cache rebuilds produce bad data, and checkout fails until the next good rebuild", verdict: "best", explanation: "Right. Periodic flapping that matches a schedule points at the scheduled thing. Compare good and bad cache contents." },
+    { label: "Users are clicking too fast and hitting a rate limit", verdict: "wrong", explanation: "User behaviour doesn't follow a strict 15-minute cycle." }
+  ]}
+/>
+
+## Sources
+
+- [Cloudflare: Cloudflare outage on November 18, 2025](https://blog.cloudflare.com/18-november-2025-outage/)
