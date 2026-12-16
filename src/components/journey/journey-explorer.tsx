@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { JourneyLevel } from "./types";
+import { useProgress } from "@/lib/progress";
 
 const CampusScene = dynamic(() => import("./campus-scene"), {
   ssr: false,
@@ -13,7 +14,7 @@ const CampusScene = dynamic(() => import("./campus-scene"), {
 function SceneSkeleton() {
   return (
     <div className="flex h-full items-center justify-center">
-      <div className="h-24 w-24 animate-pulse rounded-full bg-cyan-500/20 blur-xl" />
+      <div className="h-24 w-24 animate-pulse rounded-full bg-brand-200 blur-xl" />
       <span className="sr-only">Loading 3D campus</span>
     </div>
   );
@@ -40,7 +41,7 @@ export default function JourneyExplorer({ levels }: { levels: JourneyLevel[] }) 
   const reducedMotion = useSyncExternalStore(subscribeMotion, getMotion, () => false);
   const webgl = useSyncExternalStore(noop, hasWebGL, () => true);
   const [flat, setFlat] = useState(false);
-  const current = levels.find((l) => l.status === "available")?.slug ?? levels[0].slug;
+
   const [selected, setSelected] = useState<string | null>(null);
   const sel = levels.find((l) => l.slug === selected) ?? null;
   const show3D = webgl && !flat;
@@ -53,33 +54,37 @@ export default function JourneyExplorer({ levels }: { levels: JourneyLevel[] }) 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const xp = 340;
-  const nextRankXp = 500;
+  const p = useProgress();
+  // "You are here" = first open level that still has an unfinished module.
+  const current =
+    levels.find((l) => l.status === "available" && l.modules.some((m) => !p.isDone(`module:${m.slug}`)))?.slug ??
+    levels.find((l) => l.status === "available")?.slug ??
+    levels[0].slug;
 
   return (
-    <div className="relative -mx-6 -my-10 overflow-hidden bg-slate-950 text-slate-100 sm:mx-0 sm:my-0 sm:rounded-2xl sm:ring-1 sm:ring-white/10">
+    <div className="relative -mx-6 -my-10 overflow-hidden bg-white text-ink-900 shadow-sm sm:mx-0 sm:my-0 sm:rounded-2xl sm:ring-1 sm:ring-ink-100">
       {/* HUD */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-slate-950/70 px-5 py-3 backdrop-blur">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-ink-100 bg-white/80 px-5 py-3 backdrop-blur">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300">GlobalMart campus</p>
-          <h1 className="text-lg font-semibold">Your Salesforce career</h1>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brand-600">GlobalMart campus</p>
+          <h1 className="text-xl font-semibold text-ink-900">Your Salesforce career</h1>
         </div>
         <div className="flex items-center gap-4">
-          <div className="w-44" title="Sample progress for the prototype">
-            <div className="flex justify-between text-[11px] text-slate-400">
-              <span>Trainee</span>
+          <div className="w-48">
+            <div className="flex justify-between text-[11px] text-ink-500">
+              <span className="font-semibold text-ink-900">{p.rank.name}</span>
               <span>
-                {xp} / {nextRankXp} XP
+                {p.xp} / {p.next?.xp ?? p.xp} XP
               </span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: `${(xp / nextRankXp) * 100}%` }} />
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-ink-100">
+              <div className="h-full rounded-full bg-gradient-to-r from-brand-600 to-gold-400 transition-[width] duration-700" style={{ width: `${p.toNext * 100}%` }} />
             </div>
           </div>
           {webgl && (
             <button
               onClick={() => setFlat((f) => !f)}
-              className="rounded-md border border-white/15 px-3 py-1.5 text-xs hover:bg-white/10"
+              className="rounded-full border border-ink-200 px-3 py-1.5 text-xs font-medium hover:bg-ink-50"
               aria-pressed={flat}
             >
               {flat ? "3D view" : "Flat view"}
@@ -97,39 +102,39 @@ export default function JourneyExplorer({ levels }: { levels: JourneyLevel[] }) 
             <FlatMap levels={levels} selected={selected} current={current} onSelect={setSelected} />
           )}
           {show3D && (
-            <p className="pointer-events-none absolute bottom-3 left-4 text-[11px] text-slate-500">
+            <p className="pointer-events-none absolute bottom-3 left-4 text-[11px] text-ink-500">
               Drag to look around. Click a building to open it.
             </p>
           )}
         </div>
 
         {/* Side panel: always real HTML, so keyboard and screen-reader users get the same map */}
-        <aside className="border-t border-white/10 bg-slate-900/60 p-5 lg:border-l lg:border-t-0">
+        <aside className="border-t border-ink-100 bg-ink-50/60 p-5 lg:border-l lg:border-t-0">
           {sel ? (
             <LevelPanel level={sel} onBack={() => setSelected(null)} />
           ) : (
             <nav aria-label="Levels">
-              <p className="mb-3 text-sm text-slate-400">Pick a building, or choose a level:</p>
+              <p className="mb-3 text-sm text-ink-500">Pick a building, or choose a level:</p>
               <ol className="space-y-1.5">
                 {levels.map((l) => (
                   <li key={l.slug}>
                     <button
                       onClick={() => setSelected(l.slug)}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400"
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
                     >
                       <span
                         className={`grid h-7 w-7 shrink-0 place-items-center rounded-md font-mono text-xs ${
-                          l.status === "available" ? "bg-cyan-400/15 text-cyan-300 ring-1 ring-cyan-400/40" : "bg-white/5 text-slate-500"
+                          l.status === "available" ? "bg-brand-600 text-white" : "bg-ink-100 text-ink-500"
                         }`}
                       >
                         {l.number}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{l.rank}</span>
-                        <span className="block truncate text-xs text-slate-400">{l.title}</span>
+                        <span className="block truncate text-xs text-ink-500">{l.title}</span>
                       </span>
-                      {l.slug === current && <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] text-fuchsia-300">You</span>}
-                      {l.status !== "available" && <span className="text-[10px] text-slate-500">Locked</span>}
+                      {l.slug === current && <span className="rounded bg-gold-100 px-1.5 py-0.5 text-[10px] font-semibold text-gold-600">You</span>}
+                      {l.status !== "available" && <span className="text-[10px] text-ink-500">Locked</span>}
                     </button>
                   </li>
                 ))}
@@ -143,17 +148,18 @@ export default function JourneyExplorer({ levels }: { levels: JourneyLevel[] }) 
 }
 
 function LevelPanel({ level, onBack }: { level: JourneyLevel; onBack: () => void }) {
+  const doneIds = Object.keys(useProgress().done);
   const open = level.status === "available";
   return (
     <div className="animate-[panel-in_250ms_ease-out]" aria-live="polite">
-      <button onClick={onBack} className="text-xs text-cyan-300 hover:underline">
+      <button onClick={onBack} className="text-xs text-brand-700 hover:underline">
         ← All levels
       </button>
-      <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300">Level {level.number}</p>
+      <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-brand-600">Level {level.number}</p>
       <h2 className="text-xl font-semibold">{level.title}</h2>
-      <p className="mt-1 text-sm text-slate-400">{level.summary}</p>
-      <p className="mt-3 text-xs text-slate-300">
-        Rank earned here: <span className="font-semibold text-amber-300">{level.rank}</span>
+      <p className="mt-1 text-sm text-ink-500">{level.summary}</p>
+      <p className="mt-3 text-xs text-ink-700">
+        Rank earned here: <span className="font-semibold text-gold-600">{level.rank}</span>
       </p>
       {open && level.modules.length > 0 ? (
         <ul className="mt-4 space-y-2">
@@ -161,20 +167,20 @@ function LevelPanel({ level, onBack }: { level: JourneyLevel; onBack: () => void
             <li key={m.slug}>
               <Link
                 href={`/path/${level.slug}/${m.slug}`}
-                className="group block rounded-lg border border-white/10 bg-white/[0.03] p-3 transition hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-cyan-400/5"
+                className="group block rounded-lg border border-ink-100 bg-white p-3 transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] text-slate-500">Module {m.number}</span>
-                  <span className="text-[11px] text-slate-500">{i === 0 ? "In progress" : "Not started"}</span>
+                  <span className="font-mono text-[11px] text-ink-500">Module {m.number}</span>
+                  <span className="text-[11px] text-ink-500">{doneIds.includes(`module:${m.slug}`) ? "✓ Done" : i === 0 ? "Start here" : "Not started"}</span>
                 </div>
-                <p className="font-medium group-hover:text-cyan-200">{m.title}</p>
-                <p className="mt-0.5 line-clamp-2 text-xs text-slate-400">{m.summary}</p>
+                <p className="font-medium group-hover:text-brand-700">{m.title}</p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-ink-500">{m.summary}</p>
               </Link>
             </li>
           ))}
         </ul>
       ) : (
-        <div className="mt-4 rounded-lg border border-dashed border-white/15 p-4 text-sm text-slate-400">
+        <div className="mt-4 rounded-lg border border-dashed border-ink-200 p-4 text-sm text-ink-500">
           {open ? "Modules are on the way." : "This building opens when its modules are ready. Keep climbing."}
         </div>
       )}
@@ -195,7 +201,7 @@ function FlatMap({
   onSelect: (s: string) => void;
 }) {
   return (
-    <div className="flex h-full items-end justify-center gap-2 overflow-x-auto bg-[radial-gradient(ellipse_at_bottom,rgba(34,211,238,0.15),transparent_60%)] px-6 pb-10">
+    <div className="flex h-full items-end justify-center gap-2 overflow-x-auto bg-gradient-to-b from-brand-50 to-white px-6 pb-10">
       {levels.map((l, i) => {
         const open = l.status === "available";
         return (
@@ -205,14 +211,14 @@ function FlatMap({
             className="group flex shrink-0 flex-col items-center gap-2"
             aria-label={`Level ${l.number}: ${l.title}${open ? "" : " (locked)"}`}
           >
-            {l.slug === current && <span className="text-fuchsia-300">▼</span>}
+            {l.slug === current && <span className="text-gold-500">▼</span>}
             <span
               style={{ height: 60 + i * 34 }}
               className={`w-12 rounded-t-md border transition group-hover:-translate-y-1 sm:w-16 ${
-                open ? "border-cyan-400/60 bg-gradient-to-t from-cyan-900/40 to-cyan-400/30" : "border-white/10 bg-white/5"
-              } ${selected === l.slug ? "ring-2 ring-cyan-300" : ""}`}
+                open ? "border-brand-500 bg-gradient-to-t from-brand-600 to-brand-200" : "border-ink-200 bg-ink-50"
+              } ${selected === l.slug ? "ring-2 ring-gold-400" : ""}`}
             />
-            <span className="font-mono text-[10px] text-slate-400">L{l.number}</span>
+            <span className="font-mono text-[10px] text-ink-500">L{l.number}</span>
           </button>
         );
       })}

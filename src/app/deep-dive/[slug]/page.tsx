@@ -30,7 +30,7 @@ export default async function DeepDivePage({ params }: Props) {
     <article className="focus-article space-y-8">
       <FocusMode />
       <nav className="flex flex-wrap items-center gap-2 text-sm text-ink-500" aria-label="Breadcrumb">
-        <Link href="/path" className="hover:text-brand-700">Learning path</Link>
+        <Link href="/path" className="hover:text-brand-700">Courses</Link>
         {lvl && <span aria-hidden>/</span>}
         {lvl && <span>Level {lvl.number}: {lvl.title}</span>}
         {mod && <span aria-hidden>/</span>}

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { levels, modulesForLevel } from "@/content/registry";
+import { decisions, deepDives, levels, modules, modulesForLevel, scenarioSets, warRooms } from "@/content/registry";
+import { Achievements } from "@/components/journey/achievements";
 import JourneyExplorer from "@/components/journey/journey-explorer";
 import type { JourneyLevel } from "@/components/journey/types";
 
-export const metadata: Metadata = { title: "Journey map (preview)" };
+export const metadata: Metadata = { title: "My journey" };
 
 // Career ranks from the gamified roadmap, one per level.
 const ranks: Record<string, string> = {
@@ -23,5 +24,17 @@ export default function JourneyPage() {
     rank: ranks[l.slug] ?? l.title,
     modules: modulesForLevel(l.slug).map(({ slug, number, title, summary }) => ({ slug, number, title, summary })),
   }));
-  return <JourneyExplorer levels={data} />;
+  const totals = {
+    module: modules.length,
+    "deep-dive": deepDives.length,
+    "war-room": warRooms.length,
+    decision: decisions.length,
+    scenario: scenarioSets.length,
+  };
+  return (
+    <>
+      <JourneyExplorer levels={data} />
+      <Achievements totals={totals} />
+    </>
+  );
 }
