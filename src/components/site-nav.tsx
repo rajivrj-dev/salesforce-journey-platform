@@ -13,6 +13,7 @@ const nav = [
   { href: "/incidents", label: "Incidents" },
   { href: "/scenarios", label: "Scenarios" },
   { href: "/decisions", label: "Decisions" },
+  { href: "/community", label: "Community" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/updates", label: "Updates" },
 ];
