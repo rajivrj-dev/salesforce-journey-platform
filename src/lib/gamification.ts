@@ -4,8 +4,9 @@
  * useProgress() hook and the leaderboard, and by the redesign's UI.
  */
 import * as registry from "@/content/registry";
+import { examLevels } from "@/lib/exam-rules";
 
-export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario";
+export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario" | "exam";
 
 /** Activity ids look like "module:crm-basics" or "war-room:customers-charged-twice". */
 export type ActivityId = `${ActivityKind}:${string}`;
@@ -16,6 +17,8 @@ export const XP: Record<ActivityKind, number> = {
   "war-room": 250,
   decision: 100,
   scenario: 120,
+  /** Passing a level exam. Only the server can award this (see src/lib/exam-store.ts). */
+  exam: 400,
 };
 
 export const kindLabel: Record<ActivityKind, string> = {
@@ -24,6 +27,7 @@ export const kindLabel: Record<ActivityKind, string> = {
   "war-room": "War room",
   decision: "Decision",
   scenario: "Scenario set",
+  exam: "Level exam",
 };
 
 export type Rank = { name: string; minXp: number; /** Same as minXp. */ xp: number; level: string; blurb: string };
@@ -44,11 +48,21 @@ export const ranks: Rank[] = (
 
 export const ARCHITECT_XP = 2100;
 
-export function rankFor(xp: number) {
+/**
+ * Promotions are earned by XP *and* exams: holding rank i (i >= 1) needs a pass
+ * in the exam of level i - 1, when that level has an exam. Pass the learner's
+ * completed ids to apply the exam gate; without them only XP counts.
+ */
+export function rankFor(xp: number, done?: Set<string>) {
   let rankIndex = 0;
-  ranks.forEach((r, i) => {
-    if (xp >= r.minXp) rankIndex = i;
-  });
+  for (let i = 0; i < ranks.length; i++) {
+    if (xp < ranks[i].minXp) break;
+    if (done && i > 0) {
+      const prev = registry.levels[i - 1];
+      if (prev && examLevels().includes(prev.slug) && !done.has(`exam:${prev.slug}`)) break;
+    }
+    rankIndex = i;
+  }
   const rank = ranks[rankIndex];
   const next = ranks[rankIndex + 1] ?? null;
   const toNext = next ? (xp - rank.minXp) / (next.minXp - rank.minXp) : 1;
@@ -75,6 +89,7 @@ export function catalog(): Record<ActivityKind, Slugged[]> {
     "war-room": registry.warRooms,
     decision: registry.decisions,
     scenario: registry.scenarioSets,
+    exam: examLevels().map((slug) => ({ slug, level: slug })),
   };
 }
 
@@ -131,13 +146,15 @@ const levelBadgeMeta: Record<string, { name: string; icon: string }> = {
   "mock-project": { name: "GlobalMart Principal", icon: "🏆" },
 };
 
-/** One badge per level: finish every module (and deep dive) in that level. */
+/** One badge per level: finish every module and deep dive in that level, and pass its exam when it has one. */
 export const levelBadges: Badge[] = registry.levels.map((l) => {
   const meta = levelBadgeMeta[l.slug] ?? { name: l.title, icon: "⭐" };
   return {
     id: `level:${l.slug}`,
     name: meta.name,
-    description: `Finish every module in Level ${l.number}: ${l.title}.`,
+    description: examLevels().includes(l.slug)
+      ? `Finish every module in Level ${l.number}: ${l.title}, and pass its exam.`
+      : `Finish every module in Level ${l.number}: ${l.title}.`,
     icon: meta.icon,
     tone: "blue",
     level: l.number,
@@ -147,6 +164,7 @@ export const levelBadges: Badge[] = registry.levels.map((l) => {
         ...deepDives()
           .filter((d) => d.level === l.slug)
           .map((d) => `deep-dive:${d.slug}`),
+        ...(examLevels().includes(l.slug) ? [`exam:${l.slug}`] : []),
       ]),
   };
 });
@@ -201,6 +219,25 @@ export const achievementBadges: Badge[] = [
     progress: (d) => allOf(d, registry.scenarioSets.map((s) => `scenario:${s.slug}`)),
   },
 ];
+
+achievementBadges.push(
+  {
+    id: "first-pass",
+    name: "Exam Ready",
+    description: "Pass your first level exam.",
+    icon: "📝",
+    tone: "gold",
+    progress: (d) => Math.min(1, count(d, "exam")),
+  },
+  {
+    id: "flawless",
+    name: "Flawless",
+    description: "Pass every available level exam.",
+    icon: "💯",
+    tone: "gold",
+    progress: (d) => allOf(d, examLevels().map((l) => `exam:${l}`)),
+  },
+);
 
 export const allBadges = [...levelBadges, ...achievementBadges];
 

@@ -1,29 +1,47 @@
-// Run: npx tsx scripts/check-questions.ts  — validates the question bank shape and answer balance.
-import { allQuestions } from "../src/content/question-bank";
-import { levels } from "../src/content/registry";
+// Checks the question banks: unique ids, real level slugs, 4 choices with exactly one correct,
+// and flags questions where the correct answer is noticeably the longest (a guessing tell).
+// Run: node --experimental-strip-types scripts/check-questions.ts
+import { readdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import path from "node:path";
 
-const errors: string[] = [];
-const ids = new Set<string>();
-let longest = 0;
-let shortest = 0;
-const pos = [0, 0, 0, 0];
-for (const q of allQuestions) {
-  if (ids.has(q.id)) errors.push(`duplicate id ${q.id}`);
-  ids.add(q.id);
-  if (!levels.some((l) => l.slug === q.level)) errors.push(`${q.id}: unknown level ${q.level}`);
-  if (q.choices.length !== 4) errors.push(`${q.id}: ${q.choices.length} choices`);
-  const correct = q.choices.filter((c) => c.correct);
-  if (correct.length !== 1) errors.push(`${q.id}: ${correct.length} correct`);
-  const i = q.choices.findIndex((c) => c.correct);
-  pos[i]++;
-  const lens = q.choices.map((c) => c.label.length);
-  if (lens[i] === Math.max(...lens) && lens.filter((l) => l === lens[i]).length === 1) longest++;
-  if (lens[i] === Math.min(...lens)) shortest++;
+const dir = path.resolve("src/content/question-bank");
+const levelSlugs = ["fundamentals", "admin", "platform-developer-1", "platform-developer-2", "architect-thinking", "war-rooms", "domain-architectures", "mock-project"];
+const seen = new Set<string>();
+let errors = 0;
+let tells = 0;
+let total = 0;
+let examTotal = 0;
+let correctLongest = 0;
+const longest: Record<string, number> = {};
+
+for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts") && !["types.ts", "index.ts"].includes(f))) {
+  const mod = await import(pathToFileURL(path.join(dir, file)).href);
+  for (const q of mod.questions ?? []) {
+    total++;
+    const fail = (m: string) => (errors++, console.error(`✗ ${file} ${q.id}: ${m}`));
+    if (seen.has(q.id)) fail("duplicate id");
+    seen.add(q.id);
+    if (!levelSlugs.includes(q.level)) fail(`unknown level ${q.level}`);
+    if (q.choices.length !== 4) fail(`${q.choices.length} choices`);
+    if (q.choices.filter((c: { correct: boolean }) => c.correct).length !== 1) fail("needs exactly one correct choice");
+    const lens = q.choices.map((c: { label: string }) => c.label.length);
+    const right = q.choices.findIndex((c: { correct: boolean }) => c.correct);
+    const others = lens.filter((_: number, i: number) => i !== right);
+    if (file.startsWith("exam-")) {
+      examTotal++;
+      if (lens[right] >= Math.max(...others)) correctLongest++;
+    }
+    if (lens[right] > Math.max(...others) * 1.25) {
+      tells++;
+      longest[file] = (longest[file] ?? 0) + 1;
+      console.warn(`! ${q.id}: correct answer is much longer (${lens[right]} vs ${Math.max(...others)})`);
+    }
+  }
 }
-console.log(`${allQuestions.length} questions; correct answer is the unique longest in ${longest} (${Math.round((100 * longest) / allQuestions.length)}%)`);
-console.log(`correct answer is (joint) shortest in ${shortest} (${Math.round((100 * shortest) / allQuestions.length)}%). Keep both near or below 25%.`);
-console.log(`correct position A/B/C/D: ${pos.join("/")}`);
-if (errors.length) {
-  console.error(errors.join("\n"));
-  process.exit(1);
-}
+console.log(`${total} questions, ${errors} errors, ${tells} length tells`, longest);
+// With 4 choices, a fair bank has the correct answer as the longest about 25% of the time.
+const share = examTotal ? correctLongest / examTotal : 0;
+console.log(`Exam banks: correct answer is the longest choice in ${Math.round(share * 100)}% of questions`);
+if (share > 0.35) console.warn("! Too often: test-wise candidates could guess by length. Lengthen some distractors.");
+process.exit(errors ? 1 : 0);

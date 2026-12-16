@@ -156,7 +156,7 @@ function useProgressState() {
       authConfig,
       done,
       xp,
-      ...rankFor(xp),
+      ...rankFor(xp, set),
       isDone: (id: string) => set.has(id),
       count: (kind: ActivityKind) => done.filter((d) => d.startsWith(`${kind}:`)).length,
       badges: badges as (Badge & { value: number | null })[],
