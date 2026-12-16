@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { markDone, markUndone, useProgress, XP, type ActivityKind } from "@/lib/progress";
+import Link from "next/link";
+import { useProgress, XP, type ActivityKind } from "@/lib/progress";
 
 /** "Mark as complete" with an XP reward animation and a rank-up banner when a new rank is reached. */
 export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: string; kind: ActivityKind; label?: string }) {
@@ -13,7 +14,8 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
   const complete = () => {
     const before = p.rankIndex;
     const nextXp = p.xp + XP[kind];
-    if (!markDone(id, kind)) return;
+    if (done) return;
+    p.markDone(id, kind);
     const rankUp = p.next && nextXp >= p.next.xp && before === p.rankIndex ? p.next.name : null;
     setBurst({ rankUp });
     setTimeout(() => setBurst(null), rankUp ? 4200 : 2200);
@@ -27,13 +29,21 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m5 12 5 5 9-10" /></svg>
             Completed · +{XP[kind]} XP earned
           </p>
-          <button onClick={() => markUndone(id)} className="text-xs text-ink-500 underline-offset-2 hover:underline">
+          <button onClick={() => p.markUndone(id)} className="text-xs text-ink-500 underline-offset-2 hover:underline">
             Mark as not done
           </button>
         </>
       ) : (
         <>
           <p className="text-sm text-ink-500">Finished? Claim your XP and move closer to Architect.</p>
+          {p.loaded && !p.signedIn && p.authConfig?.enabled && (
+            <p className="text-xs text-ink-500">
+              <Link href="/login" className="font-medium text-brand-700 underline-offset-2 hover:underline">
+                Sign in
+              </Link>{" "}
+              to keep your XP on every device and appear on the global leaderboard.
+            </p>
+          )}
           <button
             onClick={complete}
             className="rounded-full bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand-600/20 transition hover:-translate-y-0.5 hover:bg-brand-700 active:translate-y-0"

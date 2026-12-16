@@ -100,9 +100,9 @@ export function Achievements({ totals }: { totals: Record<"module" | "deep-dive"
         <section className="rounded-3xl border border-ink-100 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold text-ink-900">Badges</h2>
           <ul className="mt-4 grid grid-cols-3 gap-4">
-            {badges.map((b, i) => (
+            {badges.map((b) => (
               <li key={b.id} className="flex flex-col items-center text-center">
-                <BadgeMedallion label={b.name} earned={b.earned} tone={i % 2 ? "gold" : "blue"} />
+                <BadgeMedallion label={b.name} earned={b.earned} tone={b.tone} glyph={b.icon} />
                 <p className={`mt-2 text-xs font-semibold ${b.earned ? "text-ink-900" : "text-ink-500"}`}>{b.name}</p>
                 <p className="text-[11px] text-ink-500">{b.desc}</p>
               </li>
