@@ -67,6 +67,19 @@ export type IncidentEntry = {
   summary: string;
 };
 
+export type LabTrack = "foundation" | "ai-flaw" | "agent-guardrail";
+
+/** A Scenario Lab. The body (with the answers) is server-only: src/content/labs/<slug>.ts via src/lib/lab-bank.ts. */
+export type LabEntry = {
+  /** Stored in lab attempts and completions: never rename or reuse. */
+  slug: string;
+  track: LabTrack;
+  level: string; // Level slug
+  title: string;
+  summary: string;
+  minutes: number;
+};
+
 export type Decision = {
   slug: string;
   title: string;
@@ -178,6 +191,41 @@ export const scenarioSets: ScenarioSet[] = [
   { slug: "architecture-expert", difficulty: "Expert", title: "Architecture decisions at GlobalMart's scale", summary: "Data skew, selectivity, archiving, portal sharing, event-driven design, delivery and org strategy." },
   { slug: "incidents-expert", difficulty: "Expert", title: "Incident command: triage from the evidence", summary: "Lock storms, suspended subscribers, expired certificates, data leaks and token theft." },
 ];
+
+export const labTracks: { id: LabTrack; title: string; ranks: string; summary: string }[] = [
+  {
+    id: "foundation",
+    title: "From-scratch foundations",
+    ranks: "Trainee to Developer",
+    summary: "Plain-language context and a step-by-step mental model, then a real org task. Learn why the rule exists before you need it.",
+  },
+  {
+    id: "ai-flaw",
+    title: "Spot the AI build flaw",
+    ranks: "Senior Developer to Solution Architect",
+    summary: "Fast-generated Apex, Flows, integrations and access rules that look clean, until bulk loads, real users or a slow endpoint arrive.",
+  },
+  {
+    id: "agent-guardrail",
+    title: "Agent guardrails and governance",
+    ranks: "On-call to Principal Architect",
+    summary: "AI agents acting on org data: over-broad access, risky autonomous actions, missing approvals, fallbacks and observability.",
+  },
+];
+
+export const labs: LabEntry[] = [
+  { slug: "model-globalmart-customers", track: "foundation", level: "fundamentals", title: "Where should a customer live?", summary: "GlobalMart's B2B buyers are stored in one custom object with Contact 1, 2 and 3 fields. Choose the data model.", minutes: 8 },
+  { slug: "share-strategic-accounts", track: "foundation", level: "admin", title: "Let West see the strategic accounts", summary: "A manager wants the West team to see East's strategic accounts. Choose how to open access without opening everything.", minutes: 10 },
+  { slug: "after-trigger-read-only", track: "foundation", level: "platform-developer-1", title: "Record is read-only", summary: "Your first trigger sets a field and production throws FinalException. Learn before and after triggers from scratch.", minutes: 10 },
+  { slug: "ai-contact-region-trigger", track: "ai-flaw", level: "platform-developer-2", title: "The tidy trigger that met Data Loader", summary: "An AI-generated trigger passes every test with one record. Find what breaks on the Monday data load.", minutes: 10 },
+  { slug: "ai-erp-flow-retry", track: "ai-flaw", level: "platform-developer-2", title: "The Flow that retries orders into the ERP", summary: "A generated Flow sends paid orders to the ERP and retries on failure. Find what happens on a slow afternoon.", minutes: 12 },
+  { slug: "ai-payment-history-controller", track: "ai-flaw", level: "architect-thinking", title: "The payment history component", summary: "A generated Apex controller powers a portal component. It works in the demo. Find who else can read the data.", minutes: 12 },
+  { slug: "agent-refund-overreach", track: "agent-guardrail", level: "war-rooms", title: "The agent refunded the wrong customer", summary: "A service agent issued a refund on someone else's order. Read the trace and find the missing guardrail.", minutes: 12 },
+  { slug: "agent-account-summary-access", track: "agent-guardrail", level: "domain-architectures", title: "Whose access should the sales agent use?", summary: "A team wants an employee agent to summarise accounts with View All Data. Choose the access design.", minutes: 12 },
+  { slug: "agent-silent-escalation-postmortem", track: "agent-guardrail", level: "mock-project", title: "The agent that stopped escalating", summary: "After a prompt change, escalations hit zero, CSAT fell and cost tripled. Lead the post-mortem.", minutes: 15 },
+];
+
+export const labsForLevel = (slug: string) => labs.filter((l) => l.level === slug);
 
 /** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */
 export const deepDives: DeepDiveEntry[] = [

@@ -96,6 +96,24 @@ export const examAttempt = pgTable(
   (t) => [index("exam_attempt_user_level_idx").on(t.userId, t.level)],
 );
 
+/* Scenario Labs: one row per member per lab. The first submission is the one that counts. */
+
+export const labAttempt = pgTable(
+  "lab_attempt",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    labSlug: text("lab_slug").notNull(),
+    /** Option index as written in the lab body. */
+    choice: integer("choice").notNull(),
+    reasoning: text("reasoning").notNull().default(""),
+    correct: boolean("correct").notNull(),
+    submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.labSlug] }), index("lab_attempt_lab_idx").on(t.labSlug)],
+);
+
 /* ---------- Community: questions, challenges, answers, comments, votes, points ---------- */
 
 const userRef = () => text("user_id").notNull().references(() => user.id, { onDelete: "cascade" });

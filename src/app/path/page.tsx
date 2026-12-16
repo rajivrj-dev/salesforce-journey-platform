@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { deepDivesForModule, levels, modulesForLevel } from "@/content/registry";
+import { deepDivesForModule, labsForLevel, levels, modulesForLevel } from "@/content/registry";
 import { FadeIn } from "@/components/fade-in";
 import { LevelProgress, ModuleStatus } from "@/components/module-status";
 
@@ -19,6 +19,7 @@ export default function PathPage() {
       <ol className="relative space-y-8 border-l-2 border-ink-100 pl-8">
         {levels.map((l, i) => {
           const mods = modulesForLevel(l.slug);
+          const levelLabs = labsForLevel(l.slug);
           const open = l.status === "available";
           return (
             <li key={l.slug} className="relative">
@@ -57,6 +58,16 @@ export default function PathPage() {
                         );
                       })}
                     </ul>
+                  )}
+                  {levelLabs.length > 0 && (
+                    <p className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-semibold text-ink-900">Scenario Labs:</span>
+                      {levelLabs.map((lab) => (
+                        <Link key={lab.slug} href={`/labs/${lab.slug}`} className="rounded-full border border-ink-100 bg-ink-50 px-3 py-1 text-ink-700 hover:border-brand-500 hover:text-brand-700">
+                          {lab.title}
+                        </Link>
+                      ))}
+                    </p>
                   )}
                 </section>
               </FadeIn>
