@@ -484,7 +484,7 @@ export async function reportItem(userId: string, targetType: unknown, targetId: 
       .from(table)
       .where(and(eq(table.id, targetId as string), isNull(table.deletedAt)));
     if (!t) fail(404, "That item no longer exists.");
-    if (t!.authorId === userId) fail(400, "You can't flag your own post.");
+    // Access first, so a locked item answers 404 whoever wrote it.
     if (type === "answer") await visibleAnswer(tx, userId, targetId as string);
     if (type === "post") notForDiscussions(await loadPost(tx, targetId as string));
     if (type === "comment") {
@@ -492,6 +492,7 @@ export async function reportItem(userId: string, targetType: unknown, targetId: 
       const [c] = await tx.select({ targetType: comment.targetType, targetId: comment.targetId }).from(comment).where(eq(comment.id, targetId as string));
       if (c?.targetType === "answer") await visibleAnswer(tx, userId, c.targetId);
     }
+    if (t!.authorId === userId) fail(400, "You can't flag your own post.");
     await underDailyLimit(tx, userId, "report");
     await tx
       .insert(report)
