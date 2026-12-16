@@ -214,11 +214,25 @@ export async function toggleReviewHelpful(userId: string, reviewId: unknown) {
     if (r.a.authorId !== userId) fail(403, "Only the explanation's author can mark a review helpful.");
     if (c!.hidden) fail(409, "This review is under review.");
     const helpful = !c!.helpful;
+    if (helpful) {
+      if (!(await oldEnough(tx, userId))) fail(403, "New accounts can mark reviews helpful after their first day.");
+      await underDailyLimit(tx, userId, "vote");
+    }
     await tx.update(comment).set({ helpful }).where(eq(comment.id, c!.id));
-    if (helpful) await award(tx, c!.authorId, "review_helpful", c!.id, Math.min(REP.review_helpful, await votePointsLeft(tx, c!.authorId)), userId);
+    if (helpful) {
+      // Reviews from day-old accounts still count as helpful, but earn nothing, so sock puppets can't farm points.
+      const points = (await oldEnough(tx, c!.authorId)) ? Math.min(REP.review_helpful, await votePointsLeft(tx, c!.authorId)) : 0;
+      await award(tx, c!.authorId, "review_helpful", c!.id, points, userId);
+    }
     else await tx.delete(repEvent).where(and(eq(repEvent.refId, c!.id), eq(repEvent.reason, "review_helpful")));
     return { helpful };
   });
+}
+
+/** Accounts younger than a day can't hand out (or, for reviews, earn) points. */
+async function oldEnough(tx: Tx, userId: string) {
+  const [u] = await tx.select({ createdAt: user.createdAt }).from(user).where(eq(user.id, userId));
+  return Boolean(u && Date.now() - u.createdAt.getTime() >= VOTE_MIN_ACCOUNT_AGE_HOURS * 3600_000);
 }
 
 /* ---------- Clear for beginners ---------- */
@@ -241,8 +255,7 @@ export async function toggleBeginnerClear(userId: string, answerId: unknown) {
       await tx.delete(repEvent).where(where);
       return { marked: false };
     }
-    const [me] = await tx.select({ createdAt: user.createdAt }).from(user).where(eq(user.id, userId));
-    if (!me || Date.now() - me.createdAt.getTime() < VOTE_MIN_ACCOUNT_AGE_HOURS * 3600_000) fail(403, "New accounts can mark explanations after their first day.");
+    if (!(await oldEnough(tx, userId))) fail(403, "New accounts can mark explanations after their first day.");
     await underDailyLimit(tx, userId, "vote");
     // Zero-point rows still record the mark when the author has hit today's cap.
     await award(tx, r.a.authorId, "beginner_clear", r.a.id, Math.min(REP.beginner_clear, await votePointsLeft(tx, r.a.authorId)), userId);

@@ -2,12 +2,13 @@ import "server-only";
 import { examQuestions } from "@/lib/exam-bank";
 
 /**
- * Stops live exam questions and answers being pasted into the community. Compares 8-word
+ * Stops live exam questions and answers being pasted into the community. Compares 10-word
  * runs of a draft with every exam question's scenario, prompt, options and explanations.
- * Two or more shared runs is a copy, not a coincidence.
+ * Code is left out, since ordinary Apex and SOQL boilerplate would match it. Three or more
+ * shared runs (about a dozen words copied in a row) is a copy, not a coincidence.
  */
-const RUN = 8;
-const MATCHES = 2;
+const RUN = 10;
+const MATCHES = 3;
 
 const words = (text: string) =>
   text
@@ -29,7 +30,7 @@ function examIndex() {
   if (!index) {
     index = new Set();
     for (const q of examQuestions()) {
-      const parts = [q.scenario, q.prompt, q.takeaway, q.code?.source ?? "", ...q.choices.flatMap((c) => [c.label, c.explanation])];
+      const parts = [q.scenario, q.prompt, q.takeaway, ...q.choices.flatMap((c) => [c.label, c.explanation])];
       for (const part of parts) for (const r of runs(part)) index.add(r);
     }
   }

@@ -118,7 +118,14 @@ export async function underDailyLimit(tx: Tx, userId: string, kind: keyof typeof
         : kind === "comment"
           ? await count(tx.select({ n }).from(comment).where(and(eq(comment.authorId, userId), gt(comment.createdAt, since))))
           : kind === "vote"
-            ? await count(tx.select({ n }).from(vote).where(and(eq(vote.userId, userId), gt(vote.createdAt, since))))
+            ? // Beginner marks and helpful-review marks are votes too, stored only as rep events.
+              (await count(tx.select({ n }).from(vote).where(and(eq(vote.userId, userId), gt(vote.createdAt, since))))) +
+              (await count(
+                tx
+                  .select({ n })
+                  .from(repEvent)
+                  .where(and(eq(repEvent.actorId, userId), inArray(repEvent.reason, ["beginner_clear", "review_helpful"]), gt(repEvent.createdAt, since))),
+              ))
             : await count(tx.select({ n }).from(report).where(and(eq(report.reporterId, userId), gt(report.createdAt, since))));
   if (used >= DAILY_LIMITS[kind]) fail(429, `You've reached today's limit of ${DAILY_LIMITS[kind]}. Try again tomorrow.`);
 }
@@ -229,8 +236,9 @@ const commentIdsOn = async (tx: Tx, ids: string[]) =>
 async function removePost(tx: Tx, id: string) {
   const ids = (await tx.select({ id: answer.id }).from(answer).where(eq(answer.postId, id))).map((a) => a.id);
   await tx.update(post).set({ deletedAt: new Date() }).where(eq(post.id, id));
-  await revoke(tx, inArray(repEvent.refId, [id, ...ids]));
-  await resolveReports(tx, [id, ...ids, ...(await commentIdsOn(tx, [id, ...ids]))]);
+  const commentIds = await commentIdsOn(tx, [id, ...ids]);
+  await revoke(tx, inArray(repEvent.refId, [id, ...ids, ...commentIds]));
+  await resolveReports(tx, [id, ...ids, ...commentIds]);
 }
 
 export async function deletePost(userId: string, id: string) {
@@ -313,8 +321,10 @@ async function removeAnswer(tx: Tx, a: typeof answer.$inferSelect, p: typeof pos
       ...(p.acceptedAnswerId === a.id ? { acceptedAnswerId: null, status: "open" as const } : {}),
     })
     .where(eq(post.id, p.id));
-  await revoke(tx, eq(repEvent.refId, a.id));
-  await resolveReports(tx, [a.id, ...(await commentIdsOn(tx, [a.id]))]);
+  const commentIds = await commentIdsOn(tx, [a.id]);
+  // Review comments carry their own points (review_helpful), so revoke those too.
+  await revoke(tx, inArray(repEvent.refId, [a.id, ...commentIds]));
+  await resolveReports(tx, [a.id, ...commentIds]);
 }
 
 export async function deleteAnswer(userId: string, id: string) {
