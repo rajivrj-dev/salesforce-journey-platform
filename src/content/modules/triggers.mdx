@@ -7,8 +7,6 @@
 - Recursion control
 - Triggers or record-triggered Flows?
 
-<DeepDive slug="trigger-order-of-execution" />
-<DeepDive slug="trigger-handler-pattern" />
 
 ## Concept explanation
 
@@ -36,9 +34,13 @@ To detect a field change in an update: `rec.Status__c != Trigger.oldMap.get(rec.
 
 A single save runs system validation, before-save flows, before triggers, validation rules, duplicate rules, the save, after triggers, assignment rules, workflow, after-save flows, roll-ups to parents, sharing recalculation, and finally the commit. The deep dive walks through every step and why it matters.
 
+<DeepDive slug="trigger-order-of-execution" />
+
 ### One trigger per object
 
 If an object has three triggers, Salesforce **does not guarantee their order**. Keep one trigger per object that delegates to a handler class.
+
+<DeepDive slug="trigger-handler-pattern" />
 
 ### Triggers or Flows?
 

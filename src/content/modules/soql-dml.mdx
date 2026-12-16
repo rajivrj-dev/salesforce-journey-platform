@@ -7,8 +7,6 @@
 - DML statements versus `Database` methods
 - Query selectivity and why some queries time out
 
-<DeepDive slug="soql-relationship-queries" />
-<DeepDive slug="dml-vs-database-methods" />
 
 ## Concept explanation
 
@@ -33,6 +31,8 @@ Use **bind variables** (`:variable`) for any value that comes from code or a use
 - **Child to parent** with dot notation: `Account.Name` from Contact, up to five levels.
 - **Parent to child** with a subquery: `(SELECT Id FROM Contacts)` from Account, using the **child relationship name** (plural, `__r` for custom).
 
+<DeepDive slug="soql-relationship-queries" />
+
 ### Aggregates
 
 `COUNT()`, `SUM()`, `AVG()`, `MIN()`, `MAX()` with `GROUP BY` return `AggregateResult` rows, often replacing a loop and a lot of heap.
@@ -44,6 +44,8 @@ SOSL searches text across several objects at once, like the global search bar: `
 ### DML
 
 `insert`, `update`, `upsert`, `delete`, `undelete` and `merge` save data. Each statement counts once against the 150 DML limit, however many records it carries, so always pass a list.
+
+<DeepDive slug="dml-vs-database-methods" />
 
 ### Selectivity
 

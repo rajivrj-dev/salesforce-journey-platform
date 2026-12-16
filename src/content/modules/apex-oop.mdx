@@ -7,9 +7,6 @@
 - Interfaces and polymorphism
 - Separation of concerns: service, selector and domain classes
 
-<DeepDive slug="apex-oop-abstract-vs-interface" />
-<DeepDive slug="apex-static-vs-instance" />
-<DeepDive slug="apex-separation-of-concerns" />
 
 ## Concept explanation
 
@@ -51,6 +48,8 @@ Apex also supports properties: `public Decimal total { get; private set; }` lets
 
 **Instance** members belong to one object (each `OrderPricer` has its own discount). **Static** members belong to the class and are shared across the whole **transaction**. Static variables are reset when the transaction ends; they are not a cache across users.
 
+<DeepDive slug="apex-static-vs-instance" />
+
 ### Inheritance
 
 A class can `extend` one parent if the parent is `virtual` or `abstract`. The child inherits the parent's members and can `override` its `virtual` or `abstract` methods. Use it when the child truly **is a kind of** the parent.
@@ -58,6 +57,8 @@ A class can `extend` one parent if the parent is `virtual` or `abstract`. The ch
 ### Interfaces and polymorphism
 
 An interface is a contract. Code that depends on `PaymentGateway` works with any class that `implements` it. That ability to treat different classes the same way is **polymorphism**, and it's how you add new behaviour without editing old code.
+
+<DeepDive slug="apex-oop-abstract-vs-interface" />
 
 ### Separation of concerns
 
@@ -67,6 +68,8 @@ Large orgs split Apex by responsibility:
 - **Domain** classes own rules about one object (`Opportunities.validateDiscounts()`).
 - **Service** classes own business processes across objects (`OrderService.submit()`).
 - **Triggers and controllers** stay thin and call services.
+
+<DeepDive slug="apex-separation-of-concerns" />
 
 ## Real project scenario
 

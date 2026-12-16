@@ -7,9 +7,6 @@
 - Sharing keywords: `with sharing`, `without sharing`, `inherited sharing`
 - Governor limits and bulk thinking
 
-<DeepDive slug="apex-collections-list-set-map" />
-<DeepDive slug="apex-sharing-keywords" />
-<DeepDive slug="governor-limits-and-bulkification" />
 
 ## Concept explanation
 
@@ -40,6 +37,8 @@ Apex code is almost always about **many records at once**, so collections are th
 - `Set<Id>`: unordered, unique. Perfect for "which Account Ids do I need to query?"
 - `Map<Id, Account>`: key to value lookup. Perfect for "give me the Account for this Contact" without a query in a loop.
 
+<DeepDive slug="apex-collections-list-set-map" />
+
 ### Exceptions
 
 Wrap risky operations in `try` / `catch`, and catch the **specific** exception you can handle (`DmlException`, `QueryException`, `CalloutException`). Catching `Exception` and doing nothing hides production bugs: the transaction "succeeds" and nobody knows the data is wrong.
@@ -51,6 +50,8 @@ Apex runs in **system mode** by default for object and field permissions, but th
 - `with sharing`: respect the running user's record access.
 - `without sharing`: see every record.
 - `inherited sharing`: use the caller's mode, defaulting to with sharing when it's the entry point.
+
+<DeepDive slug="apex-sharing-keywords" />
 
 ### Governor limits
 
@@ -65,6 +66,8 @@ Each transaction gets a budget. The ones you hit first:
 | Heap size | 6 MB | 12 MB |
 
 The rule that follows: **never put a SOQL query or a DML statement inside a loop.**
+
+<DeepDive slug="governor-limits-and-bulkification" />
 
 ## Real project scenario
 

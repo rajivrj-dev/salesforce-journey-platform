@@ -64,7 +64,7 @@ export type Decision = {
 export const levels: Level[] = [
   { number: 0, slug: "fundamentals", title: "Salesforce Fundamentals", summary: "CRM basics, multi-tenancy and the metadata-driven platform.", status: "available" },
   { number: 1, slug: "admin", title: "Salesforce Admin", summary: "Data model, security and automation, taught through real production issues.", status: "available" },
-  { number: 2, slug: "platform-developer-1", title: "Platform Developer 1", summary: "Apex, triggers, SOQL, governor limits and test classes.", status: "coming-soon" },
+  { number: 2, slug: "platform-developer-1", title: "Platform Developer 1", summary: "Apex, triggers, SOQL, governor limits and test classes.", status: "available" },
   { number: 3, slug: "platform-developer-2", title: "Platform Developer 2 and Integration", summary: "Async Apex, large data volumes, REST, Platform Events and CDC.", status: "available" },
   { number: 4, slug: "architect-thinking", title: "Architect Thinking", summary: "Stop asking how to build it. Start asking whether you should.", status: "coming-soon" },
   { number: 5, slug: "war-rooms", title: "Production War Rooms", summary: "Diagnose real incidents from screenshots, logs and metadata.", status: "coming-soon" },
@@ -79,6 +79,10 @@ export const modules: Module[] = [
   { slug: "automation", level: "admin", number: 4, title: "Automation", summary: "Flows and approvals, plus the loops and duplicates they cause in production." },
   { slug: "apex-fundamentals", level: "platform-developer-1", number: 6, title: "Apex Fundamentals", summary: "Types, collections, sharing keywords and governor limits, by fixing code that broke in a data load." },
   { slug: "apex-oop", level: "platform-developer-1", number: 7, title: "Object-Oriented Apex", summary: "Classes, interfaces and abstract classes, by making GlobalMart's checkout support a second payment gateway." },
+  { slug: "soql-dml", level: "platform-developer-1", number: 8, title: "SOQL, SOSL and DML", summary: "Query across relationships, save data safely, and fix the queries that fail at scale." },
+  { slug: "triggers", level: "platform-developer-1", number: 9, title: "Apex Triggers", summary: "Replace three conflicting Order triggers with one bulk-safe, recursion-proof handler." },
+  { slug: "apex-testing", level: "platform-developer-1", number: 10, title: "Testing Apex", summary: "Unblock a release: factories, isolation, runAs and callout mocks." },
+  { slug: "lwc-fundamentals", level: "platform-developer-1", number: 11, title: "Lightning Web Components", summary: "Build an Order Summary card with wired data, actions and component events." },
   { slug: "erp-payment-integration", level: "platform-developer-2", number: 5, title: "ERP and Payment Integration", summary: "Connect GlobalMart's Salesforce org to its ERP and a payment gateway, and learn every way it breaks." },
 ];
 
@@ -134,6 +138,17 @@ export const deepDives: DeepDiveEntry[] = [
   },
   { slug: "apex-static-vs-instance", title: "Static or instance in Apex?", summary: "What static really means in a multi-tenant transaction, and the recursion bug it causes.", level: "platform-developer-1", module: "apex-oop", minutes: 9, tags: ["Apex", "OOP", "Triggers"] },
   { slug: "apex-separation-of-concerns", title: "Service, Domain and Selector layers", summary: "How large orgs split Apex by responsibility, and when that is overkill.", level: "platform-developer-1", module: "apex-oop", minutes: 11, tags: ["Apex", "Design", "Architecture"] },
+  { slug: "apex-collections-list-set-map", title: "List, Set or Map?", summary: "The collection behind every bulk-safe Apex pattern, and the traps in each.", level: "platform-developer-1", module: "apex-fundamentals", minutes: 9, tags: ["Apex", "Bulkification"] },
+  { slug: "apex-sharing-keywords", title: "with sharing, without sharing, inherited sharing", summary: "What each keyword really switches on or off, and the security holes they create.", level: "platform-developer-1", module: "apex-fundamentals", minutes: 9, tags: ["Apex", "Security"] },
+  { slug: "governor-limits-and-bulkification", title: "Governor limits and bulkification", summary: "Why the limits exist, which ones bite first, and the patterns that keep you inside them.", level: "platform-developer-1", module: "apex-fundamentals", minutes: 11, tags: ["Apex", "Bulkification", "Performance"] },
+  { slug: "soql-relationship-queries", title: "SOQL relationship queries", summary: "Child-to-parent, parent-to-child, semi-joins and anti-joins, and when each fits.", level: "platform-developer-1", module: "soql-dml", minutes: 9, tags: ["SOQL", "Data Model"] },
+  { slug: "dml-vs-database-methods", title: "DML statements or Database methods?", summary: "All-or-nothing versus partial success, savepoints and upsert by External Id.", level: "platform-developer-1", module: "soql-dml", minutes: 8, tags: ["Apex", "DML", "Integration"] },
+  { slug: "trigger-order-of-execution", title: "The save order of execution", summary: "Every step between Save and commit, and the bugs that hide between them.", level: "platform-developer-1", module: "triggers", minutes: 12, tags: ["Triggers", "Automation", "Flow"] },
+  { slug: "trigger-handler-pattern", title: "The trigger handler pattern", summary: "One trigger per object, bypass switches and recursion control that survives bulk loads.", level: "platform-developer-1", module: "triggers", minutes: 10, tags: ["Triggers", "Apex", "Design"] },
+  { slug: "apex-test-data-and-isolation", title: "Test data, isolation and @TestSetup", summary: "Why tests can't see org data, and how factories keep 80 test classes healthy.", level: "platform-developer-1", module: "apex-testing", minutes: 9, tags: ["Testing", "Apex"] },
+  { slug: "apex-mocking-callouts", title: "Mocking callouts and dependencies", summary: "HttpCalloutMock, StubProvider and testing the failures that happen in production.", level: "platform-developer-1", module: "apex-testing", minutes: 10, tags: ["Testing", "Integration", "Apex"] },
+  { slug: "lwc-wire-vs-imperative", title: "@wire or imperative Apex?", summary: "Subscriptions versus calls: stale data, refreshApex and when each is right.", level: "platform-developer-1", module: "lwc-fundamentals", minutes: 9, tags: ["LWC", "JavaScript"] },
+  { slug: "lwc-component-communication", title: "How LWC components talk", summary: "Properties down, events up, Lightning Message Service across.", level: "platform-developer-1", module: "lwc-fundamentals", minutes: 8, tags: ["LWC", "JavaScript", "Design"] },
 ];
 
 export const deepDivesForModule = (slug: string) => deepDives.filter((d) => d.module === slug);
