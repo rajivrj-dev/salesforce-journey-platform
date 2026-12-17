@@ -12,16 +12,20 @@ const icons: Record<string, { anim: string; d: string[] }> = {
   "/decisions": { anim: "icon-tilt", d: ["M12 3v18M7 21h10", "M5 7h14", "m5 7-3 7a3 3 0 0 0 6 0L5 7ZM19 7l-3 7a3 3 0 0 0 6 0l-3-7Z"] },
   "/community": { anim: "icon-bounce", d: ["M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M2 21a7 7 0 0 1 14 0", "M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3"] },
   "/leaderboard": { anim: "icon-bounce", d: ["M8 21h8M12 17v4", "M7 4h10v5a5 5 0 0 1-10 0V4Z", "M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"] },
+  "/labs": { anim: "icon-wiggle", d: ["M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3", "M7 15h10"] },
+  "/community/cohorts": { anim: "icon-pop", d: ["M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", "M5 20a7 7 0 0 1 14 0", "M5 10a2 2 0 1 0 0-4M19 10a2 2 0 1 0 0-4"] },
+  "/talent": { anim: "icon-bounce", d: ["M4 8h16v12H4z", "M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3", "M4 13h16"] },
+  "/gigs": { anim: "icon-tilt", d: ["M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z", "M14 3v5h5M9 13h6M9 17h4"] },
   "/updates": { anim: "icon-ring", d: ["M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9Z", "M10.3 21a1.9 1.9 0 0 0 3.4 0"] },
 };
 
-export function NavIcon({ href }: { href: string }) {
+export function NavIcon({ href, className = "h-3.5 w-3.5" }: { href: string; className?: string }) {
   const icon = icons[href];
   if (!icon) return null;
   return (
     <svg
       viewBox="0 0 24 24"
-      className="nav-icon h-3.5 w-3.5 shrink-0"
+      className={`nav-icon shrink-0 ${className}`}
       style={{ "--icon-anim": icon.anim } as CSSProperties}
       fill="none"
       stroke="currentColor"
