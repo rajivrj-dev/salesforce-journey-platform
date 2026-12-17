@@ -186,7 +186,7 @@ export function ReminderPromptInner() {
   return (
     <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-5">
       <p className="font-semibold text-ink-900">Don&apos;t lose your streak</p>
-      <p className="mt-1 text-sm text-ink-500">Get one reminder in the evening, only on days you haven&apos;t practised yet.</p>
+      <p className="mt-1 text-sm text-ink-500">Get one reminder a day, only on days you haven&apos;t practised yet.</p>
       {!on && (
         <div className="mt-3 flex flex-wrap gap-2">
           {usePush && (

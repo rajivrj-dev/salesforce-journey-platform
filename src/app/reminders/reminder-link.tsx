@@ -46,7 +46,7 @@ export default function ReminderLink() {
 
   const copy =
     kind === "confirm"
-      ? { title: "Turn on streak reminders?", body: "We'll email you once in the evening, only on days your streak is about to break.", cta: "Turn on reminders", done: "Done. Email reminders are on." }
+      ? { title: "Turn on streak reminders?", body: "We'll email you at most once a day, only on days your streak is about to break.", cta: "Turn on reminders", done: "Done. Email reminders are on." }
       : { title: "Stop email reminders?", body: "You won't get streak reminders by email any more. You can turn them back on in settings.", cta: "Turn off email reminders", done: "Done. Email reminders are off." };
 
   return (

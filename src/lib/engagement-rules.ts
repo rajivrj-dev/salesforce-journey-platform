@@ -68,6 +68,11 @@ export type LeagueOutcome = "promoted" | "relegated" | "stayed";
 
 /* ---------- Reminders ---------- */
 
-/** A reminder goes out once a day, between these local hours, when a streak is at risk. */
-export const NUDGE_FROM_HOUR = 12;
+/**
+ * A reminder goes out at most once a day, only between these local hours, when a streak is at risk.
+ * vercel.json runs the job daily at 13:30 UTC (7 PM in India), the most Vercel's free plan allows;
+ * that lands inside this window from about UTC-6 to UTC+9. On a paid plan, run it hourly
+ * ("0 * * * *") and narrow the window to the evening: the per-day claim already stops repeats.
+ */
+export const NUDGE_FROM_HOUR = 7;
 export const NUDGE_TO_HOUR = 22;

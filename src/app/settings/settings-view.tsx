@@ -33,7 +33,7 @@ export default function SettingsView() {
       </header>
       <NameForm current={p.user?.name ?? ""} />
       <PasswordForm />
-      <Card title="Streak reminders" blurb="One reminder in the evening, only on days your streak is at risk. Nothing else.">
+      <Card title="Streak reminders" blurb="At most one reminder a day, only when your streak is at risk. Nothing else.">
         <ReminderControls />
       </Card>
       <SignOutCard />
