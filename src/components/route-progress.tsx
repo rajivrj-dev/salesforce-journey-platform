@@ -10,7 +10,8 @@ function isPageChange(a: HTMLAnchorElement, e: MouseEvent): boolean {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
   if ((a.target && a.target !== "_self") || a.hasAttribute("download")) return false;
   const url = new URL(a.href, location.href);
-  return url.origin === location.origin && url.pathname !== location.pathname;
+  const norm = (p: string) => p.replace(/\/+$/, "") || "/";
+  return url.origin === location.origin && norm(url.pathname) !== norm(location.pathname);
 }
 
 /**
@@ -35,7 +36,8 @@ export function RouteProgress() {
       if (!(a instanceof HTMLAnchorElement) || !isPageChange(a, e)) return;
       setPhase("running");
       clearTimeout(safety);
-      safety = setTimeout(() => setPhase((p) => (p === "running" ? "done" : p)), 12000); // never leave the bar hanging
+      // Never leave the bar hanging (e.g. a server redirect straight back to this page).
+      safety = setTimeout(() => setPhase((p) => (p === "running" ? "done" : p)), 5000);
     }
     // Capture phase: <Link> cancels the native click itself before a bubbling listener would see it.
     document.addEventListener("click", onClick, true);
