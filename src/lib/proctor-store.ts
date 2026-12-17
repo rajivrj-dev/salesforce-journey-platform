@@ -14,7 +14,8 @@ import {
 
 const { proctorSession, proctorEvent } = schema;
 
-type Kind = "exam";
+export type ProctorKind = "exam" | "gauntlet";
+type Kind = ProctorKind;
 type SessionRow = typeof proctorSession.$inferSelect;
 /** The pool or a transaction on it. */
 type Db = ReturnType<typeof getDb> | Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -225,6 +226,8 @@ export type ReviewListItem = {
   refId: string;
   /** The exam level, for exam sessions. */
   refLevel: string | null;
+  /** The trial slug, for Gauntlet sessions. */
+  refTrial: string | null;
   userName: string;
   userEmail: string;
   status: SessionRow["status"];
@@ -244,18 +247,20 @@ export async function reviewQueue(filter: "open" | "reviewed" | "all" = "open", 
     filter === "open" ? isNull(proctorSession.reviewedAt) : filter === "reviewed" ? sql`${proctorSession.reviewedAt} is not null` : undefined,
   );
   const rows = await db
-    .select({ s: proctorSession, name: schema.user.name, email: schema.user.email, level: schema.examAttempt.level })
+    .select({ s: proctorSession, name: schema.user.name, email: schema.user.email, level: schema.examAttempt.level, trial: schema.gauntletAttempt.trial })
     .from(proctorSession)
     .innerJoin(schema.user, eq(schema.user.id, proctorSession.userId))
     .leftJoin(schema.examAttempt, and(eq(proctorSession.kind, "exam"), eq(schema.examAttempt.id, proctorSession.refId)))
+    .leftJoin(schema.gauntletAttempt, and(eq(proctorSession.kind, "gauntlet"), eq(schema.gauntletAttempt.id, proctorSession.refId)))
     .where(where)
     .orderBy(desc(proctorSession.startedAt))
     .limit(limit);
-  return rows.map(({ s, name, email, level }) => ({
+  return rows.map(({ s, name, email, level, trial }) => ({
     id: s.id,
     kind: s.kind,
     refId: s.refId,
     refLevel: level,
+    refTrial: trial,
     userName: name,
     userEmail: email,
     status: s.status,
@@ -279,10 +284,11 @@ export async function openReviewCount() {
 export async function sessionDetail(id: string) {
   const db = getDb();
   const [row] = await db
-    .select({ s: proctorSession, name: schema.user.name, email: schema.user.email, attempt: schema.examAttempt })
+    .select({ s: proctorSession, name: schema.user.name, email: schema.user.email, attempt: schema.examAttempt, gauntlet: schema.gauntletAttempt })
     .from(proctorSession)
     .innerJoin(schema.user, eq(schema.user.id, proctorSession.userId))
     .leftJoin(schema.examAttempt, and(eq(proctorSession.kind, "exam"), eq(schema.examAttempt.id, proctorSession.refId)))
+    .leftJoin(schema.gauntletAttempt, and(eq(proctorSession.kind, "gauntlet"), eq(schema.gauntletAttempt.id, proctorSession.refId)))
     .where(eq(proctorSession.id, id));
   if (!row) return null;
   const events = await db
@@ -291,7 +297,7 @@ export async function sessionDetail(id: string) {
     .where(and(eq(proctorEvent.sessionId, id), sql`${proctorEvent.type} <> 'heartbeat'`))
     .orderBy(asc(proctorEvent.at), asc(proctorEvent.id))
     .limit(MAX_STORED_EVENTS);
-  return { session: row.s, userName: row.name, userEmail: row.email, attempt: row.attempt, events };
+  return { session: row.s, userName: row.name, userEmail: row.email, attempt: row.attempt, gauntlet: row.gauntlet, events };
 }
 
 /** Records an admin's decision. The caller applies what it means for the attempt. */

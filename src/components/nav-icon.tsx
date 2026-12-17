@@ -18,6 +18,8 @@ const icons: Record<string, { anim: string; d: string[] }> = {
   "/gigs": { anim: "icon-tilt", d: ["M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z", "M14 3v5h5M9 13h6M9 17h4"] },
   "/daily": { anim: "icon-pop", d: ["M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14H4V6Z", "M4 10h16M8 2v4M16 2v4", "m9 15 2 2 4-4"] },
   "/leagues": { anim: "icon-bounce", d: ["M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z", "m9 12 2 2 4-4"] },
+  "/gauntlet": { anim: "icon-pop", d: ["M3 8l4 4 5-7 5 7 4-4-2 11H5L3 8Z", "M5 19h14"] },
+  "/gauntlet/hall-of-fame": { anim: "icon-bounce", d: ["M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9L12 3Z"] },
   "/updates": { anim: "icon-ring", d: ["M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9Z", "M10.3 21a1.9 1.9 0 0 0 3.4 0"] },
 };
 

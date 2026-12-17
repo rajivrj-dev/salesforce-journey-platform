@@ -1,4 +1,6 @@
-/** Circular medallion used for badges and ranks. Blue ring = skill, gold ring = rank or incident. */
+import type { BadgeTone } from "@/lib/gamification";
+
+/** Circular medallion used for badges and ranks. Blue ring = skill, gold ring = rank or incident, crimson = Gauntlet (ultimate). */
 export function BadgeMedallion({
   label,
   earned,
@@ -8,11 +10,11 @@ export function BadgeMedallion({
 }: {
   label: string;
   earned: boolean;
-  tone?: "blue" | "gold";
+  tone?: BadgeTone;
   size?: number;
   glyph?: string;
 }) {
-  const ring = tone === "gold" ? "#e09b1a" : "#2453e0";
+  const ring = tone === "gold" ? "#e09b1a" : tone === "ultimate" ? "#b4233c" : "#2453e0";
   const initials = glyph ?? label.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={`${label}${earned ? "" : " (locked)"}`} className={earned ? "drop-shadow-md" : "opacity-60"}>

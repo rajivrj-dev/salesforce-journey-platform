@@ -4,11 +4,12 @@
  * src/lib/gamification.ts.
  */
 import type { Progress } from "@/components/progress-provider";
+import type { BadgeTone } from "@/lib/gamification";
 
 export { useProgress, type Progress } from "@/components/progress-provider";
 export { XP, ARCHITECT_XP, ranks as RANKS, type ActivityKind, type Rank } from "@/lib/gamification";
 
-export type BadgeView = { id: string; name: string; desc: string; earned: boolean; icon: string; tone: "blue" | "gold"; level?: number };
+export type BadgeView = { id: string; name: string; desc: string; earned: boolean; icon: string; tone: BadgeTone; level?: number };
 
 /** Every badge (one per level plus achievements) with whether it is earned. */
 export function badgesFor(p: Progress): BadgeView[] {

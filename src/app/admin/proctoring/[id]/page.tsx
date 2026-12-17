@@ -9,6 +9,7 @@ import { currentUserId } from "@/lib/auth";
 import { sessionDetail } from "@/lib/proctor-store";
 import { EVENT_LABELS, type ProctorEventType } from "@/lib/proctor-rules";
 import { levels } from "@/content/registry";
+import { gauntletTrial } from "@/content/gauntlet/catalog";
 import { LogoLoader } from "@/components/logo-loader";
 import ReviewActions from "./review-actions";
 
@@ -44,20 +45,31 @@ async function Detail({ params }: Props) {
   if (!isDbConfigured() || !(await isAdmin(await currentUserId()))) notFound();
   const d = await sessionDetail(decodeURIComponent((await params).id));
   if (!d) notFound();
-  const { session: s, attempt: a } = d;
+  const { session: s, attempt: a, gauntlet: g } = d;
   const lvl = levels.find((l) => l.slug === a?.level);
   const pct = a?.score != null ? Math.round((a.score / a.total) * 100) : null;
+  const gPct = g?.maxScore ? Math.round((g.score / g.maxScore) * 100) : 0;
+  const label = g ? `Gauntlet: ${gauntletTrial(g.trial)?.title ?? g.trial}` : lvl ? `Level ${lvl.number}: ${lvl.title}` : "Exam";
+  const result = g
+    ? g.status === "open"
+      ? "In progress"
+      : `${g.status === "passed" ? "Cleared" : "Failed"} ${gPct}%`
+    : a?.submittedAt
+      ? a.passed
+        ? `Passed ${pct}%`
+        : `Failed ${pct ?? 0}%`
+      : "In progress";
 
   return (
     <div className="space-y-6">
       <header className="rounded-2xl border border-ink-100 bg-white p-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">{lvl ? `Level ${lvl.number}: ${lvl.title}` : "Exam"}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">{label}</p>
         <h1 className="mt-1 text-2xl font-semibold text-ink-900">{d.userName}</h1>
         <p className="text-sm text-ink-500">{d.userEmail}</p>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           {[
             ["Status", s.status === "terminated" ? "Ended by proctor" : s.status],
-            ["Result", a?.submittedAt ? (a.passed ? `Passed ${pct}%` : `Failed ${pct ?? 0}%`) : "In progress"],
+            ["Result", result],
             ["Strikes / flags", `${s.strikes} / ${s.flags}`],
             ["Check-ins", String(s.heartbeats)],
             ["Started", day(s.startedAt)],
@@ -74,7 +86,7 @@ async function Detail({ params }: Props) {
         {s.reviewNote && <p className="mt-3 text-sm text-ink-700">Note: {s.reviewNote}</p>}
       </header>
 
-      <ReviewActions id={s.id} status={s.status} passed={Boolean(a?.passed)} review={s.review} />
+      <ReviewActions id={s.id} status={s.status} passed={g ? g.status === "passed" : Boolean(a?.passed)} review={s.review} />
 
       <section>
         <h2 className="text-lg font-semibold text-ink-900">Timeline</h2>

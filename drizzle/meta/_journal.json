@@ -78,6 +78,13 @@
       "when": 1797527907801,
       "tag": "0010_proctoring",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797543504807,
+      "tag": "0011_gauntlet",
+      "breakpoints": true
     }
   ]
 }

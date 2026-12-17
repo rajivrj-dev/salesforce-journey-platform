@@ -8,6 +8,7 @@ import { isAdmin } from "@/lib/admin";
 import { currentUserId } from "@/lib/auth";
 import { reviewQueue } from "@/lib/proctor-store";
 import { levels } from "@/content/registry";
+import { gauntletTrial } from "@/content/gauntlet/catalog";
 import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Exam integrity review", robots: { index: false } };
@@ -20,7 +21,7 @@ export default function ProctoringAdminPage({ searchParams }: Props) {
       <header>
         <h1 className="text-3xl font-bold tracking-tight">Exam integrity review</h1>
         <p className="mt-1 text-ink-500">
-          Proctored attempts that were ended for leaving the exam, or flagged for copy attempts, blocked shortcuts, developer tools or a
+          Proctored exam and Gauntlet attempts that were ended for leaving, or flagged for copy attempts, blocked shortcuts, developer tools or a
           silent page. Open one to see its timeline, then clear it, void the result, or excuse a terminated attempt so the learner can retry now.
         </p>
       </header>
@@ -67,7 +68,7 @@ async function Queue({ searchParams }: Props) {
                       {i.userName} <span className="font-normal text-ink-500">· {i.userEmail}</span>
                     </p>
                     <p className="text-sm text-ink-500">
-                      {lvl ? `Level ${lvl.number} exam` : "Exam"} · {when(i.startedAt)}
+                      {i.kind === "gauntlet" ? `Gauntlet: ${gauntletTrial(i.refTrial ?? "")?.title ?? "trial"}` : lvl ? `Level ${lvl.number} exam` : "Exam"} · {when(i.startedAt)}
                       {i.endReason && <> · {i.endReason}</>}
                     </p>
                   </div>
