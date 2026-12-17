@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { animate, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { tween } from "@/lib/tween";
 import * as m from "motion/react-m";
 import { kindLabel, nextRankHint } from "@/lib/gamification";
 import { nextStep, pathProgress, upcoming, type PathStep } from "@/lib/learning-path";
@@ -98,8 +99,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
       el.textContent = p.xp.toLocaleString();
       return;
     }
-    const c = animate(before.xp, p.xp, { duration: 1.1, ease: "easeOut", onUpdate: (v) => (el.textContent = Math.round(v).toLocaleString()) });
-    return () => c.stop();
+    return tween(before.xp, p.xp, 1100, (v) => (el.textContent = Math.round(v).toLocaleString()));
   }, [before.xp, p.xp, reduce]);
 
   const barFrom = rankedUp ? 0 : before.toNext;
