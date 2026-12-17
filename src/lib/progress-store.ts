@@ -13,10 +13,15 @@ const xpExpr = sql<number>`coalesce(sum(case ${completion.kind} ${sql.join(
 
 export async function listCompletions(userId: string) {
   const rows = await getDb()
-    .select({ id: completion.activityId })
+    .select({ id: completion.activityId, at: completion.completedAt })
     .from(completion)
     .where(eq(completion.userId, userId));
-  return rows.map((r) => r.id).filter(isKnownActivity);
+  const known = rows.filter((r) => isKnownActivity(r.id));
+  return {
+    done: known.map((r) => r.id),
+    /** When each completion happened (ISO), for the daily streak. */
+    times: Object.fromEntries(known.map((r) => [r.id, r.at.toISOString()])),
+  };
 }
 
 export async function addCompletions(userId: string, ids: string[]) {

@@ -4,11 +4,11 @@ import { addCompletions, globalPosition, listCompletions, removeCompletion } fro
 const unauthorized = () => Response.json({ message: "Sign in to save progress." }, { status: 401 });
 
 async function snapshot(userId: string) {
-  const [done, standing] = await Promise.all([listCompletions(userId), globalPosition(userId)]);
-  return Response.json({ done, ...standing });
+  const [{ done, times }, standing] = await Promise.all([listCompletions(userId), globalPosition(userId)]);
+  return Response.json({ done, times, ...standing });
 }
 
-/** The signed-in learner's completed activities and global position. */
+/** The signed-in learner's completed activities (with when, for streaks) and global position. */
 export async function GET() {
   const userId = await currentUserId();
   return userId ? snapshot(userId) : unauthorized();
