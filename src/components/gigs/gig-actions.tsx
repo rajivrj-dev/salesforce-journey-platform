@@ -135,7 +135,7 @@ export function ProposalControls({ proposalId, status, role }: { proposalId: str
             m === "hired" ? "bg-emerald-600 text-white hover:bg-emerald-700" : m === "declined" || m === "withdrawn" ? "text-rose-700 hover:bg-rose-50" : "border border-ink-200 text-ink-700 hover:bg-ink-50"
           }`}
         >
-          {m === "withdrawn" ? "Withdraw proposal" : moveLabel[m]}
+          {m === "withdrawn" ? "Withdraw proposal (final)" : moveLabel[m]}
         </button>
       ))}
       {error && <span role="alert" className="text-xs text-rose-700">{error}</span>}

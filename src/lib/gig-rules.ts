@@ -91,8 +91,10 @@ export function cleanGig(input: Record<string, unknown>): { ok: true; value: Gig
   if (!size) return { ok: false, message: "Pick a size." };
   const budgetType: BudgetType = input.budgetType === "hourly" ? "hourly" : "fixed";
   const min = whole(input.budgetMin);
-  const max = whole(input.budgetMax) ?? min;
-  if (!min || !max || max < min) return { ok: false, message: "Enter a budget in rupees (the maximum can't be below the minimum)." };
+  const blankMax = input.budgetMax === undefined || input.budgetMax === null || input.budgetMax === "" || input.budgetMax === 0;
+  const max = blankMax ? min : whole(input.budgetMax);
+  if (!min || !max || max < min)
+    return { ok: false, message: `Enter a budget in rupees up to ${inr(GIG_LIMITS.budgetMax)} (the maximum can't be below the minimum).` };
   const skills = [...new Set((Array.isArray(input.skills) ? input.skills : []).flatMap((s) => cleanTags([s])))].slice(0, GIG_LIMITS.skills);
   const location = typeof input.location === "string" && input.location.trim() ? input.location.trim().slice(0, GIG_LIMITS.location) : "Remote";
   return { ok: true, value: { title, description, skills, size, budgetType, budgetMin: min, budgetMax: max, location } };

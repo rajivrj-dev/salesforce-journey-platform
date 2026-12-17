@@ -13,7 +13,8 @@ import { ago } from "@/lib/community-rules";
 import { workTypes } from "@/lib/talent-rules";
 import { publicProfile } from "@/lib/talent-store";
 
-export const metadata: Metadata = { title: "Member profile" };
+// Members-only and never indexed: profiles show learning history.
+export const metadata: Metadata = { title: "Member profile", robots: { index: false, follow: false } };
 
 /** Profiles live in the database, so there are no prebuilt pages (same reason as /community/p/[id]). */
 export const instant = false;
@@ -30,7 +31,9 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   if (!isDbConfigured()) notFound();
   const { id } = await params;
-  const [p, viewerId] = await Promise.all([publicProfile(id), currentUserId()]);
+  const viewerId = await currentUserId();
+  if (!viewerId) notFound();
+  const p = await publicProfile(id);
   if (!p) notFound();
   const mine = viewerId === p.id;
   const types = workTypes.filter((w) => p.workTypes.includes(w.id)).map((w) => w.label);

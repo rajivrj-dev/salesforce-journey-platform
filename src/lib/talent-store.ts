@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { CommunityError, pointsByUser } from "@/lib/community-store";
+import { CommunityError, checkLinks, pointsByUser } from "@/lib/community-store";
 import { earnedBadges, rankFor, totalXp, isKnownActivity } from "@/lib/gamification";
 import { levels } from "@/content/registry";
 import { cleanProfile, TALENT_PAGE_SIZE, type ProfileInput } from "@/lib/talent-rules";
@@ -45,7 +45,11 @@ export async function saveProfile(userId: string, input: Record<string, unknown>
   const r = cleanProfile(input);
   if (!r.ok) throw new CommunityError(400, r.message);
   const v = { ...r.value, updatedAt: new Date() };
-  await getDb().insert(memberProfile).values({ userId, ...v }).onConflictDoUpdate({ target: memberProfile.userId, set: v });
+  await getDb().transaction(async (tx) => {
+    // Same link limit for new members as posts and answers, so profiles can't become spam pages.
+    await checkLinks(tx, userId, r.value.bio);
+    await tx.insert(memberProfile).values({ userId, ...v }).onConflictDoUpdate({ target: memberProfile.userId, set: v });
+  });
   return r.value;
 }
 

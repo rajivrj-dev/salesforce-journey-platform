@@ -198,6 +198,8 @@ export async function setProposalStatus(userId: string, id: string, status: unkn
       if (!ownerMoves[p.status].includes(next)) fail(400, "That change isn't possible for this proposal.");
     } else fail(404, "That proposal no longer exists.");
     await tx.update(proposal).set({ status: next, updatedAt: new Date() }).where(eq(proposal.id, id));
+    // Withdrawn proposals no longer count on the board (withdrawing is final).
+    if (next === "withdrawn") await tx.update(gig).set({ proposalCount: sql`greatest(${gig.proposalCount} - 1, 0)` }).where(eq(gig.id, g.id));
   });
 }
 
@@ -257,14 +259,14 @@ export async function getGig(id: string, viewerId: string, selected?: string): P
   const { g } = row;
   const admin = await isAdmin(viewerId);
   const isOwner = g.ownerId === viewerId;
-  if (g.hidden && !isOwner && !admin) return null;
-
   const rows = await db
     .select({ p: proposal, name: user.name })
     .from(proposal)
     .innerJoin(user, eq(user.id, proposal.userId))
     .where(and(eq(proposal.gigId, id), isOwner ? undefined : eq(proposal.userId, viewerId)))
     .orderBy(asc(proposal.createdAt));
+  // A gig hidden for review stays visible to its owner, admins and members who already applied.
+  if (g.hidden && !isOwner && !admin && !rows.length) return null;
   const ids = rows.map((r) => r.p.id);
   const pick = isOwner ? (ids.includes(selected ?? "") ? selected! : null) : (ids[0] ?? null);
 

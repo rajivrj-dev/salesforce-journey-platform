@@ -61,7 +61,7 @@ const whole = (v: unknown, max: number) => {
   return Number.isInteger(n) && n >= 0 && n <= max ? n : null;
 };
 
-/** Only https links to the expected sites, so a profile can't carry arbitrary links. */
+/** Only https links to the expected sites for the LinkedIn and Trailhead fields. */
 function link(v: unknown, hosts: string[]): string | null {
   if (typeof v !== "string" || !v.trim()) return null;
   try {
@@ -87,6 +87,11 @@ export function cleanProfile(input: Record<string, unknown>): CleanResult {
   const linkedin = input.linkedinUrl ? link(input.linkedinUrl, ["linkedin.com"]) : null;
   const trailhead = input.trailheadUrl ? link(input.trailheadUrl, ["trailhead.com", "trailblazer.me", "salesforce.com"]) : null;
   if (input.linkedinUrl && !linkedin) return { ok: false, message: "LinkedIn link must start with https://www.linkedin.com/" };
+  const blank = (v: unknown) => v === undefined || v === null || v === "";
+  const years = whole(input.yearsExperience, TALENT_LIMITS.yearsMax);
+  const rate = whole(input.rateInr, TALENT_LIMITS.rateMax);
+  if (!blank(input.yearsExperience) && years === null) return { ok: false, message: `Years of experience must be a whole number from 0 to ${TALENT_LIMITS.yearsMax}.` };
+  if (!blank(input.rateInr) && rate === null) return { ok: false, message: `Hourly rate must be a whole number of rupees up to ${TALENT_LIMITS.rateMax.toLocaleString("en-IN")}.` };
   if (input.trailheadUrl && !trailhead) return { ok: false, message: "Trailhead link must be an https link on trailhead.com or salesforce.com." };
   return {
     ok: true,
@@ -97,10 +102,10 @@ export function cleanProfile(input: Record<string, unknown>): CleanResult {
       // cleanTags stops at 5; skills allow more, so clean them in chunks of one.
       skills: [...new Set(rawSkills.flatMap((s) => cleanTags([s])))].slice(0, TALENT_LIMITS.skills),
       certifications: Array.isArray(input.certifications) ? [...new Set(input.certifications.filter((c): c is string => typeof c === "string" && ids.has(c)))] : [],
-      yearsExperience: whole(input.yearsExperience, TALENT_LIMITS.yearsMax),
+      yearsExperience: years,
       openToWork: input.openToWork === true,
       workTypes: Array.isArray(input.workTypes) ? [...new Set(input.workTypes.filter((w): w is string => typeof w === "string" && types.has(w)))] : [],
-      rateInr: whole(input.rateInr, TALENT_LIMITS.rateMax),
+      rateInr: rate,
       linkedinUrl: linkedin,
       trailheadUrl: trailhead,
     },
