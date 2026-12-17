@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import { useProgress } from "@/components/progress-provider";
+import { ReminderControls } from "@/components/engagement/reminders-client";
 
 const input = "w-full rounded-md border border-ink-200 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 const primary = "rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
@@ -32,6 +33,9 @@ export default function SettingsView() {
       </header>
       <NameForm current={p.user?.name ?? ""} />
       <PasswordForm />
+      <Card title="Streak reminders" blurb="At most one reminder a day, only when your streak is at risk. Nothing else.">
+        <ReminderControls />
+      </Card>
       <SignOutCard />
     </div>
   );
