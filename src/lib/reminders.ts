@@ -205,6 +205,9 @@ export async function unsubscribeByToken(token: unknown) {
 
 const B64URL = /^[A-Za-z0-9_-]{8,200}={0,2}$/;
 
+/** Browser push services (Chrome/Edge/Opera, Firefox, Windows, Safari). The server only ever POSTs to these. */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^web\.push\.apple\.com$/];
+
 /** Saves a browser's push subscription for the member (the endpoint must be https). */
 export async function savePushSubscription(userId: string, sub: unknown) {
   if (!pushAvailable()) throw new ReminderError("Push reminders aren't set up on this site yet.", 404);
@@ -220,14 +223,20 @@ export async function savePushSubscription(userId: string, sub: unknown) {
   } catch {
     throw new ReminderError("That browser subscription isn't valid.");
   }
-  if (url.protocol !== "https:" || !B64URL.test(p256dh) || !B64URL.test(auth)) throw new ReminderError("That browser subscription isn't valid.");
+  if (url.protocol !== "https:" || url.port !== "" || !PUSH_HOSTS.some((h) => h.test(url.hostname)) || !B64URL.test(p256dh) || !B64URL.test(auth))
+    throw new ReminderError("That browser subscription isn't valid.");
   const db = getDb();
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(pushSubscription).where(eq(pushSubscription.userId, userId));
   if (n >= 10) throw new ReminderError("Reminders are on for 10 browsers already. Turn one off first.", 429);
   await db
     .insert(pushSubscription)
     .values({ endpoint, userId, p256dh, auth })
-    .onConflictDoUpdate({ target: pushSubscription.endpoint, set: { userId, p256dh, auth } });
+    // A browser that signs in as someone else keeps its endpoint: hand it over only if this member proves it with the same keys.
+    .onConflictDoUpdate({
+      target: pushSubscription.endpoint,
+      set: { userId, p256dh, auth },
+      setWhere: and(eq(pushSubscription.p256dh, p256dh), eq(pushSubscription.auth, auth)),
+    });
 }
 
 export async function removePushSubscription(userId: string, endpoint: unknown) {
