@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { NavIcon } from "@/components/nav-icon";
@@ -124,10 +125,10 @@ export function SiteNav() {
 
   const pill = (key: string) =>
     hover === key && (
-      <motion.span layoutId="nav-hover" transition={t} className="absolute inset-0 -z-10 rounded-full bg-ink-50" />
+      <m.span layoutId="nav-hover" transition={t} className="absolute inset-0 -z-10 rounded-full bg-ink-50" />
     );
   const underline = (on: boolean) =>
-    on && <motion.span layoutId="nav-active" transition={t} className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-brand-600" />;
+    on && <m.span layoutId="nav-active" transition={t} className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-brand-600" />;
 
   return (
     <nav
@@ -176,7 +177,7 @@ export function SiteNav() {
               </button>
               <AnimatePresence>
                 {isOpen && (
-                  <motion.div
+                  <m.div
                     id={panelId}
                     initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -187,17 +188,17 @@ export function SiteNav() {
                   >
                     <ul className={`grid gap-1 rounded-2xl border border-ink-100 bg-white p-2 shadow-xl shadow-ink-900/10 ${g.items.length > 3 ? "w-[34rem] grid-cols-2" : "w-72"}`}>
                       {g.items.map((i, n) => (
-                        <motion.li
+                        <m.li
                           key={i.href}
                           initial={reduce ? false : { opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: reduce ? 0 : 0.03 * n, duration: 0.2 }}
                         >
                           <NavCard item={i} active={i.href === current} />
-                        </motion.li>
+                        </m.li>
                       ))}
                     </ul>
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </li>
@@ -281,7 +282,7 @@ export function MobileNav() {
       <AnimatePresence>
         {open && (
           <>
-            <motion.div
+            <m.div
               key="scrim"
               aria-hidden
               onClick={() => setOpen(false)}
@@ -290,7 +291,7 @@ export function MobileNav() {
               exit={{ opacity: 0 }}
               className="fixed inset-x-0 bottom-0 top-[var(--header-h)] z-30 bg-ink-900/20 backdrop-blur-[2px]"
             />
-            <motion.nav
+            <m.nav
               key="sheet"
               id={sheetId}
               aria-label="Main"
@@ -302,7 +303,7 @@ export function MobileNav() {
             >
               <NavCard item={home} active={current === home.href} compact />
               {groups.map((g, gi) => (
-                <motion.section
+                <m.section
                   key={g.label}
                   initial={reduce ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -317,9 +318,9 @@ export function MobileNav() {
                       </li>
                     ))}
                   </ul>
-                </motion.section>
+                </m.section>
               ))}
-            </motion.nav>
+            </m.nav>
           </>
         )}
       </AnimatePresence>,

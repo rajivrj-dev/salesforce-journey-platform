@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
+import { Pending } from "@/components/spinner";
 import { useState } from "react";
 import { call } from "@/components/community/api";
 import { ItemMenu } from "@/components/community/item-menu";
@@ -10,8 +11,10 @@ import { ago } from "@/lib/community-rules";
 import type { ExplanationView } from "@/lib/discussion-store";
 
 function useAction() {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const router = useAppRouter();
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
   async function run(url: string, body: unknown, after?: () => void) {
     setBusy(true);
@@ -44,7 +47,7 @@ export function BeginnerMark({ e }: { e: ExplanationView }) {
         }`}
         title={e.mine ? "Others can mark your explanation" : "This would help a beginner understand"}
       >
-        🌱 Clear for beginners{e.beginnerMarks ? ` · ${e.beginnerMarks}` : ""}
+        <Pending when={busy}>🌱 Clear for beginners{e.beginnerMarks ? ` · ${e.beginnerMarks}` : ""}</Pending>
       </button>
       {error && <span className="text-xs text-rose-700">{error}</span>}
     </span>
@@ -157,7 +160,7 @@ export function PeerReviews({ e, isAdmin }: { e: ExplanationView; isAdmin: boole
           {error && <p className="text-xs text-rose-700">{error}</p>}
           <div className="flex gap-2">
             <button disabled={busy} className="rounded-full bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-              Post review
+              <Pending when={busy}>Post review</Pending>
             </button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-full px-3 py-1.5 text-xs text-ink-700 hover:bg-ink-50">
               Cancel

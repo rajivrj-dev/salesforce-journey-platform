@@ -6,6 +6,7 @@ import { GigForm } from "@/components/gigs/gig-form";
 import { isDbConfigured } from "@/db";
 import { currentUserId } from "@/lib/auth";
 import { getGig } from "@/lib/gig-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Edit gig" };
 
@@ -14,7 +15,7 @@ export const instant = false;
 
 export default function EditGigPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<p className="text-ink-500">Loading…</p>}>
+    <Suspense fallback={<LogoLoader size="section" />}>
       <Edit params={params} />
     </Suspense>
   );

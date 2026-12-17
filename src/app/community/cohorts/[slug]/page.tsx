@@ -10,6 +10,7 @@ import { currentUserId } from "@/lib/auth";
 import { cohorts, getCohort } from "@/lib/collab-rules";
 import { cohortView } from "@/lib/collab-store";
 import { ago } from "@/lib/community-rules";
+import { LogoLoader } from "@/components/logo-loader";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -36,7 +37,7 @@ export default async function CohortPage({ params }: Props) {
         <h1 className="text-3xl font-bold tracking-tight">{c.name}</h1>
         <p className="max-w-3xl text-ink-500">{c.summary}</p>
       </header>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-ink-50" />}>
+      <Suspense fallback={<LogoLoader size="section" className="min-h-64" />}>
         <Board slug={slug} />
       </Suspense>
     </div>

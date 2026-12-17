@@ -9,6 +9,7 @@ import { examRules } from "@/lib/exam-rules";
 import { isGeneratorConfigured, GENERATOR_MODEL } from "@/lib/question-generator";
 import { adminList, bankSummaries } from "@/lib/question-store";
 import QuestionAdmin from "./question-admin";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Manage questions", robots: { index: false } };
 
@@ -23,7 +24,7 @@ export default function QuestionsAdminPage({ searchParams }: Props) {
           Add, edit, publish and retire practice and exam questions, or draft new ones with AI. Generated questions start as drafts: nothing goes live until you publish it. Learner pages pick up changes within about 30 seconds.
         </p>
       </header>
-      <Suspense fallback={<p className="text-ink-500">Loading…</p>}>
+      <Suspense fallback={<LogoLoader size="section" />}>
         <Admin searchParams={searchParams} />
       </Suspense>
     </div>

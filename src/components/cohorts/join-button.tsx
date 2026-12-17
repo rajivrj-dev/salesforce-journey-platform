@@ -1,12 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
+import { Pending } from "@/components/spinner";
 import { useState } from "react";
 import { call } from "@/components/community/api";
 
 export function JoinCohortButton({ slug, member, signedIn }: { slug: string; member: boolean; signedIn: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const router = useAppRouter();
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
   if (!signedIn) return null;
   async function toggle() {
@@ -31,7 +34,7 @@ export function JoinCohortButton({ slug, member, signedIn }: { slug: string; mem
           member ? "bg-white text-ink-700 ring-1 ring-ink-200 hover:ring-rose-300" : "bg-brand-600 text-white hover:bg-brand-700"
         }`}
       >
-        {member ? "Leave cohort" : "Join cohort"}
+        <Pending when={busy}>{member ? "Leave cohort" : "Join cohort"}</Pending>
       </button>
       {error && <span className="text-xs text-rose-700">{error}</span>}
     </span>

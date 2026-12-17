@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useEffect, useState } from "react";
 import { call } from "@/components/community/api";
 import { Editor } from "@/components/community/editor";
 import { cleanTags, difficulties, findSecret, LIMITS, suggestedTags, type Difficulty } from "@/lib/community-rules";
+import { Pending } from "@/components/spinner";
 
 type Similar = { id: string; title: string; answerCount: number; solved: boolean };
 
@@ -24,7 +26,7 @@ const questionTemplate = `**What I'm trying to do**
 
 /** One calm form: title, details, tags. Admins can switch it to "Challenge" and pick a difficulty. */
 export default function AskForm() {
-  const router = useRouter();
+  const router = useAppRouter();
   const params = useSearchParams();
   const [isAdmin, setIsAdmin] = useState(false);
   const [kind, setKind] = useState<"question" | "challenge">(params.get("kind") === "challenge" ? "challenge" : "question");
@@ -35,7 +37,9 @@ export default function AskForm() {
   const [tags, setTags] = useState<string[]>(() => cleanTags([params.get("tag") ?? ""]));
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [similar, setSimilar] = useState<Similar[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -222,7 +226,7 @@ export default function AskForm() {
           disabled={busy || title.trim().length < LIMITS.title.min || Boolean(secret)}
           className={`rounded-full px-6 py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50 ${challenge ? "bg-gold-500 hover:bg-gold-600" : "bg-brand-600 hover:bg-brand-700"}`}
         >
-          {busy ? "Posting…" : challenge ? "Publish challenge" : "Post your question"}
+          <Pending when={busy}>{busy ? "Posting…" : challenge ? "Publish challenge" : "Post your question"}</Pending>
         </button>
         <Link href="/community" className="text-sm text-ink-500 hover:underline">
           Cancel

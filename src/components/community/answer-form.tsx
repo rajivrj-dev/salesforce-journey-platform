@@ -1,16 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useState } from "react";
 import { LIMITS } from "@/lib/community-rules";
 import { call } from "./api";
 import { Editor } from "./editor";
+import { Pending } from "@/components/spinner";
 
 /** "Your answer" / "Your solution" box at the foot of a question or challenge. */
 export function AnswerForm({ postId, challenge, points }: { postId: string; challenge: boolean; points?: number | null }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
@@ -44,7 +47,7 @@ export function AnswerForm({ postId, challenge, points }: { postId: string; chal
         </p>
       )}
       <button disabled={busy || body.trim().length < LIMITS.body.min} className="rounded-md bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50">
-        {busy ? "Posting…" : challenge ? "Submit solution" : "Post your answer"}
+        <Pending when={busy}>{busy ? "Posting…" : challenge ? "Submit solution" : "Post your answer"}</Pending>
       </button>
     </form>
   );

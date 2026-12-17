@@ -1,21 +1,35 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
+import { getAuth, isAuthConfigured } from "@/lib/auth";
 
 /** Pages anyone can open. Everything else needs a signed-in learner. */
 const PUBLIC = new Set(["/", "/login"]);
 
-/**
- * Sends signed-out visitors to the landing page, remembering where they were going.
- * This is the fast cookie check; API routes verify the session fully on every call.
- * When sign-in isn't configured (local dev without a database) nothing is gated.
- */
-export function proxy(request: NextRequest) {
-  if (!process.env.DATABASE_URL || !process.env.BETTER_AUTH_SECRET) return NextResponse.next();
+function toLanding(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (PUBLIC.has(pathname) || getSessionCookie(request)) return NextResponse.next();
   const url = new URL("/", request.url);
   url.searchParams.set("next", pathname + search);
   return NextResponse.redirect(url);
+}
+
+/**
+ * Sends signed-out visitors to the landing page, remembering where they were going.
+ * The session is verified, not just present: a made-up cookie no longer opens member pages.
+ * Most checks read the signed session cookie cache (no database); when that has expired,
+ * Better Auth checks the database once and the refreshed cookie is passed on to the browser.
+ * When sign-in isn't configured (local dev without a database) nothing is gated.
+ */
+export async function proxy(request: NextRequest) {
+  if (!isAuthConfigured()) return NextResponse.next();
+  if (PUBLIC.has(request.nextUrl.pathname)) return NextResponse.next();
+  // Fast path: no session cookie at all.
+  if (!getSessionCookie(request)) return toLanding(request);
+
+  const { headers, response: session } = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
+  if (!session) return toLanding(request);
+  const res = NextResponse.next();
+  for (const cookie of headers.getSetCookie()) res.headers.append("set-cookie", cookie);
+  return res;
 }
 
 export const config = {

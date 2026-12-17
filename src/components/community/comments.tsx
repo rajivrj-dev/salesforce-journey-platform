@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
+import { Pending } from "@/components/spinner";
 import { useState } from "react";
 import { LIMITS } from "@/lib/community-rules";
 import type { CommentView } from "@/lib/community-store";
@@ -21,11 +22,13 @@ export function Comments({
   signedIn: boolean;
   isAdmin: boolean;
 }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
   const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
   const shown = all ? comments : comments.slice(0, 3);
 
@@ -99,7 +102,7 @@ export function Comments({
           />
           <div className="flex gap-2">
             <button disabled={busy || body.trim().length < LIMITS.comment.min} className="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-              Comment
+              <Pending when={busy}>Comment</Pending>
             </button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-2 text-sm text-ink-500 hover:bg-ink-50">
               Cancel

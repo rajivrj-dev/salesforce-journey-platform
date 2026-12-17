@@ -1,9 +1,28 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 type Phase = "idle" | "running" | "done";
+
+/* Programmatic navigations and refreshes in flight (see src/lib/use-app-router.ts). */
+let inFlight = 0;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
+
+/** Marks a router push/refresh as running until the returned function is called. */
+export function trackNavigation() {
+  inFlight++;
+  emit();
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    inFlight--;
+    emit();
+  };
+}
 
 /** True when a click on this anchor will make the App Router change page. */
 function isPageChange(a: HTMLAnchorElement, e: MouseEvent): boolean {
@@ -17,16 +36,25 @@ function isPageChange(a: HTMLAnchorElement, e: MouseEvent): boolean {
 /**
  * A slim brand-to-gold bar along the top of the window while a page change is in flight.
  * It also sets html[data-navigating] so the header logo plays its loading loop.
- * Starts on any same-site link click (so no Link needs changing) and finishes when the path changes.
+ * Starts on any same-site link click (so no Link needs changing) and finishes when the path changes,
+ * and also runs while a useAppRouter() push or refresh is in flight (e.g. after saving a form).
  */
 export function RouteProgress() {
   const pathname = usePathname();
   const [phase, setPhase] = useState<Phase>("idle");
   const [lastPath, setLastPath] = useState(pathname);
+  const busy = useSyncExternalStore(subscribe, () => inFlight > 0, () => false);
+  const [wasBusy, setWasBusy] = useState(false);
   // The new page has rendered: finish the bar (adjusting state during render, no extra effect pass).
   if (pathname !== lastPath) {
     setLastPath(pathname);
-    if (phase === "running") setPhase("done");
+    if (phase === "running" && !busy) setPhase("done");
+  }
+  // A router push or refresh started or finished.
+  if (busy !== wasBusy) {
+    setWasBusy(busy);
+    if (busy) setPhase("running");
+    else if (phase === "running") setPhase("done");
   }
 
   useEffect(() => {

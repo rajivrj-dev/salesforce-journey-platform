@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { practiceQuestions } from "@/lib/question-store";
 import { QuestionSetClient } from "@/components/question-set-client";
+import { LogoLoader } from "@/components/logo-loader";
 
 /**
  * A scored set of practice questions from the question bank (database, managed at /admin/questions).
@@ -10,7 +11,7 @@ import { QuestionSetClient } from "@/components/question-set-client";
  */
 export function QuestionSet({ bank }: { bank: string }) {
   return (
-    <Suspense fallback={<div className="not-prose my-8 h-96 animate-pulse rounded-2xl bg-ink-50" />}>
+    <Suspense fallback={<LogoLoader size="section" className="min-h-96" />}>
       <Loaded bank={bank} />
     </Suspense>
   );

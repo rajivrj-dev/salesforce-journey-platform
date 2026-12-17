@@ -9,6 +9,7 @@ import { isDbConfigured } from "@/db";
 import { currentUserId } from "@/lib/auth";
 import { certifications } from "@/lib/talent-rules";
 import { listTalent, myProfile, topSkills, type TalentCard } from "@/lib/talent-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Talent" };
 
@@ -18,7 +19,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export default function TalentPage({ searchParams }: { searchParams: Search }) {
   return (
     <div className="mx-auto max-w-6xl">
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-ink-50" />}>
+      <Suspense fallback={<LogoLoader size="section" className="min-h-64" />}>
         <Directory searchParams={searchParams} />
       </Suspense>
     </div>

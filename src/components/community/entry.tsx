@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
+import { Pending, Spinner } from "@/components/spinner";
 import { useState } from "react";
 import { ago } from "@/lib/community-rules";
 import type { AnswerView, PostView } from "@/lib/community-store";
@@ -26,10 +27,12 @@ export function Entry({
   post: Pick<PostView, "id" | "kind" | "mine" | "title" | "tags" | "status">;
   viewer: Viewer;
 }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(item.body);
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
   const signedIn = Boolean(viewer.id);
   const answer = kind === "answer" ? (item as AnswerView) : null;
@@ -92,9 +95,13 @@ export function Entry({
               marked ? "border-emerald-600 bg-emerald-600 text-white" : "border-ink-200 text-ink-200 hover:border-emerald-600 hover:text-emerald-600"
             }`}
           >
-            <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-              <path d="M5 10.5l3.2 3L15 6.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            {busy ? (
+              <Spinner className="text-lg" />
+            ) : (
+              <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+                <path d="M5 10.5l3.2 3L15 6.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
           </button>
         ) : marked ? (
           <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-600 text-white" title={isChallenge ? "Approved solution" : "Accepted answer"}>
@@ -115,7 +122,7 @@ export function Entry({
             <Editor value={body} onChange={setBody} label="Edit" rows={10} />
             <div className="flex gap-2">
               <button type="button" onClick={save} disabled={busy} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-                Save
+                <Pending when={busy}>Save</Pending>
               </button>
               <button
                 type="button"

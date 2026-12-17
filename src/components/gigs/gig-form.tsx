@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useState } from "react";
 import { call } from "@/components/community/api";
 import { Editor } from "@/components/community/editor";
 import { cleanTags, suggestedTags } from "@/lib/community-rules";
 import { GIG_LIMITS, gigSizes, safetyNote, type GigInput } from "@/lib/gig-rules";
+import { Pending } from "@/components/spinner";
 
 const field = "w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 
@@ -21,12 +22,14 @@ const template = `**What needs doing**
 
 /** Post or edit a gig. One column, the essentials only. */
 export function GigForm({ initial, gigId }: { initial?: GigInput; gigId?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [g, setG] = useState<GigInput>(
     initial ?? { title: "", description: template, skills: [], size: "small", budgetType: "fixed", budgetMin: 0, budgetMax: 0, location: "Remote" },
   );
   const [skill, setSkill] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof GigInput>(k: K, v: GigInput[K]) => setG({ ...g, [k]: v });
   const addSkill = (raw: string) => {
@@ -147,7 +150,7 @@ export function GigForm({ initial, gigId }: { initial?: GigInput; gigId?: string
       {error && <p role="alert" className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
       <div className="flex items-center gap-4">
         <button disabled={busy || g.title.trim().length < GIG_LIMITS.title.min} className="rounded-full bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50">
-          {busy ? "Saving…" : gigId ? "Save changes" : "Post gig"}
+          <Pending when={busy}>{busy ? "Saving…" : gigId ? "Save changes" : "Post gig"}</Pending>
         </button>
         <Link href={gigId ? `/gigs/${gigId}` : "/gigs"} className="text-sm text-ink-500 hover:underline">Cancel</Link>
       </div>

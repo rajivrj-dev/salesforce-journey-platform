@@ -108,6 +108,18 @@ a:active .logo-mark { scale: 0.92; }
   26%, 100% { opacity: 0; transform: translateY(-70%); }
 }
 
+/* Fade-in (components/fade-in.tsx). No JavaScript: content paints with the HTML.
+   Where the browser can tie animations to scrolling, each block rises in as it enters the
+   viewport (blocks already on screen show at once); elsewhere it plays once on load. */
+.fade-in { animation: fade-up 500ms var(--ease-out) var(--fade-delay, 0ms) both; }
+@supports (animation-timeline: view()) {
+  .fade-in { animation-timeline: view(); animation-range: entry 0% entry 90%; animation-delay: 0ms; animation-duration: auto; }
+}
+@keyframes fade-up { from { opacity: 0; translate: 0 18px; } }
+
+/* Inline spinner (components/spinner.tsx) */
+.spinner-arc { transform-box: view-box; transform-origin: 12px 12px; animation: orbit 800ms linear infinite; }
+
 /* Route change bar (components/route-progress.tsx) */
 .route-bar {
   width: 100%;
@@ -175,6 +187,7 @@ a:active .logo-mark { scale: 0.92; }
   .logo-mark .logo-line, .loader-ticker > span { animation: none !important; }
   .loader-ticker > span:first-child { opacity: 1; }
   .logo-mark .logo-runner { display: none; }
+  .fade-in { animation: none !important; }
 }
 
 /* Focus mode: hide site chrome and narrow the reading column. */

@@ -15,6 +15,7 @@ import { currentUserId } from "@/lib/auth";
 import { ranks } from "@/lib/gamification";
 import { getLab, publicLab } from "@/lib/lab-bank";
 import { getLabAttempt, labChoiceCounts, REASONING_MAX } from "@/lib/lab-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -82,7 +83,7 @@ export default async function LabPage({ params }: Props) {
         <RichText text={pub.task} className="mt-1" />
       </aside>
 
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-ink-50" />}>
+      <Suspense fallback={<LogoLoader size="section" className="min-h-72" />}>
         <Decision slug={slug} prompt={pub.prompt} options={pub.options} />
       </Suspense>
     </article>

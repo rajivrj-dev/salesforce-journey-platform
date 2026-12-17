@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
+import { Spinner } from "@/components/spinner";
 import { useEffect, useRef, useState } from "react";
 import { reportReasons } from "@/lib/community-rules";
 import { call } from "./api";
@@ -25,10 +26,11 @@ export function ItemMenu({
   afterDelete?: string;
   compact?: boolean;
 }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [open, setOpen] = useState(false);
   const [flagging, setFlagging] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -47,12 +49,15 @@ export function ItemMenu({
 
   async function remove() {
     setOpen(false);
+    setRemoving(true);
     try {
       await call(deleteUrl, "DELETE");
       if (afterDelete) router.push(afterDelete);
       else router.refresh();
     } catch (e) {
       setNote((e as Error).message);
+    } finally {
+      setRemoving(false);
     }
   }
 
@@ -110,6 +115,11 @@ export function ItemMenu({
             </>
           )}
         </div>
+      )}
+      {(removing || router.pending) && (
+        <p role="status" className="absolute right-0 z-20 mt-1 flex w-56 items-center gap-2 rounded-md bg-ink-900 px-3 py-2 text-xs text-white shadow-lg">
+          <Spinner /> Deleting…
+        </p>
       )}
       {note && (
         <p role="status" className="absolute right-0 z-20 mt-1 w-56 rounded-md bg-ink-900 px-3 py-2 text-xs text-white shadow-lg">

@@ -7,9 +7,10 @@ const milestones = ["Admin", "Developer", "Consultant", "Architect"];
  * Pure CSS, so it can render from loading.tsx before any JavaScript arrives.
  * It fades in after a short delay so fast page changes never flash it.
  */
-export function LogoLoader() {
+export function LogoLoader({ size = "page", className = "" }: { size?: "page" | "section"; className?: string }) {
+  if (size === "section") return <SectionLoader className={className} />;
   return (
-    <div role="status" aria-live="polite" className="logo-loader grid min-h-[55vh] place-items-center">
+    <div role="status" aria-live="polite" className={`logo-loader grid min-h-[55vh] place-items-center ${className}`}>
       <div className="flex flex-col items-center gap-6">
         <div className="relative grid h-32 w-32 place-items-center">
           <span className="loader-halo absolute inset-0 rounded-full bg-[radial-gradient(circle,rgb(59_108_245/0.28),transparent_65%)]" />
@@ -31,6 +32,25 @@ export function LogoLoader() {
         </p>
         <span className="sr-only">Loading</span>
       </div>
+    </div>
+  );
+}
+
+/** The same loader, compact, for one part of a page (a Suspense fallback inside a page). */
+function SectionLoader({ className }: { className: string }) {
+  return (
+    <div role="status" aria-live="polite" className={`logo-loader grid min-h-48 place-items-center ${className}`}>
+      <div className="relative grid h-20 w-20 place-items-center">
+        <span className="loader-halo absolute inset-0 rounded-full bg-[radial-gradient(circle,rgb(59_108_245/0.22),transparent_65%)]" />
+        <svg viewBox="0 0 128 128" className="absolute inset-0 h-full w-full" aria-hidden>
+          <circle className="loader-orbit" cx="64" cy="64" r="58" fill="none" stroke="#b9cffd" strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="28 72" />
+          <circle className="loader-orbit is-reverse" cx="64" cy="64" r="48" fill="none" stroke="#f2b544" strokeWidth="3.5" strokeLinecap="round" pathLength={100} strokeDasharray="12 88" />
+        </svg>
+        <span className="relative rounded-xl shadow-md shadow-brand-700/30">
+          <LogoMark mode="loading" className="block h-10 w-10" />
+        </span>
+      </div>
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

@@ -1,20 +1,14 @@
-"use client";
+import type { CSSProperties, ReactNode } from "react";
 
-import { motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
-
-/** Fades and lifts its children into view the first time they scroll on screen. */
-export function FadeIn({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
-  const reduce = useReducedMotion();
+/**
+ * Fades and lifts its children in as they scroll on screen. Pure CSS (globals.css, "Fade-in"),
+ * so the content is painted with the HTML instead of waiting for JavaScript, which kept
+ * the home page's headline hidden for seconds on slow phones.
+ */
+export function FadeIn({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   return (
-    <motion.div
-      className={className}
-      initial={reduce ? false : { opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.5, delay, ease: [0.2, 0.7, 0.3, 1] }}
-    >
+    <div className={`fade-in ${className}`} style={delay ? ({ "--fade-delay": `${Math.round(delay * 1000)}ms` } as CSSProperties) : undefined}>
       {children}
-    </motion.div>
+    </div>
   );
 }

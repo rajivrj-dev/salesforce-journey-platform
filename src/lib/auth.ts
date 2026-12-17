@@ -44,6 +44,28 @@ function createAuth() {
     baseURL: { allowedHosts: allowedHosts(), fallback: fallbackURL() },
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
+    session: {
+      // A signed copy of the session rides in a short-lived cookie, so most checks
+      // (the page gate, every API call) skip the database. Sign-out clears it at once;
+      // a session revoked elsewhere stops working within this window.
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
+    },
+    rateLimit: {
+      // Shared across serverless instances (in-memory counts reset on every cold start).
+      enabled: true,
+      storage: "database",
+      modelName: "rateLimit",
+      window: 60,
+      max: 120,
+      customRules: {
+        // Password guessing and mass sign-ups (per IP; roomy enough for a class on one network).
+        "/sign-in/email": { window: 60, max: 10 },
+        "/sign-up/email": { window: 60 * 60, max: 20 },
+        "/change-password": { window: 60, max: 5 },
+        // Read on every page load: keep it generous.
+        "/get-session": false,
+      },
+    },
     databaseHooks: {
       user: {
         // Names show on the public leaderboard: keep them short even when the API is called directly.

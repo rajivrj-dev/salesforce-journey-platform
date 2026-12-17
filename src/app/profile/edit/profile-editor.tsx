@@ -1,23 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useEffect, useState } from "react";
 import { call } from "@/components/community/api";
 import { Editor } from "@/components/community/editor";
 import { useProgress } from "@/components/progress-provider";
 import { cleanTags, suggestedTags } from "@/lib/community-rules";
 import { certifications, TALENT_LIMITS, workTypes, type ProfileInput } from "@/lib/talent-rules";
+import { LogoLoader } from "@/components/logo-loader";
+import { Pending } from "@/components/spinner";
 
 const field = "w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 
 /** Public profile editor: who you are, what you can do, and whether you're open to work. */
 export default function ProfileEditor() {
-  const router = useRouter();
+  const router = useAppRouter();
   const { signedIn, loaded, user } = useProgress();
   const [p, setP] = useState<ProfileInput | null>(null);
   const [skill, setSkill] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -27,9 +31,9 @@ export default function ProfileEditor() {
       .catch(() => setError("Couldn't load your profile. Refresh to try again."));
   }, [signedIn]);
 
-  if (!loaded) return <p className="text-ink-500">Loading…</p>;
+  if (!loaded) return <LogoLoader size="section" className="min-h-96" />;
   if (!signedIn) return <p className="text-ink-500"><Link href="/login?next=/profile/edit" className="font-semibold text-brand-700 hover:underline">Sign in</Link> to edit your profile.</p>;
-  if (!p) return <p className="text-ink-500">{error ?? "Loading your profile…"}</p>;
+  if (!p) return error ? <p className="text-ink-500">{error}</p> : <LogoLoader size="section" className="min-h-96" />;
 
   const set = <K extends keyof ProfileInput>(k: K, v: ProfileInput[K]) => setP({ ...p, [k]: v });
   const toggle = (k: "certifications" | "workTypes", id: string) => set(k, p[k].includes(id) ? p[k].filter((x) => x !== id) : [...p[k], id]);
@@ -162,7 +166,7 @@ export default function ProfileEditor() {
 
       {error && <p role="alert" className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
       <div className="flex items-center gap-4">
-        <button disabled={busy} className="rounded-full bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50">{busy ? "Saving…" : "Save profile"}</button>
+        <button disabled={busy} className="rounded-full bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50"><Pending when={busy}>{busy ? "Saving…" : "Save profile"}</Pending></button>
         <Link href="/talent" className="text-sm text-ink-500 hover:underline">Cancel</Link>
       </div>
     </form>

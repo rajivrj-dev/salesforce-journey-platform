@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import Link from "next/link";
 import { rankFor } from "@/lib/gamification";
 import { useProgress, XP, type ActivityKind } from "@/lib/progress";
@@ -56,7 +57,7 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
 
       <AnimatePresence>
         {burst && (
-          <motion.div
+          <m.div
             key="xp"
             initial={{ opacity: 0, y: 10, scale: 0.8 }}
             animate={{ opacity: 1, y: -40, scale: 1 }}
@@ -66,13 +67,13 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
             aria-live="polite"
           >
             +{XP[kind]} XP
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       <AnimatePresence>
         {burst?.rankUp && (
-          <motion.div
+          <m.div
             key="rank"
             role="status"
             initial={{ opacity: 0, scale: 0.9 }}
@@ -83,7 +84,7 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">Promotion</p>
             <p className="mt-1 font-display text-2xl font-semibold text-ink-900">You are now a {burst.rankUp}</p>
             <p className="mt-1 text-sm text-ink-500">GlobalMart has noticed. Keep climbing.</p>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

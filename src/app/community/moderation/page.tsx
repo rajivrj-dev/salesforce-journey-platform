@@ -8,6 +8,7 @@ import { isAdmin } from "@/lib/admin";
 import { currentUserId } from "@/lib/auth";
 import { moderationQueue } from "@/lib/community-store";
 import ModerateButtons from "./moderate-buttons";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Moderation" };
 
@@ -18,7 +19,7 @@ export default function ModerationPage() {
         <h1 className="text-3xl font-bold tracking-tight">Moderation</h1>
         <p className="mt-1 text-ink-500">Flagged posts, answers and comments. Three flags hide an item until you decide.</p>
       </header>
-      <Suspense fallback={<p className="text-ink-500">Loading…</p>}>
+      <Suspense fallback={<LogoLoader size="section" />}>
         <Queue />
       </Suspense>
     </div>

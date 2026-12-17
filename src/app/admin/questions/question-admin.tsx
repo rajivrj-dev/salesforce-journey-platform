@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
+import { Pending } from "@/components/spinner";
 import { useState, type FormEvent } from "react";
 import type { QuestionDifficulty, QuestionTopic } from "@/content/question-bank/types";
 import type { BankSummary, StoredQuestion } from "@/lib/question-store";
@@ -163,7 +164,7 @@ function BankTable({ summaries, examSizes }: { summaries: BankSummary[]; examSiz
 }
 
 function Generator({ enabled, model, defaultBank }: { enabled: boolean; model: string; defaultBank?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [bank, setBank] = useState(defaultBank && getBank(defaultBank) ? defaultBank : "exam-architect-thinking");
   const info = getBank(bank)!;
   const [level, setLevel] = useState(info.level);
@@ -171,7 +172,9 @@ function Generator({ enabled, model, defaultBank }: { enabled: boolean; model: s
   const [topics, setTopics] = useState<QuestionTopic[]>([]);
   const [count, setCount] = useState(4);
   const [focus, setFocus] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   function pickBank(id: string) {
@@ -255,7 +258,7 @@ function Generator({ enabled, model, defaultBank }: { enabled: boolean; model: s
           </label>
           <div className="flex items-center gap-3 sm:col-span-2">
             <button className={primary} disabled={busy}>
-              {busy ? "Generating… (up to 2 minutes)" : "Generate drafts"}
+              <Pending when={busy}>{busy ? "Generating… (up to 2 minutes)" : "Generate drafts"}</Pending>
             </button>
             {message && (
               <p role="status" className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>
@@ -295,10 +298,12 @@ function TopicPicker({ value, onChange, hint }: { value: QuestionTopic[]; onChan
 }
 
 function QuestionRow({ q }: { q: StoredQuestion }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState("");
   const tell = lengthTell(q.choices);
   const bank = getBank(q.bank);
@@ -433,9 +438,11 @@ function toDraft(q?: StoredQuestion, defaultBank?: string): Draft {
 }
 
 function Editor({ q, onDone, defaultBank }: { q?: StoredQuestion; onDone: () => void; defaultBank?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [d, setD] = useState<Draft>(() => toDraft(q, defaultBank));
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState("");
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
   const setChoice = (i: number, patch: Partial<ChoiceInput>) =>
@@ -569,7 +576,7 @@ function Editor({ q, onDone, defaultBank }: { q?: StoredQuestion; onDone: () => 
       </div>
       <div className="flex items-center gap-2">
         <button className={primary} disabled={busy}>
-          {busy ? "Saving…" : q ? "Save changes" : "Add as draft"}
+          <Pending when={busy}>{busy ? "Saving…" : q ? "Save changes" : "Add as draft"}</Pending>
         </button>
         <button type="button" className={secondary} onClick={onDone}>
           Cancel
