@@ -1,4 +1,5 @@
 import { pgTable, text, timestamp, boolean, integer, bigint, primaryKey, index, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /* Better Auth core tables (user, session, account, verification). */
 
@@ -610,3 +611,69 @@ export const proctorEvent = pgTable(
   },
   (t) => [index("proctor_event_session_idx").on(t.sessionId, t.at)],
 );
+
+/*
+ * Billing (Razorpay). Pro comes from a subscription whose paid period hasn't ended,
+ * from the founding-member grace, or from ADMIN_EMAILS. Certificates are one-off orders.
+ */
+
+/** Small key/value settings the app sets once, e.g. "pro_launch_at" (when billing first went live). */
+export const appSetting = pgTable("app_setting", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const subscription = pgTable(
+  "subscription",
+  {
+    /** Razorpay subscription id (sub_...). */
+    id: text("id").primaryKey(),
+    userId: userRef(),
+    plan: text("plan").$type<"monthly" | "yearly">().notNull(),
+    /** Razorpay's status: created, authenticated, active, pending, halted, cancelled, completed, expired, paused. */
+    status: text("status").notNull(),
+    /** End of the last paid billing period. Pro lasts until then (plus a short renewal grace). */
+    paidUntil: timestamp("paid_until"),
+    /** The member asked to stop renewing; access continues until paidUntil. */
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("subscription_user_idx").on(t.userId, t.paidUntil)],
+);
+
+export const certificate = pgTable(
+  "certificate",
+  {
+    /** Public id printed on the certificate and used in its verify link. */
+    id: text("id").primaryKey(),
+    userId: userRef(),
+    level: text("level").notNull(),
+    /** The proctored pass it certifies. If an admin voids that pass, the certificate shows as revoked. */
+    attemptId: text("attempt_id").notNull(),
+    status: text("status").$type<"pending" | "issued">().notNull().default("pending"),
+    /** Razorpay order (order_...) and, once paid, payment (pay_...). */
+    orderId: text("order_id").notNull().unique(),
+    paymentId: text("payment_id"),
+    amountPaise: integer("amount_paise").notNull(),
+    /** Snapshot at issue, so a later name change doesn't rewrite a credential. */
+    nameOnCertificate: text("name_on_certificate"),
+    scorePct: integer("score_pct"),
+    passedAt: timestamp("passed_at"),
+    issuedAt: timestamp("issued_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("certificate_user_idx").on(t.userId, t.level),
+    // One issued certificate per member per level, even if two payments race.
+    uniqueIndex("certificate_issued_idx").on(t.userId, t.level).where(sql`status = 'issued'`),
+  ],
+);
+
+/** Razorpay webhook events already handled (Razorpay may deliver one more than once). */
+export const billingEvent = pgTable("billing_event", {
+  id: text("id").primaryKey(),
+  event: text("event").notNull(),
+  receivedAt: timestamp("received_at").notNull().defaultNow(),
+});

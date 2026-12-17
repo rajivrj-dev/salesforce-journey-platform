@@ -1,4 +1,6 @@
 import "server-only";
+import { isProActivity } from "@/lib/billing-rules";
+import { hasPro } from "@/lib/billing-store";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { ExplanationFields, ReviewFields } from "@/db/schema";
@@ -273,6 +275,7 @@ export async function saveExplanation(userId: string, ref: unknown, input: Recor
 export async function unlockDiscussion(userId: string, ref: unknown, choice: unknown) {
   const target = parseRef(ref);
   if (!target || target.kind === "lab") fail(404, "That discussion doesn't exist.");
+  if (isProActivity(ref as string) && !(await hasPro(userId))) fail(402, "This is part of Pro. Upgrade to join the discussion.");
   if (typeof choice !== "number" || !Number.isInteger(choice) || choice < 0 || choice > 9) fail(400, "Pick one of the options.");
   await getDb()
     .insert(discussionUnlock)
