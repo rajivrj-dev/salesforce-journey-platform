@@ -11,6 +11,9 @@ import {
   type ActivityKind,
   type Badge,
 } from "@/lib/gamification";
+import { streakFrom, type Streak } from "@/lib/streak";
+
+const NO_STREAK: Streak = { current: 0, best: 0, activeToday: false, week: Array(7).fill(false) };
 
 const GUEST_KEY = "sfj-progress-v1";
 
@@ -18,7 +21,19 @@ type AuthConfig = { enabled: boolean; providers: ("google" | "github")[] };
 
 type Standing = { position: number | null; learners: number };
 
-type Snapshot = { done: string[] } & Standing;
+type Snapshot = { done: string[]; activity?: string[] } & Standing;
+
+/** Guest completion times (ISO), for the daily streak. */
+const GUEST_ACTIVITY_KEY = "sfj-activity-v1";
+
+function readGuestActivity(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(GUEST_ACTIVITY_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-400) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Key used by the redesign's browser-only stand-in: { done: { [id]: { kind, at } } }. */
 const LEGACY_KEY = "sjp-progress-v1";
@@ -50,6 +65,7 @@ function readGuest(): string[] {
 }
 
 const writeGuest = (ids: string[]) => localStorage.setItem(GUEST_KEY, JSON.stringify(ids));
+const writeGuestActivity = (times: string[]) => localStorage.setItem(GUEST_ACTIVITY_KEY, JSON.stringify(times.slice(-400)));
 
 async function api(method: "GET" | "POST" | "DELETE", body?: unknown) {
   const res = await fetch("/api/progress", {
@@ -65,12 +81,14 @@ function useProgressState() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [done, setDone] = useState<string[]>([]);
+  const [activity, setActivity] = useState<string[]>([]);
   const [standing, setStanding] = useState<Standing | null>(null);
   const [loaded, setLoaded] = useState(false);
   const userId = session?.user.id ?? null;
 
   const applySnapshot = useCallback((snap: Snapshot) => {
     setDone(snap.done);
+    if (snap.activity) setActivity(snap.activity);
     setStanding({ position: snap.position, learners: snap.learners });
   }, []);
 
@@ -89,6 +107,7 @@ function useProgressState() {
       if (!userId) {
         if (!cancelled) {
           setDone(readGuest());
+          setActivity(readGuestActivity());
           setStanding(null);
           setLoaded(true);
         }
@@ -97,10 +116,16 @@ function useProgressState() {
       try {
         const guest = readGuest();
         const snap = guest.length ? await api("POST", { ids: guest }) : await api("GET");
-        if (guest.length) writeGuest([]);
+        if (guest.length) {
+          writeGuest([]);
+          writeGuestActivity([]);
+        }
         if (!cancelled) applySnapshot(snap);
       } catch {
-        if (!cancelled) setDone(readGuest());
+        if (!cancelled) {
+          setDone(readGuest());
+          setActivity(readGuestActivity());
+        }
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -141,9 +166,13 @@ function useProgressState() {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     (id: ActivityId | string, _kind?: ActivityKind) => {
       if (!isKnownActivity(id) || done.includes(id)) return;
+      const now = new Date().toISOString();
+      const times = [...activity, now];
+      setActivity(times);
+      if (!userId) writeGuestActivity(times);
       void apply([...done, id], () => api("POST", { ids: [id] }));
     },
-    [done, apply],
+    [done, activity, apply, userId],
   );
 
   const markUndone = useCallback(
@@ -171,6 +200,8 @@ function useProgressState() {
       done,
       xp,
       ...rankFor(xp, set),
+      // Only once loaded: reading the clock during prerender isn't allowed (and would be wrong).
+      streak: loaded ? streakFrom(activity) : NO_STREAK,
       isDone: (id: string) => set.has(id),
       count: (kind: ActivityKind) => done.filter((d) => d.startsWith(`${kind}:`)).length,
       badges: badges as (Badge & { value: number | null })[],
@@ -181,7 +212,7 @@ function useProgressState() {
       markUndone,
       refresh,
     };
-  }, [done, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
+  }, [done, activity, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
 }
 
 export type Progress = ReturnType<typeof useProgressState>;

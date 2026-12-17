@@ -5,6 +5,7 @@ import { HeroIllustration } from "@/components/hero-illustration";
 import { CountUp } from "@/components/count-up";
 import { Flow } from "@/components/flow";
 import { CareerLadder } from "@/components/career-ladder";
+import { ContinueCard } from "@/components/continue-card";
 
 const features = [
   {
@@ -61,6 +62,10 @@ export function MemberHome() {
   ];
   return (
     <div className="space-y-24">
+      <FadeIn>
+        <ContinueCard />
+      </FadeIn>
+
       {/* Hero */}
       <section className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
         <FadeIn>

@@ -168,6 +168,10 @@ a:active .logo-mark { scale: 0.92; }
 ::view-transition-old(site-header) { display: none; }
 ::view-transition-new(site-header) { animation: none; }
 
+/* Streak flame (components/completion-moment.tsx): a gentle flicker while the streak is alive. */
+.streak-flame { transform-origin: 50% 90%; animation: flame-flicker 1.8s ease-in-out infinite; }
+@keyframes flame-flicker { 0%, 100% { transform: scale(1) rotate(0deg); } 30% { transform: scale(1.08, 1.14) rotate(-3deg); } 60% { transform: scale(0.96, 1.04) rotate(2deg); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation: none !important; }
@@ -175,6 +179,7 @@ a:active .logo-mark { scale: 0.92; }
   .logo-mark .logo-line, .loader-ticker > span { animation: none !important; }
   .loader-ticker > span:first-child { opacity: 1; }
   .logo-mark .logo-runner { display: none; }
+  .streak-flame { animation: none !important; }
 }
 
 /* Focus mode: hide site chrome and narrow the reading column. */
