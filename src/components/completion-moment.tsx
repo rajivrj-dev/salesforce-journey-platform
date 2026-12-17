@@ -195,7 +195,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
                 <Flame lit={p.streak.current > 0} />
                 {p.streak.current}-day streak
               </p>
-              <WeekDots week={p.streak.week} />
+              <WeekDots week={p.streak.week} frozen={p.streak.frozenWeek} />
             </div>
             <div className="rounded-2xl bg-brand-50 p-3">
               <p className="text-sm font-semibold text-ink-900">
@@ -280,11 +280,19 @@ export function Flame({ lit }: { lit: boolean }) {
   );
 }
 
-export function WeekDots({ week }: { week: boolean[] }) {
+/** The last 7 days: orange where the learner was active, ice blue where a streak freeze covered the day. */
+export function WeekDots({ week, frozen }: { week: boolean[]; frozen?: boolean[] }) {
+  const iced = frozen?.filter(Boolean).length ?? 0;
   return (
-    <div className="mt-1.5 flex gap-1" aria-label={`Active ${week.filter(Boolean).length} of the last 7 days`}>
+    <div
+      className="mt-1.5 flex gap-1"
+      aria-label={`Active ${week.filter(Boolean).length} of the last 7 days${iced ? `, ${iced} covered by a streak freeze` : ""}`}
+    >
       {week.map((on, i) => (
-        <span key={i} className={`h-1.5 flex-1 rounded-full ${on ? "bg-orange-400" : "bg-white"} ${i === 6 ? "ring-1 ring-orange-300" : ""}`} />
+        <span
+          key={i}
+          className={`h-1.5 flex-1 rounded-full ${on ? "bg-orange-400" : frozen?.[i] ? "bg-sky-300" : "bg-white"} ${i === 6 ? "ring-1 ring-orange-300" : ""}`}
+        />
       ))}
     </div>
   );

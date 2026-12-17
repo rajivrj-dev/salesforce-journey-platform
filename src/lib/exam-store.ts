@@ -6,6 +6,8 @@ import type { AttemptQuestion } from "@/db/schema";
 import { examBank } from "@/lib/exam-bank";
 import { examRules, SUBMIT_GRACE_SECONDS } from "@/lib/exam-rules";
 import { XP } from "@/lib/gamification";
+import { LEAGUE_XP } from "@/lib/engagement-rules";
+import { awardLeagueXpSafely } from "@/lib/league-store";
 import type { Question } from "@/content/question-bank/types";
 
 const { examAttempt, completion } = schema;
@@ -324,6 +326,7 @@ export async function submitAttempt(userId: string, id: string, answers: unknown
       .insert(completion)
       .values({ userId, activityId: `exam:${a.level}`, kind: "exam", xp: XP.exam })
       .onConflictDoNothing();
+    await awardLeagueXpSafely(userId, `exam:${a.level}`, LEAGUE_XP.exam);
   }
   return viewAttempt(userId, id);
 }

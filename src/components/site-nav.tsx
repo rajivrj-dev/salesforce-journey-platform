@@ -26,6 +26,7 @@ const groups: Group[] = [
   {
     label: "Practice",
     items: [
+      { href: "/daily", label: "Daily challenge", desc: "Five questions, five minutes, every day" },
       { href: "/labs", label: "Scenario Labs", desc: "Hands-on labs with peer review" },
       { href: "/scenarios", label: "Scenarios", desc: "Real project questions by level" },
       { href: "/war-rooms", label: "War Rooms", desc: "Fix a live production outage" },
@@ -39,6 +40,7 @@ const groups: Group[] = [
     items: [
       { href: "/community", label: "Q&A", desc: "Ask, answer and earn points" },
       { href: "/community/cohorts", label: "Cohorts", desc: "Study with a small group" },
+      { href: "/leagues", label: "Weekly league", desc: "Climb your group, earn promotion" },
       { href: "/leaderboard", label: "Leaderboard", desc: "See where you rank" },
     ],
   },

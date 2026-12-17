@@ -8,12 +8,14 @@ import { kindLabel, nextRankHint } from "@/lib/gamification";
 import { nextStep, pathProgress, upcoming, type PathStep } from "@/lib/learning-path";
 import { useProgress } from "@/lib/progress";
 import { Flame, WeekDots } from "@/components/completion-moment";
+import { Snowflake } from "@/components/engagement/icons";
 
 const stepLabel = (s: PathStep) => (s.kind === "exam" ? "Level exam" : kindLabel[s.kind]);
 
 /** One short nudge, picked by what matters most right now. */
 function nudge(streak: { current: number; activeToday: boolean }, levelLeft: number, levelNumber: number | null) {
-  if (streak.current > 0 && !streak.activeToday) return `Finish one lesson today to keep your ${streak.current}-day streak alive.`;
+  if (streak.current > 0 && !streak.activeToday)
+    return `Take today's 5-minute challenge or finish one lesson to keep your ${streak.current}-day streak alive.`;
   if (levelNumber !== null && levelLeft > 0 && levelLeft <= 3)
     return `Only ${levelLeft} step${levelLeft === 1 ? "" : "s"} left to finish Level ${levelNumber}.`;
   if (streak.activeToday) return `Streak safe for today. One more lesson keeps the momentum going.`;
@@ -128,9 +130,16 @@ export function ContinueCard() {
                 <Flame lit={p.streak.current > 0} />
                 {p.streak.current}-day streak
               </p>
-              <p className="text-xs text-ink-500">Best {p.streak.best}</p>
+              <p className="text-xs text-ink-500">
+                Best {p.streak.best}
+                {p.freezes !== null && (
+                  <span className="ml-2 inline-flex items-center gap-0.5 text-sky-700" title="Streak freezes cover a missed day automatically">
+                    <Snowflake /> {p.freezes}
+                  </span>
+                )}
+              </p>
             </div>
-            <WeekDots week={p.streak.week} />
+            <WeekDots week={p.streak.week} frozen={p.streak.frozenWeek} />
             <p className="mt-1 flex justify-between text-[10px] text-ink-500">
               <span>7 days ago</span>
               <span>Today</span>
