@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Avatar } from "@/components/community/ui";
+import { CommunityTabs } from "@/components/gigs/community-tabs";
 import { CertChip, inr, OpenToWork } from "@/components/talent/talent-ui";
 import { isDbConfigured } from "@/db";
 import { currentUserId } from "@/lib/auth";
@@ -62,11 +63,7 @@ async function Directory({ searchParams }: { searchParams: Search }) {
         </Link>
       </header>
 
-      <nav className="flex gap-6 border-b border-ink-100" aria-label="Community sections">
-        <Link href="/community" className="-mb-px border-b-2 border-transparent pb-2.5 text-sm font-semibold text-ink-500 hover:text-ink-900">Questions</Link>
-        <Link href="/community?tab=challenges" className="-mb-px border-b-2 border-transparent pb-2.5 text-sm font-semibold text-ink-500 hover:text-ink-900">Challenges</Link>
-        <span aria-current="page" className="-mb-px border-b-2 border-brand-600 pb-2.5 text-sm font-semibold text-ink-900">Talent</span>
-      </nav>
+      <CommunityTabs active="talent" />
 
       <form action="/talent" className="flex flex-wrap items-center gap-2">
         <label htmlFor="talent-q" className="sr-only">Search people</label>

@@ -198,7 +198,7 @@ export const answer = pgTable(
   (t) => [index("answer_post_idx").on(t.postId), index("answer_author_idx").on(t.authorId, t.createdAt)],
 );
 
-export type CommunityTarget = "post" | "answer" | "comment";
+export type CommunityTarget = "post" | "answer" | "comment" | "gig";
 
 /** Structured parts of a peer review on a discussion explanation (comment.review). */
 export type ReviewFields = { strengths: string; risk: string; suggestion: string };
@@ -366,4 +366,65 @@ export const memberProfile = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [index("member_profile_open_idx").on(t.openToWork, t.updatedAt)],
+);
+
+/* ---------- Gigs: paid work businesses post, proposals from members, and a private message thread per proposal ---------- */
+
+export const gig = pgTable(
+  "gig",
+  {
+    id: text("id").primaryKey(),
+    ownerId: userRef(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    skills: text("skills").array().notNull().default([]),
+    size: text("size").$type<"small" | "medium" | "large">().notNull(),
+    budgetType: text("budget_type").$type<"fixed" | "hourly">().notNull(),
+    /** INR. */
+    budgetMin: integer("budget_min").notNull(),
+    budgetMax: integer("budget_max").notNull(),
+    location: text("location").notNull().default("Remote"),
+    status: text("status").$type<"open" | "closed">().notNull().default("open"),
+    proposalCount: integer("proposal_count").notNull().default(0),
+    hidden: boolean("hidden").notNull().default(false),
+    deletedAt: timestamp("deleted_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("gig_status_created_idx").on(t.status, t.createdAt), index("gig_owner_idx").on(t.ownerId, t.createdAt)],
+);
+
+export const proposal = pgTable(
+  "proposal",
+  {
+    id: text("id").primaryKey(),
+    gigId: text("gig_id")
+      .notNull()
+      .references(() => gig.id, { onDelete: "cascade" }),
+    userId: userRef(),
+    note: text("note").notNull(),
+    /** INR, in the gig's budget type (total for fixed, per hour for hourly). */
+    price: integer("price").notNull(),
+    timeline: text("timeline").notNull().default(""),
+    status: text("status").$type<"sent" | "shortlisted" | "declined" | "hired" | "withdrawn">().notNull().default("sent"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("proposal_once_idx").on(t.gigId, t.userId), index("proposal_user_idx").on(t.userId, t.createdAt)],
+);
+
+/** Private messages between a gig's owner and one applicant, on that applicant's proposal. */
+export const gigMessage = pgTable(
+  "gig_message",
+  {
+    id: text("id").primaryKey(),
+    proposalId: text("proposal_id")
+      .notNull()
+      .references(() => proposal.id, { onDelete: "cascade" }),
+    senderId: userRef(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    readAt: timestamp("read_at"),
+  },
+  (t) => [index("gig_message_proposal_idx").on(t.proposalId, t.createdAt), index("gig_message_sender_idx").on(t.senderId, t.createdAt)],
 );

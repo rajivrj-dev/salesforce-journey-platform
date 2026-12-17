@@ -13,4 +13,4 @@ export function CertChip({ id }: { id: string }) {
   return <span className="rounded-md bg-gold-100 px-2 py-0.5 text-xs font-medium text-gold-600">{certName(id)}</span>;
 }
 
-export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+export { inr } from "@/lib/gig-rules";
