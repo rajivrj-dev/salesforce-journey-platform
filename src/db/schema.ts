@@ -652,7 +652,8 @@ export const certificate = pgTable(
     level: text("level").notNull(),
     /** The proctored pass it certifies. If an admin voids that pass, the certificate shows as revoked. */
     attemptId: text("attempt_id").notNull(),
-    status: text("status").$type<"pending" | "issued">().notNull().default("pending"),
+    /** refund_due: paid, but the member already held this level's certificate (paid twice). */
+    status: text("status").$type<"pending" | "issued" | "refund_due">().notNull().default("pending"),
     /** Razorpay order (order_...) and, once paid, payment (pay_...). */
     orderId: text("order_id").notNull().unique(),
     paymentId: text("payment_id"),

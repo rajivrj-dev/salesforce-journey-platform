@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getLevel } from "@/content/registry";
 import { BillingError } from "@/lib/billing-store";
@@ -95,6 +95,32 @@ export async function startCertificateOrder(userId: string, level: unknown): Pro
   if ("reason" in pass) throw new BillingError(pass.reason, 409);
   const lvl = getLevel(level)!;
   const amountPaise = certificatePrice(lvl.number) * 100;
+  const [u] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
+  const checkout = (orderId: string, certificateId: string) => ({
+    keyId: publicKeyId(),
+    orderId,
+    amountPaise,
+    certificateId,
+    name: u?.name ?? "",
+    email: u?.email ?? "",
+    title: `Level ${lvl.number}: ${lvl.title} certificate`,
+  });
+  // Reopen a recent unpaid order instead of making a new one, so a second tab can't pay twice.
+  const [recent] = await db
+    .select({ id: certificate.id, orderId: certificate.orderId })
+    .from(certificate)
+    .where(
+      and(
+        eq(certificate.userId, userId),
+        eq(certificate.level, level),
+        eq(certificate.status, "pending"),
+        eq(certificate.amountPaise, amountPaise),
+        gt(certificate.createdAt, new Date(Date.now() - 15 * 60_000)),
+      ),
+    )
+    .orderBy(desc(certificate.createdAt))
+    .limit(1);
+  if (recent) return checkout(recent.orderId, recent.id);
   const id = newCertificateId();
   const order = await razorpay<RzpOrder>("POST", "/orders", {
     amount: amountPaise,
@@ -103,8 +129,7 @@ export async function startCertificateOrder(userId: string, level: unknown): Pro
     notes: { user_id: userId, level, certificate_id: id },
   });
   await db.insert(certificate).values({ id, userId, level, attemptId: pass.attemptId, orderId: order.id, amountPaise });
-  const [u] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
-  return { keyId: publicKeyId(), orderId: order.id, amountPaise, certificateId: id, name: u?.name ?? "", email: u?.email ?? "", title: `Level ${lvl.number}: ${lvl.title} certificate` };
+  return checkout(order.id, id);
 }
 
 /**
@@ -117,6 +142,9 @@ export async function issueForOrder(orderId: string, paymentId: string, paidPais
     const [c] = await tx.select().from(certificate).where(eq(certificate.orderId, orderId)).for("update");
     if (!c) return null;
     if (c.status === "issued") return c.id;
+    if (c.status === "refund_due") return null;
+    // One issuer at a time per member and level, so two paid orders can't both pass the check below.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`cert:${c.userId}:${c.level}`}))`);
     if (paidPaise !== undefined && paidPaise !== c.amountPaise) {
       console.error("[certificates] amount mismatch", orderId, paidPaise, c.amountPaise);
       return null;
@@ -126,8 +154,9 @@ export async function issueForOrder(orderId: string, paymentId: string, paidPais
       .from(certificate)
       .where(and(eq(certificate.userId, c.userId), eq(certificate.level, c.level), eq(certificate.status, "issued")));
     if (already) {
-      // Paid twice for the same level (two tabs): keep the first, flag this payment for a refund.
-      console.error("[certificates] duplicate payment, refund needed", orderId, paymentId);
+      // Paid twice for the same level: keep the first, and record this payment so it gets refunded.
+      await tx.update(certificate).set({ status: "refund_due", paymentId }).where(eq(certificate.id, c.id));
+      console.error("[certificates] duplicate payment, refund due", orderId, paymentId);
       return already.id;
     }
     const [[u], [a]] = await Promise.all([

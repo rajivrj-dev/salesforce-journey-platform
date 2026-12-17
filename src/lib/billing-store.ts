@@ -114,10 +114,16 @@ export type CheckoutStart = { keyId: string; subscriptionId: string; plan: PlanI
 export async function startSubscription(userId: string, planId: unknown): Promise<CheckoutStart> {
   if (!isBillingEnabled()) throw new BillingError("Payments aren't switched on yet.", 503);
   if (planId !== "monthly" && planId !== "yearly") throw new BillingError("Pick monthly or yearly.");
-  const status = await planStatus(userId);
-  if (status.source === "subscription" && !status.subscription?.cancelled)
-    throw new BillingError("You already have Pro. It renews automatically.", 409);
   const db = getDb();
+  // Any subscription that will still charge (active, retrying, or waiting to start after a grace)
+  // blocks a second one, whatever source currently gives the member Pro.
+  const [live] = await db
+    .select({ id: subscription.id })
+    .from(subscription)
+    .where(and(eq(subscription.userId, userId), inArray(subscription.status, LIVE_STATUSES), eq(subscription.cancelAtPeriodEnd, false)))
+    .limit(1);
+  if (live) throw new BillingError("You already have a Pro subscription. It renews automatically.", 409);
+  const status = await planStatus(userId);
   const [u] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
   if (!u) throw new BillingError("Account not found.", 404);
 
@@ -138,6 +144,9 @@ export async function startSubscription(userId: string, planId: unknown): Promis
   return { keyId: publicKeyId(), subscriptionId: sub.id, plan: planId, name: u.name, email: u.email, startsLater };
 }
 
+/** Statuses of a subscription that will still charge the member. */
+const LIVE_STATUSES = ["active", "authenticated", "pending"];
+
 /** Statuses in which Razorpay has charged for the current period. */
 const PAID_STATUSES = new Set(["active", "completed"]);
 
@@ -154,7 +163,11 @@ export async function applySubscription(entity: RzpSubscription, opts: { provisi
   if (end && PAID_STATUSES.has(entity.status) && (!paidUntil || end > paidUntil)) paidUntil = end;
   // Checkout just succeeded and its signature checked out, but Razorpay hasn't filled in the period yet:
   // give a day so the member gets in now; the subscription.charged webhook sets the real date.
-  if (opts.provisional && !paidUntil && entity.status !== "authenticated") paidUntil = new Date(Date.now() + DAY);
+  // Only for a subscription that starts now and is live: not one deferred to after a grace period,
+  // and not one that was cancelled or halted (a replayed checkout response must not reopen it).
+  const startsNow = !entity.start_at || entity.start_at * 1000 <= Date.now() + 60_000;
+  if (opts.provisional && !paidUntil && startsNow && (entity.status === "active" || entity.status === "authenticated"))
+    paidUntil = new Date(Date.now() + DAY);
   const [updated] = await db
     .update(subscription)
     .set({
@@ -189,7 +202,7 @@ export async function cancelSubscription(userId: string) {
   const [row] = await db
     .select()
     .from(subscription)
-    .where(and(eq(subscription.userId, userId), inArray(subscription.status, ["active", "authenticated", "pending"]), eq(subscription.cancelAtPeriodEnd, false)))
+    .where(and(eq(subscription.userId, userId), inArray(subscription.status, LIVE_STATUSES), eq(subscription.cancelAtPeriodEnd, false)))
     .orderBy(desc(subscription.updatedAt))
     .limit(1);
   if (!row) throw new BillingError("There's no active subscription to cancel.", 404);

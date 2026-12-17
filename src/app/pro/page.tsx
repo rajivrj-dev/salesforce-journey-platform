@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 const free = ["Levels 0 and 1: Fundamentals and Admin, with their exams", "Daily challenge, streaks and weekly leagues", "Community Q&A, challenges and the talent board", "Error library, incidents and Salesforce updates"];
-const pro = ["Levels 2 to 7: Developer, Integration, Architect, War Rooms, Domains, Mock Project", "Proctored level exams for every Pro level", "All Scenario Labs and Production War Rooms", "Everything in Free"];
+const pro = ["Levels 2 to 7: Developer, Integration, Architect, War Rooms, Domains, Mock Project", "Proctored level exams for every Pro level", "Scenario Labs for levels 2 to 7 and all Production War Rooms", "Everything in Free"];
 
 /** Pricing and upgrade. Public, so anyone can see what Pro costs before signing up. */
 export default function ProPage() {

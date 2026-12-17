@@ -6,12 +6,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * Keys come from env vars Rajiv sets in Vercel:
  *   RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET  (Dashboard > Account & Settings > API keys)
  *   RAZORPAY_WEBHOOK_SECRET               (the secret typed when adding the webhook)
- * Without the key pair, billing is off: nothing is sold and every page stays open.
+ * Until all three are set, billing is off: nothing is sold and every page stays open.
  */
 
 const API = "https://api.razorpay.com/v1";
 
-export const isBillingEnabled = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+/** All three are needed: without the webhook secret, renewals would never be recorded and members would lose Pro. */
+export const isBillingEnabled = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_WEBHOOK_SECRET);
 
 /** The public key id the checkout widget needs. Safe to send to the browser. */
 export const publicKeyId = () => process.env.RAZORPAY_KEY_ID ?? "";
@@ -82,6 +83,8 @@ export type RzpSubscription = {
   status: string;
   /** Unix seconds; null before the first charge. */
   current_end: number | null;
+  /** Unix seconds when billing starts, when it was deferred. */
+  start_at?: number | null;
   ended_at?: number | null;
   notes?: Record<string, string>;
 };
