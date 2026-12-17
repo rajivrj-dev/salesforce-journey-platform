@@ -4,20 +4,30 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "next/link";
-import { rankFor } from "@/lib/gamification";
+import { isKnownActivity, rankFor } from "@/lib/gamification";
 import { useProgress, XP, type ActivityKind } from "@/lib/progress";
+import { isPathStep } from "@/lib/learning-path";
+import { CompletionMoment, type Before } from "@/components/completion-moment";
 
-/** "Mark as complete" with an XP reward animation and a rank-up banner when a new rank is reached. */
+/**
+ * "Mark as complete" with an XP reward animation and a rank-up banner when a new rank is reached.
+ * Course path steps (modules, deep dives) open the completion moment instead, which moves the learner on.
+ */
 export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: string; kind: ActivityKind; label?: string }) {
   const p = useProgress();
   const done = p.isDone(id);
   const [burst, setBurst] = useState<{ rankUp: string | null } | null>(null);
+  const [moment, setMoment] = useState<Before | null>(null);
 
   const complete = () => {
-    if (done) return;
+    if (done || !isKnownActivity(id)) return;
     // Same rule as the server, exam gate included, so the banner never promises a rank that isn't given.
     const after = rankFor(p.xp + XP[kind], new Set([...p.done, id]));
     p.markDone(id, kind);
+    if (isPathStep(id)) {
+      setMoment({ xp: p.xp, rankIndex: p.rankIndex, toNext: p.toNext });
+      return;
+    }
     const rankUp = after.rankIndex > p.rankIndex ? after.rank.name : null;
     setBurst({ rankUp });
     setTimeout(() => setBurst(null), rankUp ? 4200 : 2200);
@@ -54,6 +64,8 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
           </button>
         </>
       )}
+
+      {moment && <CompletionMoment id={id} kind={kind} before={moment} onClose={() => setMoment(null)} />}
 
       <AnimatePresence>
         {burst && (
