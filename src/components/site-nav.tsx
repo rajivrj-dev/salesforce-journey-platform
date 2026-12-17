@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { NavIcon } from "@/components/nav-icon";
 import { useProgress } from "@/components/progress-provider";
 
@@ -64,6 +65,8 @@ function useNavVisible() {
   return p.signedIn || p.authConfig?.enabled === false;
 }
 
+const noop = () => () => {};
+
 const spring = { type: "spring", stiffness: 520, damping: 38 } as const;
 
 /** Desktop nav: one direct link plus four grouped menus that open on hover or click. */
@@ -74,6 +77,7 @@ export function SiteNav() {
   const [open, setOpen] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lastPointer = useRef<string>("");
   const root = useRef<HTMLElement>(null);
   const baseId = useId();
   const current = activeHref(path);
@@ -158,7 +162,9 @@ export function SiteNav() {
                 data-trigger={g.label}
                 aria-expanded={isOpen}
                 aria-controls={panelId}
-                onClick={() => setOpen(isOpen ? null : g.label)}
+                onPointerDown={(e) => { lastPointer.current = e.pointerType; }}
+                // A mouse already opened it on hover, so a click keeps it open; touch and keyboard toggle.
+                onClick={(e) => setOpen(e.detail > 0 && lastPointer.current === "mouse" ? g.label : isOpen ? null : g.label)}
                 className={`relative isolate flex items-center gap-1 rounded-full px-3 py-2 font-medium ${inGroup || isOpen ? "text-brand-700" : "text-ink-700 hover:text-ink-900"}`}
               >
                 {pill(g.label)}
@@ -228,6 +234,7 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const current = activeHref(path);
   const sheetId = useId();
+  const mounted = useSyncExternalStore(noop, () => true, () => false); // false during SSR and hydration
 
   const [lastPath, setLastPath] = useState(path);
   if (path !== lastPath) {
@@ -237,6 +244,10 @@ export function MobileNav() {
 
   useEffect(() => {
     if (!open) return;
+    // The sheet is hidden from lg up: close it there so the scroll lock never outlives it.
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onWide = () => wide.matches && setOpen(false);
+    wide.addEventListener("change", onWide);
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -244,6 +255,7 @@ export function MobileNav() {
     return () => {
       document.body.style.overflow = overflow;
       document.removeEventListener("keydown", onKey);
+      wide.removeEventListener("change", onWide);
     };
   }, [open]);
 
@@ -264,6 +276,8 @@ export function MobileNav() {
         <span className={`${line} top-1/2 -mt-px ${open ? "opacity-0" : ""}`} />
         <span className={`${line} ${open ? "top-1/2 -rotate-45" : "bottom-[13px]"}`} />
       </button>
+      {/* Portaled to <body>: the header's backdrop-filter would otherwise trap these fixed layers inside it. */}
+      {mounted && createPortal(
       <AnimatePresence>
         {open && (
           <>
@@ -308,7 +322,9 @@ export function MobileNav() {
             </motion.nav>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body,
+      )}
     </div>
   );
 }
