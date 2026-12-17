@@ -437,3 +437,56 @@ export const gigMessage = pgTable(
   },
   (t) => [index("gig_message_proposal_idx").on(t.proposalId, t.createdAt), index("gig_message_sender_idx").on(t.senderId, t.createdAt)],
 );
+
+/*
+ * Proctoring: one session per proctored attempt (kind "exam" now; rare-badge challenges later),
+ * plus a log of what the browser reported. Strikes end the attempt; flags send it to admin review.
+ */
+
+export const proctorSession = pgTable(
+  "proctor_session",
+  {
+    /** "<kind>:<refId>", e.g. "exam:<attempt id>". */
+    id: text("id").primaryKey(),
+    kind: text("kind").$type<"exam">().notNull(),
+    refId: text("ref_id").notNull(),
+    userId: userRef(),
+    status: text("status").$type<"active" | "clean" | "flagged" | "terminated">().notNull().default("active"),
+    strikes: integer("strikes").notNull().default(0),
+    /** Suspicious events that don't end the attempt but need a human look. */
+    flags: integer("flags").notNull().default(0),
+    heartbeats: integer("heartbeats").notNull().default(0),
+    events: integer("events").notNull().default(0),
+    lastStrike: text("last_strike"),
+    lastStrikeAt: timestamp("last_strike_at"),
+    startedAt: timestamp("started_at").notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
+    endedAt: timestamp("ended_at"),
+    endReason: text("end_reason"),
+    review: text("review").$type<"cleared" | "voided" | "excused">(),
+    reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at"),
+    reviewNote: text("review_note"),
+  },
+  (t) => [
+    uniqueIndex("proctor_session_ref_idx").on(t.kind, t.refId),
+    index("proctor_session_status_idx").on(t.status, t.startedAt),
+    index("proctor_session_user_idx").on(t.userId, t.startedAt),
+  ],
+);
+
+export const proctorEvent = pgTable(
+  "proctor_event",
+  {
+    id: serial("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => proctorSession.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    /** "strike" | "flag" | "info" at the time it was recorded. */
+    severity: text("severity").notNull(),
+    detail: jsonb("detail").$type<Record<string, string | number | boolean>>(),
+    at: timestamp("at").notNull().defaultNow(),
+  },
+  (t) => [index("proctor_event_session_idx").on(t.sessionId, t.at)],
+);
