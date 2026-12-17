@@ -4,7 +4,7 @@
  */
 
 /** Share of the trial's best possible score needed to clear it, with no critical call and no stage over time. */
-export const GAUNTLET_PASS_PCT = 85;
+export const GAUNTLET_PASS_PCT = 90;
 
 /** Wait after a failed or ended attempt before trying the same trial again (an admin "Excuse" lifts it). */
 export const GAUNTLET_COOLDOWN_DAYS = 7;

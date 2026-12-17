@@ -10,7 +10,7 @@ type Item = { id: string; kind: "single" | "multi" | "order"; prompt: string; op
 type Stage = { id: string; title: string; minutes: number; briefing: string; items: Item[]; next?: string; lesson: string };
 type Trial = { slug: string; start: string; stages: Stage[]; sources: { label: string; url: string }[] };
 
-const PASS_PCT = 85;
+const PASS_PCT = 90;
 const { gauntletTrials } = await import(pathToFileURL(path.resolve("src/content/gauntlet/catalog.ts")).href);
 const dir = path.resolve("src/content/gauntlet/trials");
 let errors = 0;

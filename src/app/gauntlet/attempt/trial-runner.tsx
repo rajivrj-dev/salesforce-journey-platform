@@ -93,7 +93,11 @@ export default function TrialRunner() {
   const { refresh } = useProgress();
   const base = `/api/gauntlet/attempts/${encodeURIComponent(id)}`;
 
-  const accept = useCallback((a: Attempt) => setAttempt({ ...a, offsetMs: new Date(a.serverNow).getTime() - Date.now() }), []);
+  // Stage submits don't repeat the candidate's name, so keep the one begin sent for the watermark.
+  const accept = useCallback(
+    (a: Attempt) => setAttempt((prev) => ({ ...a, candidate: a.candidate ?? prev?.candidate, offsetMs: new Date(a.serverNow).getTime() - Date.now() })),
+    [],
+  );
   const load = useCallback(
     () =>
       fetch(base)
