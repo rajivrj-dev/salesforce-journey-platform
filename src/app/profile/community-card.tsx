@@ -20,7 +20,7 @@ type Standing = {
 
 /** Community points and recent point changes, under the learning progress on the profile. */
 export default function CommunityCard() {
-  const { signedIn } = useProgress();
+  const { signedIn, user } = useProgress();
   const [s, setS] = useState<Standing | null>(null);
 
   useEffect(() => {
@@ -55,9 +55,14 @@ export default function CommunityCard() {
             )}
           </p>
         </div>
-        <Link href="/community" className="text-sm font-medium text-brand-700 hover:underline">
-          Help someone today →
-        </Link>
+        <div className="flex gap-4 text-sm font-medium">
+          <Link href={`/members/${user?.id}`} className="text-brand-700 hover:underline">
+            Your public profile
+          </Link>
+          <Link href="/community" className="text-brand-700 hover:underline">
+            Help someone today →
+          </Link>
+        </div>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map(([label, n]) => (

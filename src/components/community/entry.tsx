@@ -138,7 +138,7 @@ export function Entry({
           </p>
         )}
         <div className="mt-4 flex items-center justify-between gap-3">
-          <Byline name={item.author.name} points={item.author.points} when={`${kind === "post" ? "asked" : "answered"} ${ago(item.createdAt)}${edited ? " · edited" : ""}`} />
+          <Byline userId={item.author.id} name={item.author.name} points={item.author.points} when={`${kind === "post" ? "asked" : "answered"} ${ago(item.createdAt)}${edited ? " · edited" : ""}`} />
           {signedIn && (
             <ItemMenu
               targetType={kind}

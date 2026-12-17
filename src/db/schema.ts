@@ -340,3 +340,30 @@ export const question = pgTable(
   },
   (t) => [index("question_bank_status_idx").on(t.bank, t.status), index("question_kind_level_idx").on(t.kind, t.level, t.status)],
 );
+
+/* ---------- Talent: public member profiles (what businesses see when hiring) ---------- */
+
+export const memberProfile = pgTable(
+  "member_profile",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    headline: text("headline").notNull().default(""),
+    bio: text("bio").notNull().default(""),
+    country: text("country").notNull().default(""),
+    skills: text("skills").array().notNull().default([]),
+    /** Self-reported Salesforce certifications (ids from src/lib/talent-rules.ts). */
+    certifications: text("certifications").array().notNull().default([]),
+    yearsExperience: integer("years_experience"),
+    openToWork: boolean("open_to_work").notNull().default(false),
+    /** freelance | contract | full-time | mentoring */
+    workTypes: text("work_types").array().notNull().default([]),
+    /** Optional hourly rate in INR, shown to businesses as a guide. */
+    rateInr: integer("rate_inr"),
+    linkedinUrl: text("linkedin_url"),
+    trailheadUrl: text("trailhead_url"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("member_profile_open_idx").on(t.openToWork, t.updatedAt)],
+);
