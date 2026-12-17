@@ -118,9 +118,9 @@ export function MemberHome() {
         {features.map((f, i) => (
           <FadeIn key={f.title} delay={i * 0.08}>
             <Link href={f.href} className="group flex h-full gap-4 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-brand-200 hover:shadow-lg">
-              <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${f.tone}`}>
-                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={f.icon} />
+              <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:-rotate-6 group-hover:scale-110 ${f.tone}`}>
+                <svg viewBox="0 0 24 24" className="icon-draw h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={f.icon} pathLength={1} />
                 </svg>
               </span>
               <span>

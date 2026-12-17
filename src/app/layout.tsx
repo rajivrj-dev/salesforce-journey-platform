@@ -6,6 +6,9 @@ import { SiteNav } from "@/components/site-nav";
 import "./globals.css";
 import { ProgressProvider } from "@/components/progress-provider";
 import UserMenu from "@/components/user-menu";
+import { LogoMark } from "@/components/logo-mark";
+import { RouteProgress } from "@/components/route-progress";
+import { ClickEffects } from "@/components/click-effects";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -22,14 +25,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <ProgressProvider>
-        <header data-chrome className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur">
+        <RouteProgress />
+        <ClickEffects />
+        <header data-chrome style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3">
             <Link href="/" className="flex items-center gap-2.5">
-              <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden>
-                <rect width="32" height="32" rx="9" fill="#1b41b8" />
-                <path d="M7 23 L13 16 L18 19 L25 9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="25" cy="9" r="3" fill="#f2b544" />
-              </svg>
+              <LogoMark />
               <span className="leading-tight">
                 <span className="block font-display text-[17px] font-semibold text-ink-900">Salesforce Journey</span>
                 <span className="block text-[11px] text-ink-500">Beginner to Architect</span>
