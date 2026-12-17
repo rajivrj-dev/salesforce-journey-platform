@@ -52,6 +52,17 @@ async function lock(db: Db, id: string) {
   await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`proctor:${id}`}))`);
 }
 
+/**
+ * Serialises everything that changes one attempt's proctoring (events, submit, expiry, begin).
+ * Call inside a transaction; the lock is held until it ends and may be taken again in it.
+ */
+export const lockSession = (db: Db, kind: Kind, refId: string) => lock(db, sessionId(kind, refId));
+
+export async function sessionState(db: Db, kind: Kind, refId: string) {
+  const s = await load(db, sessionId(kind, refId));
+  return s ? stateOf(s) : null;
+}
+
 async function load(db: Db, id: string) {
   const [s] = await db.select().from(proctorSession).where(eq(proctorSession.id, id));
   return s;
@@ -95,6 +106,9 @@ async function apply(db: Db, s: SessionRow, events: IncomingEvent[], now = new D
       const sameIncident = e.type === "resumed" && lastStrike === "page_left";
       if (recent || sameIncident) {
         add(e.type, "info", detail);
+        // Remember a reload so the "resumed" after it isn't a second strike, but only once.
+        if (e.type === "page_left") lastStrike = "page_left";
+        else if (sameIncident) lastStrike = "resumed";
         continue;
       }
       strikes++;

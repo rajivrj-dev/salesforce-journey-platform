@@ -345,14 +345,7 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
     return () => clearInterval(t);
   }, [deadline, offset, submit]);
 
-  // Warn before leaving mid-exam.
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => {
-      if (!submitted.current) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
+  // No "Leave site?" prompt: in full screen the prompt itself blurs the window and would count as leaving.
 
   const q = attempt.questions[current];
   const answered = answers.filter((a) => a !== null).length;

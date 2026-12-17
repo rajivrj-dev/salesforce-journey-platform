@@ -24,6 +24,7 @@ export default function ReviewActions({
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<Decision | null>(null);
   if (status === "active") return <p className="text-sm text-ink-500">This attempt is still in progress.</p>;
+  if (review === "voided") return <p className="text-sm text-ink-500">The result was voided. That decision is final.</p>;
 
   async function decide(decision: Decision) {
     setBusy(decision);

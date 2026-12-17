@@ -6,7 +6,7 @@ import type { AttemptQuestion } from "@/db/schema";
 import { examBank } from "@/lib/exam-bank";
 import { examRules, SUBMIT_GRACE_SECONDS } from "@/lib/exam-rules";
 import { XP } from "@/lib/gamification";
-import { beginSession, finishSession, recordEvents, sessionsFor, markReviewed, sessionId, type IncomingEvent } from "@/lib/proctor-store";
+import { beginSession, finishSession, lockSession, markReviewed, recordEvents, sessionId, sessionState, sessionsFor, type IncomingEvent } from "@/lib/proctor-store";
 import { MAX_STRIKES, TERMINATED_COOLDOWN_HOURS, type ProctorState } from "@/lib/proctor-rules";
 import type { Question } from "@/content/question-bank/types";
 
@@ -128,7 +128,8 @@ export async function examStatuses(userId: string, db: Db = getDb()): Promise<Ex
   return Object.entries(examRules).map(([level, rules]) => {
     const mine = rows.filter((r) => r.level === level);
     const submitted = mine.filter((r) => r.submittedAt);
-    const open = mine.find((r) => isOpen(r));
+    // expireAbandoned graded every timed-out attempt, so anything unsubmitted is open (or not begun yet).
+    const open = mine.find((r) => !r.submittedAt);
     const last = submitted[0];
     const lastProctor = last ? proctor.get(last.id) : undefined;
     // Leaving a proctored exam costs a day, unless an admin excused it.
@@ -163,22 +164,40 @@ export async function examStatuses(userId: string, db: Db = getDb()): Promise<Ex
   });
 }
 
-/** Grades expired, never-submitted attempts as fails so the timer can't be dodged by closing the tab. */
-/** Returns the attempts that are still open. */
+/**
+ * Grades expired, never-submitted attempts as fails so the timer can't be dodged by closing the tab.
+ * An attempt whose proctored session never began has shown no questions and its clock hasn't
+ * started, so it stays open until the learner begins it. Returns the attempts that are still open.
+ */
 async function expireAbandoned(userId: string, db: Db = getDb()): Promise<AttemptRow[]> {
-  const open = await db
+  const unsubmitted = await db
     .select()
     .from(examAttempt)
     .where(and(eq(examAttempt.userId, userId), isNull(examAttempt.submittedAt)));
-  for (const a of open) {
-    if (isOpen(a)) continue;
-    await db
-      .update(examAttempt)
-      .set({ submittedAt: a.expiresAt, score: 0, passed: false, late: true, answers: a.questions.map(() => null) })
-      .where(and(eq(examAttempt.id, a.id), isNull(examAttempt.submittedAt)));
-    await finishSession(db, "exam", a.id, a.expiresAt);
+  const begun = await sessionsFor(
+    db,
+    "exam",
+    unsubmitted.map((a) => a.id),
+  );
+  const open: AttemptRow[] = [];
+  for (const a of unsubmitted) {
+    if (!begun.has(a.id) || isOpen(a)) {
+      open.push(a);
+      continue;
+    }
+    await db.transaction(async (tx) => {
+      await lockSession(tx, "exam", a.id);
+      // Re-read under the lock: a submit or a terminate may have just closed it.
+      const [cur] = await tx.select().from(examAttempt).where(eq(examAttempt.id, a.id));
+      if (!cur || cur.submittedAt || isOpen(cur)) return;
+      await tx
+        .update(examAttempt)
+        .set({ submittedAt: cur.expiresAt, score: 0, passed: false, late: true, answers: cur.questions.map(() => null) })
+        .where(eq(examAttempt.id, a.id));
+      await finishSession(tx, "exam", a.id, cur.expiresAt);
+    });
   }
-  return open.filter((a) => isOpen(a));
+  return open;
 }
 
 export class ExamError extends Error {
@@ -356,19 +375,22 @@ export async function submitAttempt(userId: string, id: string, answers: unknown
       }, 0);
   const passed = !late && score * 100 >= a.passPct * a.total;
 
-  const db = getDb();
-  const updated = await db
-    .update(examAttempt)
-    .set({ answers: clean, score, passed, late, submittedAt: new Date() })
-    .where(and(eq(examAttempt.id, id), isNull(examAttempt.submittedAt)))
-    .returning({ id: examAttempt.id });
-  if (updated.length && passed) {
-    await db
-      .insert(completion)
-      .values({ userId, activityId: `exam:${a.level}`, kind: "exam", xp: XP.exam })
-      .onConflictDoNothing();
-  }
-  if (updated.length) await getDb().transaction((tx) => finishSession(tx, "exam", id));
+  // Under the proctor lock, so a strike arriving mid-submit can't also end this attempt.
+  await getDb().transaction(async (tx) => {
+    await lockSession(tx, "exam", id);
+    const updated = await tx
+      .update(examAttempt)
+      .set({ answers: clean, score, passed, late, submittedAt: new Date() })
+      .where(and(eq(examAttempt.id, id), isNull(examAttempt.submittedAt)))
+      .returning({ id: examAttempt.id });
+    if (!updated.length) return;
+    if (passed)
+      await tx
+        .insert(completion)
+        .values({ userId, activityId: `exam:${a.level}`, kind: "exam", xp: XP.exam })
+        .onConflictDoNothing();
+    await finishSession(tx, "exam", id);
+  });
   return viewAttempt(userId, id);
 }
 
@@ -387,34 +409,50 @@ async function terminateAttempt(db: Db, a: AttemptRow) {
  */
 export async function beginProctored(userId: string, id: string, detail: unknown): Promise<AttemptView> {
   await expireAbandoned(userId);
-  const a = await loadAttempt(userId, id);
-  if (a.submittedAt) return viewAttempt(userId, id);
-  const ended = await getDb().transaction(async (tx) => {
-    const r = await beginSession(tx, "exam", a.id, userId, detail);
+  await loadAttempt(userId, id);
+  const live = await getDb().transaction(async (tx) => {
+    await lockSession(tx, "exam", id);
+    const [a] = await tx.select().from(examAttempt).where(eq(examAttempt.id, id));
+    if (a.submittedAt) return false;
+    const started = (await sessionsFor(tx, "exam", [id])).has(id);
+    // Time ran out while away: viewAttempt below grades it as late.
+    if (started && !isOpen(a)) return false;
+    const r = await beginSession(tx, "exam", id, userId, detail);
     if (!r.resumed) {
       const now = new Date();
       const minutes = examRules[a.level]?.minutes ?? Math.round((a.expiresAt.getTime() - a.startedAt.getTime()) / 60_000);
       await tx
         .update(examAttempt)
         .set({ startedAt: now, expiresAt: new Date(now.getTime() + minutes * 60_000) })
-        .where(and(eq(examAttempt.id, a.id), isNull(examAttempt.submittedAt)));
+        .where(and(eq(examAttempt.id, id), isNull(examAttempt.submittedAt)));
     }
     if (r.terminated) await terminateAttempt(tx, a);
-    return r.terminated;
+    return !r.terminated;
   });
-  const view = await viewAttempt(userId, id, !ended);
+  const view = await viewAttempt(userId, id, live);
   const [u] = await getDb().select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, userId));
   return { ...view, candidate: u?.name ?? "" };
 }
 
-/** Browser events for an open attempt. A strike past the limit ends the attempt. */
+/**
+ * Browser events for an open attempt. A strike past the limit ends the attempt. Events for an
+ * attempt that was already submitted or ran out of time are ignored.
+ */
 export async function proctorEvents(userId: string, id: string, events: IncomingEvent[]): Promise<ProctorState & { ended: boolean }> {
-  const a = await loadAttempt(userId, id);
+  await expireAbandoned(userId);
+  await loadAttempt(userId, id);
   return getDb().transaction(async (tx) => {
-    const r = await recordEvents(tx, "exam", a.id, userId, events);
+    await lockSession(tx, "exam", id);
+    const [a] = await tx.select().from(examAttempt).where(eq(examAttempt.id, id));
+    if (a.submittedAt || !isOpen(a)) {
+      const state = await sessionState(tx, "exam", id);
+      if (!state) throw new ExamError("This attempt has no proctored session.", 409);
+      return { ...state, ended: true };
+    }
+    const r = await recordEvents(tx, "exam", id, userId, events);
     if (!r) throw new ExamError("This attempt has no proctored session.", 409);
     if (r.terminated) await terminateAttempt(tx, a);
-    return { ...r.state, ended: r.terminated || Boolean(a.submittedAt) || r.state.status !== "active" };
+    return { ...r.state, ended: r.terminated || r.state.status !== "active" };
   });
 }
 
@@ -430,6 +468,13 @@ export async function reviewExamSession(adminId: string, proctorId: string, deci
   await db.transaction(async (tx) => {
     const [a] = await tx.select().from(examAttempt).where(eq(examAttempt.id, refId));
     if (!a || sessionId("exam", a.id) !== proctorId) throw new ExamError("Session not found.", 404);
+    await lockSession(tx, "exam", a.id);
+    const current = (await sessionsFor(tx, "exam", [a.id])).get(a.id);
+    if (!current) throw new ExamError("Session not found.", 404);
+    if (current.status === "active") throw new ExamError("This attempt is still in progress.", 409);
+    if (current.review === "voided") throw new ExamError("A voided result is final.", 409);
+    if (decision === "excused" && current.status !== "terminated") throw new ExamError("Only an ended attempt can be excused.");
+    if (decision === "voided" && !a.passed) throw new ExamError("Only a pass can be voided.");
     const s = await markReviewed(tx, proctorId, decision, adminId, typeof note === "string" ? note : "");
     if (!s) throw new ExamError("Session not found.", 404);
     if (decision !== "voided" || !a.passed) return;
