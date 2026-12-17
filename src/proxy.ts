@@ -25,10 +25,18 @@ export async function proxy(request: NextRequest) {
   // Fast path: no session cookie at all.
   if (!getSessionCookie(request)) return toLanding(request);
 
-  const { headers, response: session } = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
-  if (!session) return toLanding(request);
+  let result;
+  try {
+    result = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
+  } catch (e) {
+    // The database is briefly unreachable: let the page load (it shows its own retry screen if
+    // it needs data) rather than failing every page here. APIs still verify on every call.
+    console.error("[proxy] session check failed", e);
+    return NextResponse.next();
+  }
+  if (!result.response) return toLanding(request);
   const res = NextResponse.next();
-  for (const cookie of headers.getSetCookie()) res.headers.append("set-cookie", cookie);
+  for (const cookie of result.headers.getSetCookie()) res.headers.append("set-cookie", cookie);
   return res;
 }
 
