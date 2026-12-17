@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { deepDivesForModule, labsForLevel, levels, modulesForLevel } from "@/content/registry";
 import { FadeIn } from "@/components/fade-in";
 import { LevelProgress, ModuleStatus } from "@/components/module-status";
+import { ProBadge } from "@/components/billing/pro-badge";
 
 export const metadata: Metadata = { title: "Courses" };
 
@@ -31,6 +32,7 @@ export default function PathPage() {
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <h2 className="text-2xl font-semibold text-ink-900">{l.title}</h2>
                     <span className="rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-600">Promotion: {rankFor[l.number]}</span>
+                    <ProBadge level={l.slug} />
                     {!open && <span className="rounded-full bg-ink-100 px-3 py-1 text-xs text-ink-500">Coming soon</span>}
                     {mods.length > 0 && (
                       <span className="ml-auto">

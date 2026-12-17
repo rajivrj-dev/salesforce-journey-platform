@@ -28,16 +28,22 @@ export class RazorpayError extends Error {
 export async function razorpay<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const { RAZORPAY_KEY_ID: id, RAZORPAY_KEY_SECRET: secret } = process.env;
   if (!id || !secret) throw new RazorpayError("Billing is not set up.", 503);
-  const res = await fetch(`${API}${path}`, {
-    method,
-    headers: {
-      authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
-      ...(body ? { "content-type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (e) {
+    console.error("[razorpay]", method, path, "unreachable", e);
+    throw new RazorpayError("The payment service is unreachable right now. Please try again in a minute.", 503);
+  }
   const data = (await res.json().catch(() => ({}))) as T & { error?: { description?: string } };
   if (!res.ok) {
     // Logged for us; members get a plain message (Razorpay's text can mention account details).
