@@ -137,8 +137,8 @@ export async function checkLinks(tx: Tx, userId: string, text: string) {
 }
 
 /** Refuses text that copies a live exam question (community guidelines: no exam dumps). */
-export const noExamCopy = (...texts: string[]) => {
-  if (looksLikeExamContent(texts.join("\n"))) fail(400, EXAM_COPY_MESSAGE);
+export const noExamCopy = async (...texts: string[]) => {
+  if (await looksLikeExamContent(texts.join("\n"))) fail(400, EXAM_COPY_MESSAGE);
 };
 
 export const must = (c: { ok: true } | { ok: false; message: string }) => {
@@ -156,7 +156,7 @@ export async function createPost(userId: string, input: NewPost) {
   const tags = cleanTags(input.tags);
   must(checkTitle(title));
   must(checkBody(body));
-  noExamCopy(title, body);
+  await noExamCopy(title, body);
   let difficulty: Difficulty | null = null;
   if (kind === "challenge") {
     if (!(await isAdmin(userId))) fail(403, "Only admins can set challenges for now.");
@@ -215,7 +215,7 @@ export async function updatePost(userId: string, id: string, input: NewPost & { 
     const body = str(input.body);
     must(checkTitle(title));
     must(checkBody(body));
-    noExamCopy(title, body);
+    await noExamCopy(title, body);
     await checkLinks(tx, p.authorId, body);
     await tx
       .update(post)
@@ -259,7 +259,7 @@ export async function deletePost(userId: string, id: string) {
 export async function createAnswer(userId: string, postId: string, input: { body?: unknown }) {
   const body = str(input.body);
   must(checkBody(body));
-  noExamCopy(body);
+  await noExamCopy(body);
   const id = newId();
   await getDb().transaction(async (tx) => {
     const p = await loadPost(tx, postId);
@@ -298,7 +298,7 @@ async function loadAnswer(tx: Db | Tx, id: string) {
 export async function updateAnswer(userId: string, id: string, input: { body?: unknown }) {
   const body = str(input.body);
   must(checkBody(body));
-  noExamCopy(body);
+  await noExamCopy(body);
   const admin = await isAdmin(userId);
   await getDb().transaction(async (tx) => {
     const { a, p } = await loadAnswer(tx, id);
@@ -456,7 +456,7 @@ export async function addComment(userId: string, targetType: unknown, targetId: 
   if (typeof targetId !== "string") fail(400, "Unknown target.");
   const body = str(input.body).replace(/\s+/g, " ");
   must(checkComment(body));
-  noExamCopy(body);
+  await noExamCopy(body);
   const id = newId();
   await getDb().transaction(async (tx) => {
     let postId: string;

@@ -235,7 +235,7 @@ export async function saveExplanation(userId: string, ref: unknown, input: Recor
   const fields = cleanFields(r, input);
   const body = explanationMarkdown(fields);
   must(checkBody(body));
-  noExamCopy(body);
+  await noExamCopy(body);
 
   return getDb().transaction(async (tx) => {
     await lock(tx, `discussion:${r}`);
