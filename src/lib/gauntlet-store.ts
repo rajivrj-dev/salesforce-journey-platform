@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { GauntletStageResponse } from "@/db/schema";
 import type { GauntletItem, GauntletStage, GauntletTrial } from "@/content/gauntlet/types";
@@ -84,7 +84,8 @@ export type GauntletResult = {
   fatal: boolean;
   terminated: boolean;
   voided: boolean;
-  stages: { title: string; score: number; max: number }[];
+  /** score and max are null on a fail. */
+  stages: { title: string; score: number | null; max: number | null }[];
   /** Full debrief, only after a pass. */
   debrief: DebriefStage[] | null;
 };
@@ -202,7 +203,8 @@ function resultFor(trial: GauntletTrial, a: AttemptRow, proctor: { status: strin
     fatal: a.fatal,
     terminated: proctor?.status === "terminated",
     voided: proctor?.review === "voided",
-    stages: a.responses.map((r) => ({ title: stageOf(trial, r.stageId)?.title ?? "Stage", score: r.score, max: r.max })),
+    // Per-stage scores would point a retake at the stage to change, so a fail shows only the stages reached.
+    stages: a.responses.map((r) => ({ title: stageOf(trial, r.stageId)?.title ?? "Stage", score: passed ? r.score : null, max: passed ? r.max : null })),
     // Failed runs reveal nothing about which answers were right: the trials are small and retaken.
     debrief: passed ? debrief(trial, a) : null,
   };
@@ -285,38 +287,40 @@ async function trialStats(db: Db) {
   return new Map(rows.map((r) => [r.trial, r]));
 }
 
-export async function gauntletOverview(userId: string): Promise<GauntletOverview> {
-  const db = getDb();
+type MyStatus = Omit<TrialStatus, "challengers" | "clears">;
+
+/** The member's own state per trial. Pass a transaction to read under its locks. */
+async function myStatuses(userId: string, db: Db): Promise<MyStatus[]> {
   await expireStale(userId, db);
-  const [access, rows, stats] = await Promise.all([
-    gauntletAccess(userId),
-    db.select().from(gauntletAttempt).where(eq(gauntletAttempt.userId, userId)).orderBy(desc(gauntletAttempt.createdAt)),
-    trialStats(db),
-  ]);
+  const rows = await db.select().from(gauntletAttempt).where(eq(gauntletAttempt.userId, userId)).orderBy(desc(gauntletAttempt.createdAt));
   const finishedIds = rows.filter((r) => r.status !== "open").map((r) => r.id);
   const proctor = await sessionsFor(db, KIND, finishedIds.slice(0, 200));
+  return gauntletTrials.map((t) => {
+    const mine = rows.filter((r) => r.trial === t.slug);
+    const finished = mine.filter((r) => r.status !== "open");
+    const pass = finished.find((r) => r.status === "passed");
+    const last = finished[0];
+    const excused = last && proctor.get(last.id)?.review === "excused";
+    const until = last && !pass && !excused && last.finishedAt ? last.finishedAt.getTime() + GAUNTLET_COOLDOWN_DAYS * DAY_MS : 0;
+    return {
+      slug: t.slug,
+      attempts: finished.length,
+      cleared: Boolean(pass),
+      clearedAt: pass?.finishedAt?.toISOString() ?? null,
+      bestPct: finished.length ? Math.max(...finished.map((r) => (r.maxScore ? Math.round((r.score / r.maxScore) * 100) : 0))) : null,
+      openAttemptId: mine.find((r) => r.status === "open")?.id ?? null,
+      nextAttemptAt: until > Date.now() ? new Date(until).toISOString() : null,
+    };
+  });
+}
+
+export async function gauntletOverview(userId: string): Promise<GauntletOverview> {
+  const db = getDb();
+  const mine = await myStatuses(userId, db);
+  const [access, stats] = await Promise.all([gauntletAccess(userId), trialStats(db)]);
   return {
     access: { allowed: access.allowed, reason: access.reason, rank: access.rank, requiredRank: access.requiredRank },
-    trials: gauntletTrials.map((t) => {
-      const mine = rows.filter((r) => r.trial === t.slug);
-      const finished = mine.filter((r) => r.status !== "open");
-      const pass = finished.find((r) => r.status === "passed");
-      const last = finished[0];
-      const excused = last && proctor.get(last.id)?.review === "excused";
-      const until = last && !pass && !excused && last.finishedAt ? last.finishedAt.getTime() + GAUNTLET_COOLDOWN_DAYS * DAY_MS : 0;
-      const s = stats.get(t.slug);
-      return {
-        slug: t.slug,
-        attempts: finished.length,
-        cleared: Boolean(pass),
-        clearedAt: pass?.finishedAt?.toISOString() ?? null,
-        bestPct: finished.length ? Math.max(...finished.map((r) => (r.maxScore ? Math.round((r.score / r.maxScore) * 100) : 0))) : null,
-        openAttemptId: mine.find((r) => r.status === "open")?.id ?? null,
-        nextAttemptAt: until > Date.now() ? new Date(until).toISOString() : null,
-        challengers: s?.challengers ?? 0,
-        clears: s?.clears ?? 0,
-      };
-    }),
+    trials: mine.map((m) => ({ ...m, challengers: stats.get(m.slug)?.challengers ?? 0, clears: stats.get(m.slug)?.clears ?? 0 })),
   };
 }
 
@@ -329,7 +333,8 @@ export async function startTrial(userId: string, slug: string): Promise<string> 
   return getDb().transaction(async (tx) => {
     // One start at a time per member and trial, so parallel requests can't open two attempts.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`gauntlet:${userId}:${slug}`}))`);
-    const status = (await gauntletOverview(userId)).trials.find((t) => t.slug === slug)!;
+    // Read through tx: the pool is small, and a second connection here could deadlock it under load.
+    const status = (await myStatuses(userId, tx)).find((t) => t.slug === slug)!;
     if (status.openAttemptId) return status.openAttemptId;
     if (status.cleared) throw new GauntletError("You've already cleared this trial.", 409);
     if (status.nextAttemptAt) throw new GauntletError(`This trial reopens for you on ${new Date(status.nextAttemptAt).toUTCString()}.`, 429);
@@ -581,17 +586,9 @@ export async function reviewGauntletSession(adminId: string, proctorId: string, 
     if (decision === "voided" && a.status !== "passed") throw new GauntletError("Only a clear can be voided.");
     await markReviewed(tx, proctorId, decision, adminId, typeof note === "string" ? note : "");
     if (decision !== "voided") return;
-    await tx.update(gauntletAttempt).set({ status: "failed" }).where(eq(gauntletAttempt.id, a.id));
+    // The cooldown runs from the void, not from the original clear, so a voided cheat can't retry at once.
+    await tx.update(gauntletAttempt).set({ status: "failed", finishedAt: new Date() }).where(eq(gauntletAttempt.id, a.id));
     await tx.delete(completion).where(and(eq(completion.userId, a.userId), eq(completion.activityId, `gauntlet:${a.trial}`)));
     await revokeLeagueXp(tx, a.userId, `gauntlet:${a.trial}`);
   });
-}
-
-/** Ids of trials a member has cleared (for profile pages). */
-export async function clearedTrials(userId: string) {
-  const rows = await getDb()
-    .select({ trial: gauntletAttempt.trial })
-    .from(gauntletAttempt)
-    .where(and(eq(gauntletAttempt.userId, userId), inArray(gauntletAttempt.status, ["passed"])));
-  return rows.map((r) => r.trial);
 }

@@ -40,7 +40,7 @@ type Result = {
   fatal: boolean;
   terminated: boolean;
   voided: boolean;
-  stages: { title: string; score: number; max: number }[];
+  stages: { title: string; score: number | null; max: number | null }[];
   debrief: { title: string; lesson: string; consequence: string | null; items: { prompt: string; kind: Kind; options: DebriefOption[]; score: number; max: number }[] }[] | null;
 };
 type Attempt = {
@@ -536,24 +536,26 @@ function Outcome({ attempt, result }: { attempt: Attempt; result: Result }) {
 
       {!!result.stages.length && (
         <section>
-          <h2 className="text-lg font-semibold text-ink-900">Stage by stage</h2>
+          <h2 className="text-lg font-semibold text-ink-900">{result.passed ? "Stage by stage" : "Stages you reached"}</h2>
+          {!result.passed && <p className="mt-1 text-sm text-ink-500">Scores per stage stay hidden too, so a retake is a fresh test.</p>}
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {result.stages.map((s, i) => {
-              const p = s.max ? s.score / s.max : 0;
-              return (
-                <li key={i} className="rounded-xl border border-ink-100 bg-white px-4 py-3" title={`${s.score} of ${s.max} points`}>
-                  <div className="flex justify-between gap-3 text-sm">
-                    <span className="font-medium text-ink-900">{s.title}</span>
+            {result.stages.map((s, i) => (
+              <li key={i} className="rounded-xl border border-ink-100 bg-white px-4 py-3" title={s.max !== null ? `${s.score} of ${s.max} points` : undefined}>
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className="font-medium text-ink-900">{s.title}</span>
+                  {s.max !== null && (
                     <span className="shrink-0 tabular-nums text-ink-500">
                       {s.score}/{s.max}
                     </span>
-                  </div>
+                  )}
+                </div>
+                {s.max !== null && (
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-100">
-                    <div className="h-full rounded-full bg-ink-900" style={{ width: `${p * 100}%` }} />
+                    <div className="h-full rounded-full bg-ink-900" style={{ width: `${s.max ? ((s.score ?? 0) / s.max) * 100 : 0}%` }} />
                   </div>
-                </li>
-              );
-            })}
+                )}
+              </li>
+            ))}
           </ul>
         </section>
       )}
