@@ -94,7 +94,7 @@ export function QuestionSetClient({ questions }: { questions: Question[] }) {
 
   return (
     <div className="not-prose my-8 space-y-6">
-      <div className="sticky top-2 z-10 flex items-center justify-between rounded-full border border-ink-100 bg-white/90 px-4 py-2 text-sm shadow-sm backdrop-blur dark:border-zinc-800">
+      <div className="sticky top-[calc(var(--header-h)+0.5rem)] z-10 flex items-center justify-between rounded-full border border-ink-100 bg-white/90 px-4 py-2 text-sm shadow-sm backdrop-blur dark:border-zinc-800">
         <span>
           Answered <strong>{done}</strong> of {questions.length}
         </span>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import { ProgressChip } from "@/components/progress-chip";
-import { SiteNav } from "@/components/site-nav";
+import { MobileNav, SiteNav } from "@/components/site-nav";
 import "./globals.css";
 import { ProgressProvider } from "@/components/progress-provider";
 import UserMenu from "@/components/user-menu";
@@ -28,18 +28,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <RouteProgress />
         <ClickEffects />
         <header data-chrome style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3">
-            <Link href="/" className="flex items-center gap-2.5">
+          <div className="mx-auto flex h-[var(--header-h)] max-w-7xl items-center gap-6 px-4 sm:px-6">
+            <Link href="/" className="flex shrink-0 items-center gap-2.5">
               <LogoMark />
               <span className="leading-tight">
                 <span className="block font-display text-[17px] font-semibold text-ink-900">Salesforce Journey</span>
-                <span className="block text-[11px] text-ink-500">Beginner to Architect</span>
+                <span className="hidden text-[11px] text-ink-500 sm:block">Beginner to Architect</span>
               </span>
             </Link>
             <SiteNav />
-            <div className="flex items-center gap-3">
+            <div className="ml-auto flex items-center gap-2 sm:gap-3">
               <ProgressChip />
               <UserMenu />
+              <MobileNav />
             </div>
           </div>
         </header>

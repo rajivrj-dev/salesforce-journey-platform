@@ -7,6 +7,7 @@
 :root {
   --background: #f8fafc;
   --foreground: #0f1b33;
+  --header-h: 4rem;
   color-scheme: light;
 }
 

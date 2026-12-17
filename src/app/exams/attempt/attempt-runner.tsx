@@ -163,7 +163,7 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-[60px] z-30 -mx-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink-100 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
+      <div className="sticky top-[calc(var(--header-h)+0.5rem)] z-30 -mx-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink-100 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Level {lvl?.number} exam</p>
           <p className="text-sm font-semibold text-ink-900">
