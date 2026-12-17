@@ -3,7 +3,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { getAuth, isAuthConfigured } from "@/lib/auth";
 
 /** Pages anyone can open. Everything else needs a signed-in learner. */
-const PUBLIC = new Set(["/", "/login"]);
+const PUBLIC = new Set(["/", "/login", "/reminders"]);
 
 function toLanding(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

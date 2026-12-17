@@ -8,6 +8,8 @@ import { examRules, SUBMIT_GRACE_SECONDS } from "@/lib/exam-rules";
 import { XP } from "@/lib/gamification";
 import { beginSession, finishSession, lockSession, markReviewed, recordEvents, sessionId, sessionState, sessionsFor, type IncomingEvent } from "@/lib/proctor-store";
 import { MAX_STRIKES, TERMINATED_COOLDOWN_HOURS, type ProctorState } from "@/lib/proctor-rules";
+import { LEAGUE_XP } from "@/lib/engagement-rules";
+import { awardLeagueXpSafely, revokeLeagueXp } from "@/lib/league-store";
 import type { Question } from "@/content/question-bank/types";
 
 const { examAttempt, completion } = schema;
@@ -376,21 +378,24 @@ export async function submitAttempt(userId: string, id: string, answers: unknown
   const passed = !late && score * 100 >= a.passPct * a.total;
 
   // Under the proctor lock, so a strike arriving mid-submit can't also end this attempt.
-  await getDb().transaction(async (tx) => {
+  const graded = await getDb().transaction(async (tx) => {
     await lockSession(tx, "exam", id);
     const updated = await tx
       .update(examAttempt)
       .set({ answers: clean, score, passed, late, submittedAt: new Date() })
       .where(and(eq(examAttempt.id, id), isNull(examAttempt.submittedAt)))
       .returning({ id: examAttempt.id });
-    if (!updated.length) return;
+    if (!updated.length) return false;
     if (passed)
       await tx
         .insert(completion)
         .values({ userId, activityId: `exam:${a.level}`, kind: "exam", xp: XP.exam })
         .onConflictDoNothing();
     await finishSession(tx, "exam", id);
+    return true;
   });
+  // Outside the lock: the league award takes its own per-member lock and never blocks the grade.
+  if (passed && graded) await awardLeagueXpSafely(userId, `exam:${a.level}`, LEAGUE_XP.exam);
   return viewAttempt(userId, id);
 }
 
@@ -458,7 +463,7 @@ export async function proctorEvents(userId: string, id: string, events: Incoming
 
 /**
  * An admin's decision on a flagged or terminated exam session.
- * cleared: the result stands. voided: a pass is withdrawn (and its XP, unless another pass exists).
+ * cleared: the result stands. voided: a pass is withdrawn (and its XP and league XP, unless another pass exists).
  * excused: a terminated attempt skips the long cooldown so the learner can retry now.
  */
 export async function reviewExamSession(adminId: string, proctorId: string, decision: unknown, note: unknown) {
@@ -484,9 +489,11 @@ export async function reviewExamSession(adminId: string, proctorId: string, deci
       .from(examAttempt)
       .where(and(eq(examAttempt.userId, a.userId), eq(examAttempt.level, a.level), eq(examAttempt.passed, true)))
       .limit(1);
-    if (!other)
+    if (!other) {
       await tx
         .delete(completion)
         .where(and(eq(completion.userId, a.userId), eq(completion.activityId, `exam:${a.level}`)));
+      await revokeLeagueXp(tx, a.userId, `exam:${a.level}`);
+    }
   });
 }

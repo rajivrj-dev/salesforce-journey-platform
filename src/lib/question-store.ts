@@ -165,6 +165,22 @@ export async function practiceQuestions(bank: string): Promise<Question[]> {
 }
 
 /**
+ * Practice questions for the daily challenge: the published pool to draw from, and a lookup that also
+ * finds retired ones (a question retired after it was drawn counts as correct, like in exams).
+ */
+export async function practiceSnapshot() {
+  const rows = (await liveRows()).filter((q) => q.kind === "practice");
+  const byId = new Map(rows.map((q) => [q.id, q]));
+  return {
+    pool: () => rows.filter((q) => q.status === "published").map((q) => ({ ...stripMeta(q), bank: q.bank })),
+    question: (id: string) => {
+      const q = byId.get(id);
+      return q && q.status === "published" ? stripMeta(q) : undefined;
+    },
+  };
+}
+
+/**
  * Server-only snapshot of the exam bank. Only published questions are drawn, graded or shown:
  * a retired question counts as correct in attempts that already hold it (see exam-store.ts),
  * so retiring a question with a wrong key can't cost anyone a pass.

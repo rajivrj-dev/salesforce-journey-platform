@@ -1,4 +1,6 @@
 import "server-only";
+import { LEAGUE_XP } from "@/lib/engagement-rules";
+import { awardLeagueXpSafely } from "@/lib/league-store";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { findSecret } from "@/lib/community-rules";
@@ -65,7 +67,7 @@ export async function submitLab(userId: string, slug: string, input: { choice?: 
   if (secret) throw new LabError(`This looks like it contains ${secret}. Remove it before submitting.`);
 
   const correct = choice === bestOption(lab.body);
-  await getDb().transaction(async (tx) => {
+  const first = await getDb().transaction(async (tx) => {
     const inserted = await tx
       .insert(labAttempt)
       .values({ userId, labSlug: slug, choice, reasoning, correct })
@@ -76,6 +78,8 @@ export async function submitLab(userId: string, slug: string, input: { choice?: 
         .insert(completion)
         .values({ userId, activityId: `lab:${slug}`, kind: "lab", xp: XP.lab })
         .onConflictDoNothing();
+    return inserted.length > 0;
   });
+  if (first) await awardLeagueXpSafely(userId, `lab:${slug}`, LEAGUE_XP.lab);
   return { ok: true };
 }

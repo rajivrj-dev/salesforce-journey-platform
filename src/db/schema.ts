@@ -438,6 +438,126 @@ export const gigMessage = pgTable(
   (t) => [index("gig_message_proposal_idx").on(t.proposalId, t.createdAt), index("gig_message_sender_idx").on(t.senderId, t.createdAt)],
 );
 
+/* ---------- Daily challenge, streak freezes, weekly leagues, reminders ---------- */
+
+/** One row per member per UTC day: the day's challenge, graded on the server. The first submit is final. */
+export const dailyAttempt = pgTable(
+  "daily_attempt",
+  {
+    userId: userRef(),
+    /** UTC day, "YYYY-MM-DD". */
+    day: text("day").notNull(),
+    /** Shown-order choice index per question, null when skipped. */
+    answers: jsonb("answers").$type<(number | null)[]>().notNull(),
+    score: integer("score").notNull(),
+    total: integer("total").notNull(),
+    submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+/** Per-member engagement settings and state. */
+export const memberEngagement = pgTable("member_engagement", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** IANA zone from the browser, so streak days and reminder times are the member's own. */
+  timeZone: text("time_zone"),
+  /** Streak freezes held now. */
+  freezes: integer("freezes").notNull().default(1),
+  /** Daily challenges counted towards freezes so far. */
+  dailiesCounted: integer("dailies_counted").notNull().default(0),
+  /** "off" | "pending" (confirmation email sent) | "on". */
+  emailReminders: text("email_reminders").notNull().default("off"),
+  emailConfirmSentAt: timestamp("email_confirm_sent_at"),
+  /** Local day of the last reminder sent, so there is at most one a day. */
+  lastNudgeDay: text("last_nudge_day"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** A missed local day that a streak freeze covered. */
+export const streakFreeze = pgTable(
+  "streak_freeze",
+  {
+    userId: userRef(),
+    day: text("day").notNull(),
+    usedAt: timestamp("used_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+/** Browser push subscriptions (Web Push). */
+export const pushSubscription = pgTable(
+  "push_subscription",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    userId: userRef(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("push_subscription_user_idx").on(t.userId)],
+);
+
+/** A league group: up to 30 members of one tier for one week (Monday, UTC). */
+export const leagueGroup = pgTable(
+  "league_group",
+  {
+    id: serial("id").primaryKey(),
+    week: text("week").notNull(),
+    tier: integer("tier").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    finalizedAt: timestamp("finalized_at"),
+  },
+  (t) => [index("league_group_week_tier_idx").on(t.week, t.tier)],
+);
+
+/** A member's place in one week's league. Joined with their first league XP of the week. */
+export const leagueMember = pgTable(
+  "league_member",
+  {
+    userId: userRef(),
+    week: text("week").notNull(),
+    groupId: integer("group_id")
+      .notNull()
+      .references(() => leagueGroup.id, { onDelete: "cascade" }),
+    tier: integer("tier").notNull(),
+    xp: integer("xp").notNull().default(0),
+    /** Ties go to whoever got there first. */
+    lastXpAt: timestamp("last_xp_at").notNull().defaultNow(),
+    /** Set when the week is finalized. */
+    finalPosition: integer("final_position"),
+    /** "promoted" | "relegated" | "stayed", set when the week is finalized. */
+    outcome: text("outcome"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.week] }), index("league_member_group_idx").on(t.groupId)],
+);
+
+/** League XP ledger: one row per source per member, ever, so undoing and redoing a lesson earns nothing. */
+export const leagueXpEvent = pgTable(
+  "league_xp_event",
+  {
+    userId: userRef(),
+    /** "daily:2026-12-17", "module:crm-basics", "exam:admin"... */
+    source: text("source").notNull(),
+    week: text("week").notNull(),
+    /** UTC day, for the self-reported daily cap. */
+    day: text("day").notNull(),
+    xp: integer("xp").notNull(),
+    selfReported: boolean("self_reported").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.source] }), index("league_xp_event_user_day_idx").on(t.userId, t.day)],
+);
+
+/** The day's challenge, fixed on first use so every member gets the same questions in the same order. */
+export const dailyChallenge = pgTable("daily_challenge", {
+  /** UTC day, "YYYY-MM-DD". */
+  day: text("day").primaryKey(),
+  questions: jsonb("questions").$type<AttemptQuestion[]>().notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 /*
  * Proctoring: one session per proctored attempt (kind "exam" now; rare-badge challenges later),
  * plus a log of what the browser reported. Strikes end the attempt; flags send it to admin review.
