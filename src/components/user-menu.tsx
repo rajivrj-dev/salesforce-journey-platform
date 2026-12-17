@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { nextRankHint } from "@/lib/gamification";
 import { useProgress } from "@/components/progress-provider";
+import { Pending } from "@/components/spinner";
 
 const item =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-ink-700 transition hover:bg-ink-50 hover:text-ink-900 focus-visible:bg-ink-50 focus-visible:outline-none";
@@ -25,7 +27,7 @@ export default function UserMenu() {
 
 function AccountMenu() {
   const p = useProgress();
-  const router = useRouter();
+  const router = useAppRouter();
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -194,7 +196,7 @@ function AccountMenu() {
           <div className="border-t border-ink-100 p-2">
             <button type="button" onClick={signOut} disabled={signingOut} className={`${item} text-red-700 hover:bg-red-50 hover:text-red-800 disabled:opacity-60`}>
               <Icon d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
-              {signingOut ? "Signing out…" : "Log out"}
+              <Pending when={signingOut}>{signingOut ? "Signing out…" : "Log out"}</Pending>
             </button>
             {signOutError && (
               <p role="alert" className="px-3 pb-1 text-xs text-red-600">

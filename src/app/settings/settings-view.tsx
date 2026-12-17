@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import { useProgress } from "@/components/progress-provider";
+import { LogoLoader } from "@/components/logo-loader";
+import { Pending } from "@/components/spinner";
 import { ReminderControls } from "@/components/engagement/reminders-client";
 
 const input = "w-full rounded-md border border-ink-200 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
@@ -14,7 +16,7 @@ type Status = { ok: boolean; text: string } | null;
 
 export default function SettingsView() {
   const p = useProgress();
-  if (!p.loaded) return <p className="text-ink-500">Loading your account…</p>;
+  if (!p.loaded) return <LogoLoader size="section" className="min-h-96" />;
   if (!p.signedIn)
     return (
       <p className="text-ink-500">
@@ -84,7 +86,7 @@ function NameForm({ current }: { current: string }) {
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={input} autoComplete="nickname" />
         </label>
         <button disabled={busy || !trimmed || trimmed === current} className={primary}>
-          {busy ? "Saving…" : "Save name"}
+          <Pending when={busy}>{busy ? "Saving…" : "Save name"}</Pending>
         </button>
       </form>
       <div className="mt-2">
@@ -128,7 +130,7 @@ function PasswordForm() {
         <input name="confirm" type="password" placeholder="Repeat new password" autoComplete="new-password" minLength={8} required className={input} />
         <Message status={status} />
         <button disabled={busy} className={primary}>
-          {busy ? "Saving…" : "Change password"}
+          <Pending when={busy}>{busy ? "Saving…" : "Change password"}</Pending>
         </button>
       </form>
     </Card>
@@ -136,8 +138,10 @@ function PasswordForm() {
 }
 
 function SignOutCard() {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const router = useAppRouter();
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [failed, setFailed] = useState(false);
   return (
     <Card title="Log out" blurb="Your progress stays saved to your account.">
@@ -154,7 +158,7 @@ function SignOutCard() {
         }}
         className="rounded-md border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
       >
-        {busy ? "Logging out…" : "Log out"}
+        <Pending when={busy}>{busy ? "Logging out…" : "Log out"}</Pending>
       </button>
       {failed && <p role="alert" className="mt-2 text-sm text-red-600">Couldn&apos;t log out. Check your connection and try again.</p>}
     </Card>

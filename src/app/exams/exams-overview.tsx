@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useEffect, useState } from "react";
 import { levels, modules } from "@/content/registry";
 import { examRules } from "@/lib/exam-rules";
 import { useProgress } from "@/components/progress-provider";
+import { Pending, Spinner } from "@/components/spinner";
 
 type Status = {
   level: string;
@@ -22,7 +23,7 @@ type Status = {
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function ExamsOverview() {
-  const router = useRouter();
+  const router = useAppRouter();
   const { signedIn, authConfig, done } = useProgress();
   const [exams, setExams] = useState<Status[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +114,7 @@ export default function ExamsOverview() {
               )}
               <div className="mt-5">
                 {!exams ? (
-                  <span className="text-sm text-ink-500">{signedIn ? "Loading…" : ""}</span>
+                  <span className="text-sm text-ink-500">{signedIn && <Spinner label="Loading" />}</span>
                 ) : s?.openAttemptId ? (
                   <Link href={`/exams/attempt?id=${s.openAttemptId}`} className="inline-block rounded-full bg-gold-400 px-5 py-2.5 text-sm font-semibold text-ink-900">
                     Resume attempt (timer is running)
@@ -128,7 +129,7 @@ export default function ExamsOverview() {
                     disabled={busy !== null}
                     className="rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-700 disabled:opacity-50"
                   >
-                    {busy === slug ? "Starting…" : s.passed ? "Retake for a better score" : s.attempts ? "Try again" : "Start exam"}
+                    <Pending when={busy === slug}>{busy === slug ? "Starting…" : s.passed ? "Retake for a better score" : s.attempts ? "Try again" : "Start exam"}</Pending>
                   </button>
                 )}
               </div>

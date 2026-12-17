@@ -10,6 +10,8 @@ import { DAILY_MINUTES, FREEZE_EVERY_DAILIES, MAX_FREEZES } from "@/lib/engageme
 import { XP } from "@/lib/gamification";
 import { Countdown } from "@/components/engagement/countdown";
 import { ReminderPrompt } from "@/components/engagement/reminder-prompt";
+import { Spinner } from "@/components/spinner";
+import { LogoLoader } from "@/components/logo-loader";
 
 type Question = {
   id: string;
@@ -79,10 +81,7 @@ export default function DailyChallenge() {
 
 function DailySkeleton() {
   return (
-    <div role="status" aria-label="Loading today's challenge" className="mx-auto max-w-3xl space-y-4">
-      <div className="h-28 animate-pulse rounded-3xl bg-ink-50" />
-      <div className="h-72 animate-pulse rounded-2xl bg-ink-50" />
-    </div>
+    <LogoLoader size="section" className="mx-auto min-h-96 max-w-3xl" />
   );
 }
 
@@ -232,7 +231,7 @@ function Runner({ view, onGraded }: { view: View; onGraded: (v: View) => void })
               aria-busy={submitting}
               className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {submitting && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />}
+              {submitting && <Spinner />}
               {submitting ? "Grading…" : answered < n ? `Submit (${n - answered} unanswered)` : "Submit answers"}
             </button>
           )}

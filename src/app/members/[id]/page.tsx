@@ -12,6 +12,7 @@ import { currentUserId } from "@/lib/auth";
 import { ago } from "@/lib/community-rules";
 import { workTypes } from "@/lib/talent-rules";
 import { publicProfile } from "@/lib/talent-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 // Members-only and never indexed: profiles show learning history.
 export const metadata: Metadata = { title: "Member profile", robots: { index: false, follow: false } };
@@ -21,7 +22,7 @@ export const instant = false;
 
 export default function MemberPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="mx-auto h-64 max-w-4xl animate-pulse rounded-xl bg-ink-50" />}>
+    <Suspense fallback={<LogoLoader size="section" className="min-h-64" />}>
       <Profile params={params} />
     </Suspense>
   );

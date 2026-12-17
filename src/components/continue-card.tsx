@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { kindLabel, nextRankHint } from "@/lib/gamification";
 import { nextStep, pathProgress, upcoming, type PathStep } from "@/lib/learning-path";
 import { useProgress } from "@/lib/progress";
@@ -90,7 +91,7 @@ export function ContinueCard() {
             <div className="relative h-20 w-20 shrink-0" role="img" aria-label={`${pct}% of the path done`}>
             <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90" aria-hidden>
               <circle cx="40" cy="40" r={R} fill="none" stroke="currentColor" strokeWidth="8" className="text-ink-100" />
-              <motion.circle
+              <m.circle
                 cx="40"
                 cy="40"
                 r={R}

@@ -11,6 +11,7 @@ import { currentUserId } from "@/lib/auth";
 import { ago } from "@/lib/community-rules";
 import { budgetText, priceText, safetyNote, sizeLabel } from "@/lib/gig-rules";
 import { getGig, type ProposalView } from "@/lib/gig-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Gig" };
 
@@ -21,7 +22,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export default function GigPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   return (
-    <Suspense fallback={<div className="mx-auto h-64 max-w-4xl animate-pulse rounded-xl bg-ink-50" />}>
+    <Suspense fallback={<LogoLoader size="section" className="min-h-64" />}>
       <Gig params={params} searchParams={searchParams} />
     </Suspense>
   );

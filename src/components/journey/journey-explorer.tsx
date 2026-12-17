@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { JourneyLevel } from "./types";
 import { useProgress } from "@/lib/progress";
+import { LogoLoader } from "@/components/logo-loader";
 import { nextRankHint } from "@/lib/gamification";
 
 const CampusScene = dynamic(() => import("./campus-scene"), {
@@ -13,12 +14,7 @@ const CampusScene = dynamic(() => import("./campus-scene"), {
 });
 
 function SceneSkeleton() {
-  return (
-    <div className="flex h-full items-center justify-center">
-      <div className="h-24 w-24 animate-pulse rounded-full bg-brand-200 blur-xl" />
-      <span className="sr-only">Loading 3D campus</span>
-    </div>
-  );
+  return <LogoLoader size="section" className="h-full" />;
 }
 
 const subscribeMotion = (cb: () => void) => {

@@ -7,6 +7,8 @@ import { levels } from "@/content/registry";
 import { useProgress } from "@/components/progress-provider";
 import { XP } from "@/lib/gamification";
 import { CodeBlock, RichText } from "@/components/exams/rich-text";
+import { LogoLoader } from "@/components/logo-loader";
+import { Pending } from "@/components/spinner";
 
 type PublicQuestion = {
   id: string;
@@ -89,7 +91,7 @@ export default function AttemptRunner() {
         <Link href="/exams" className="text-sm font-semibold text-brand-700">← Back to exams</Link>
       </div>
     );
-  if (!attempt) return <p className="text-ink-500">Loading exam…</p>;
+  if (!attempt) return <LogoLoader size="section" className="min-h-96" />;
   if (attempt.result) return <Review attempt={attempt} result={attempt.result} />;
   return <Runner attempt={attempt} onGraded={graded} />;
 }
@@ -279,7 +281,7 @@ function Runner({ attempt, onGraded }: { attempt: Attempt; onGraded: (a: Attempt
                 Keep working
               </button>
               <button onClick={submit} disabled={submitting} className="rounded-full bg-brand-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                {submitting ? "Grading…" : "Submit"}
+                <Pending when={submitting}>{submitting ? "Grading…" : "Submit"}</Pending>
               </button>
             </div>
           </div>

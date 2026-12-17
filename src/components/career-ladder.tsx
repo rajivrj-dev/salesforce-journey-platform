@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { RANKS, useProgress } from "@/lib/progress";
 
 /** The eight ranks as a climb, with the learner's position and the moment they become an architect. */
@@ -10,7 +11,7 @@ export function CareerLadder({ compact = false }: { compact?: boolean }) {
   return (
     <ol className="relative space-y-3">
       <span aria-hidden className="absolute bottom-6 left-[19px] top-6 w-0.5 bg-ink-100" />
-      <motion.span
+      <m.span
         aria-hidden
         className="absolute left-[19px] top-6 w-0.5 origin-top bg-brand-600"
         initial={reduce ? false : { scaleY: 0 }}
@@ -24,7 +25,7 @@ export function CareerLadder({ compact = false }: { compact?: boolean }) {
         const current = i === p.rankIndex;
         const architect = r.name === "Solution Architect";
         return (
-          <motion.li
+          <m.li
             key={r.name}
             className="relative flex items-start gap-4"
             initial={reduce ? false : { opacity: 0, x: -12 }}
@@ -54,7 +55,7 @@ export function CareerLadder({ compact = false }: { compact?: boolean }) {
               </div>
               {!compact && <p className="mt-0.5 text-sm text-ink-500">{r.blurb}</p>}
             </div>
-          </motion.li>
+          </m.li>
         );
       })}
     </ol>

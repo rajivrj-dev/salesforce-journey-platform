@@ -7,6 +7,7 @@ import { Countdown } from "@/components/engagement/countdown";
 import { TierCrest } from "@/components/engagement/icons";
 import { useProgress } from "@/components/progress-provider";
 import { GROUP_SIZE, LEAGUE_XP, SELF_REPORTED_DAILY_CAP, SELF_REPORTED_SHARE, tiers, type LeagueOutcome } from "@/lib/engagement-rules";
+import { LogoLoader } from "@/components/logo-loader";
 
 type Row = { position: number; userId: string; name: string; image: string | null; xp: number; me: boolean };
 
@@ -49,12 +50,7 @@ export default function LeagueView() {
     );
   if (error) return <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>;
   if (!league)
-    return (
-      <div role="status" aria-label="Loading your league" className="space-y-4">
-        <div className="h-40 animate-pulse rounded-3xl bg-ink-50" />
-        <div className="h-96 animate-pulse rounded-2xl bg-ink-50" />
-      </div>
-    );
+    return <LogoLoader size="section" className="min-h-96" />;
 
   const tier = tiers[league.tier];
   const n = league.members.length;

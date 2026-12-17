@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { Spinner } from "@/components/spinner";
 
 /**
  * Asks for a click before acting, so link scanners in mail systems that open every link
@@ -65,7 +66,7 @@ export default function ReminderLink() {
           aria-busy={state === "busy"}
           className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
         >
-          {state === "busy" && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />}
+          {state === "busy" && <Spinner />}
           {copy.cta}
         </button>
       )}

@@ -8,6 +8,7 @@ import { isAdmin } from "@/lib/admin";
 import { currentUserId } from "@/lib/auth";
 import { ago, REP } from "@/lib/community-rules";
 import { communityLeaderboard, listPosts, popularTags, type FeedItem } from "@/lib/community-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Community" };
 
@@ -26,14 +27,7 @@ export default function CommunityPage({ searchParams }: { searchParams: Search }
 }
 
 function FeedSkeleton() {
-  return (
-    <div className="space-y-3" aria-busy>
-      <div className="h-10 w-64 animate-pulse rounded bg-ink-100" />
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-24 animate-pulse rounded-xl bg-ink-50" />
-      ))}
-    </div>
-  );
+  return <LogoLoader size="section" className="min-h-96" />;
 }
 
 async function Feed({ searchParams }: { searchParams: Search }) {

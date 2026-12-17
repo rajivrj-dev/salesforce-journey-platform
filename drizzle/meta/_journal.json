@@ -64,6 +64,13 @@
       "when": 1797525875708,
       "tag": "0008_daily_leagues",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797527563483,
+      "tag": "0009_auth_rate_limit",
+      "breakpoints": true
     }
   ]
 }

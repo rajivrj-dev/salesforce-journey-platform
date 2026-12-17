@@ -1,16 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useState } from "react";
 import { useProgress } from "@/lib/progress";
+import { Pending } from "@/components/spinner";
 
 /** Pick one option, optionally explain why, submit. The page re-renders with the reveal once stored. */
 export function LabSubmitForm({ slug, prompt, options, reasoningMax }: { slug: string; prompt: string; options: string[]; reasoningMax: number }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const { refresh } = useProgress();
   const [picked, setPicked] = useState<number | null>(null);
   const [reasoning, setReasoning] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
@@ -86,7 +89,7 @@ export function LabSubmitForm({ slug, prompt, options, reasoningMax }: { slug: s
           disabled={picked === null || busy}
           className="rounded-full bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? "Submitting…" : "Submit my diagnosis"}
+          <Pending when={busy}>{busy ? "Submitting…" : "Submit my diagnosis"}</Pending>
         </button>
         <p className="text-xs text-ink-500">Your first answer is final. The explanation and discussion open after you submit.</p>
       </div>

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { animate, motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { tween } from "@/lib/tween";
+import * as m from "motion/react-m";
 import { kindLabel, nextRankHint } from "@/lib/gamification";
 import { nextStep, pathProgress, upcoming, type PathStep } from "@/lib/learning-path";
 import { useProgress, XP, type ActivityKind } from "@/lib/progress";
@@ -97,8 +99,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
       el.textContent = p.xp.toLocaleString();
       return;
     }
-    const c = animate(before.xp, p.xp, { duration: 1.1, ease: "easeOut", onUpdate: (v) => (el.textContent = Math.round(v).toLocaleString()) });
-    return () => c.stop();
+    return tween(before.xp, p.xp, 1100, (v) => (el.textContent = Math.round(v).toLocaleString()));
   }, [before.xp, p.xp, reduce]);
 
   const barFrom = rankedUp ? 0 : before.toNext;
@@ -106,14 +107,14 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
 
   return createPortal(
     <div className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto p-4">
-      <motion.div
+      <m.div
         aria-hidden
         className="absolute inset-0 bg-ink-900/50 backdrop-blur-sm"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         onClick={onClose}
       />
-      <motion.div
+      <m.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="completion-title"
@@ -125,7 +126,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
         {!reduce && <Confetti />}
 
         <div className="bg-gradient-to-br from-ink-900 via-ink-900 to-brand-700 px-6 pb-6 pt-7 text-white">
-          <motion.svg
+          <m.svg
             viewBox="0 0 52 52"
             className="mx-auto h-14 w-14"
             initial={reduce ? false : { scale: 0.4, rotate: -20 }}
@@ -134,7 +135,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
             aria-hidden
           >
             <circle cx="26" cy="26" r="24" fill="#10b981" />
-            <motion.path
+            <m.path
               d="m15 27 7 7 15-16"
               fill="none"
               stroke="white"
@@ -145,21 +146,21 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
               animate={{ pathLength: 1 }}
               transition={{ delay: 0.25, duration: 0.45, ease: "easeOut" }}
             />
-          </motion.svg>
+          </m.svg>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-gold-400">{kindLabel[kind]} complete</p>
           <h2 id="completion-title" className="mt-1 font-display text-2xl font-semibold">
             {rankedUp ? `Promoted to ${p.rank.name}!` : "Nice work. Status updated."}
           </h2>
 
           <div className="mt-4 flex items-center justify-center gap-3">
-            <motion.span
+            <m.span
               initial={reduce ? false : { y: 8, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.2 }}
               className="rounded-full bg-gold-400 px-3 py-1 text-sm font-bold text-ink-900"
             >
               +{XP[kind]} XP
-            </motion.span>
+            </m.span>
             <span className="text-sm text-ink-200">
               <span ref={xpRef} className="font-semibold tabular-nums text-white">
                 {p.xp.toLocaleString()}
@@ -175,7 +176,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
               <span>{p.next ? p.next.name : "Top rank"}</span>
             </div>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/15">
-              <motion.div
+              <m.div
                 className="h-full rounded-full bg-gradient-to-r from-gold-400 to-emerald-400"
                 initial={{ width: `${barFrom * 100}%` }}
                 animate={{ width: `${p.toNext * 100}%` }}
@@ -229,7 +230,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
                   className="relative flex flex-1 items-center justify-center gap-2 overflow-hidden rounded-full bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-brand-600/25 transition hover:bg-brand-700"
                 >
                   {counting && (
-                    <motion.span
+                    <m.span
                       aria-hidden
                       className="absolute inset-y-0 left-0 bg-white/15"
                       initial={{ width: "0%" }}
@@ -265,7 +266,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
             </div>
           )}
         </div>
-      </motion.div>
+      </m.div>
     </div>,
     document.body,
   );
@@ -314,7 +315,7 @@ function Confetti() {
   return (
     <div aria-hidden className="pointer-events-none absolute left-1/2 top-24 z-10">
       {bits.map((b, i) => (
-        <motion.span
+        <m.span
           key={i}
           className="absolute h-2 w-1.5 rounded-[1px]"
           style={{ background: b.c }}

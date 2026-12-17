@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useState } from "react";
 import { call } from "@/components/community/api";
 import { Editor } from "@/components/community/editor";
 import { ago } from "@/lib/community-rules";
 import { GIG_LIMITS, ownerMoves, proposalStatusLabel, type ProposalStatus } from "@/lib/gig-rules";
 import type { MessageView } from "@/lib/gig-store";
+import { Pending } from "@/components/spinner";
 
 function useAction() {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const router = useAppRouter();
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
   const run = async (fn: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
@@ -37,7 +40,7 @@ export function OwnerBar({ gigId, status }: { gigId: string; status: "open" | "c
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <Link href={`/gigs/${gigId}/edit`} className="rounded-full border border-ink-200 px-3 py-1.5 font-medium text-ink-700 hover:bg-ink-50">Edit</Link>
       <button type="button" disabled={busy} onClick={() => run(() => call(`/api/gigs/${gigId}`, "PATCH", { status: status === "open" ? "closed" : "open" }))} className="rounded-full border border-ink-200 px-3 py-1.5 font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50">
-        {status === "open" ? "Close gig" : "Reopen gig"}
+        <Pending when={busy && !sure}>{status === "open" ? "Close gig" : "Reopen gig"}</Pending>
       </button>
       <button
         type="button"
@@ -45,7 +48,7 @@ export function OwnerBar({ gigId, status }: { gigId: string; status: "open" | "c
         onClick={() => (sure ? run(() => call(`/api/gigs/${gigId}`, "DELETE"), () => router.push("/gigs")) : setSure(true))}
         className="rounded-full px-3 py-1.5 font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
       >
-        {sure ? "Yes, delete it" : "Delete"}
+        <Pending when={busy && sure}>{sure ? "Yes, delete it" : "Delete"}</Pending>
       </button>
       {error && <span role="alert" className="text-xs text-rose-700">{error}</span>}
     </div>
@@ -98,7 +101,7 @@ export function ProposalForm({ gigId, hourly }: { gigId: string; hourly: boolean
       </div>
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       <button disabled={busy || note.trim().length < GIG_LIMITS.note.min || !price} className="rounded-full bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50">
-        {busy ? "Sending…" : "Send proposal"}
+        <Pending when={busy}>{busy ? "Sending…" : "Send proposal"}</Pending>
       </button>
     </form>
   );

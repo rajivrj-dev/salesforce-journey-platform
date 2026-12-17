@@ -9,6 +9,7 @@ import UserMenu from "@/components/user-menu";
 import { LogoMark } from "@/components/logo-mark";
 import { RouteProgress } from "@/components/route-progress";
 import { ClickEffects } from "@/components/click-effects";
+import { MotionProvider } from "@/components/motion-provider";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <ProgressProvider>
+        <MotionProvider>
         <RouteProgress />
         <ClickEffects />
         <header data-chrome style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur">
@@ -44,10 +46,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
+        {/* At least a screen tall, so the footer never starts on screen and jumps down as the page streams in. */}
+        <main className="mx-auto min-h-[calc(100svh-var(--header-h))] w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
         <footer data-chrome className="border-t border-ink-100 bg-white py-8 text-center text-xs text-ink-500">
           Independent learning resource. Not affiliated with or endorsed by Salesforce, Inc.
         </footer>
+        </MotionProvider>
         </ProgressProvider>
       </body>
     </html>

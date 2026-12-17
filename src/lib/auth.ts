@@ -44,6 +44,29 @@ function createAuth() {
     baseURL: { allowedHosts: allowedHosts(), fallback: fallbackURL() },
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
+    session: {
+      // A signed copy of the session rides in a short-lived cookie, so most checks
+      // (the page gate, every API call) skip the database. Sign-out here clears it at once;
+      // a session revoked elsewhere (another device, a password change) stops working within 2 minutes.
+      cookieCache: { enabled: true, maxAge: 2 * 60 },
+    },
+    rateLimit: {
+      // Shared across serverless instances (in-memory counts reset on every cold start).
+      enabled: true,
+      storage: "database",
+      modelName: "rateLimit",
+      window: 60,
+      max: 120,
+      customRules: {
+        // Password guessing and mass sign-ups. Counted per IP, and a whole class can share
+        // one school network, so these stop scripts rather than people.
+        "/sign-in/email": { window: 60, max: 40 },
+        "/sign-up/email": { window: 60 * 60, max: 150 },
+        "/change-password": { window: 60, max: 5 },
+        // Read on every page load: keep it generous.
+        "/get-session": false,
+      },
+    },
     databaseHooks: {
       user: {
         // Names show on the public leaderboard: keep them short even when the API is called directly.
@@ -58,6 +81,10 @@ function createAuth() {
       ...(GITHUB_CLIENT_ID && GITHUB_CLIENT_SECRET
         ? { github: { clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET } }
         : {}),
+    },
+    advanced: {
+      // The client's real IP for rate limits. Vercel sets these itself, so visitors can't fake them.
+      ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"] },
     },
     plugins: [nextCookies()],
   });

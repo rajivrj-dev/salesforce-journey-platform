@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, integer, primaryKey, index, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, integer, bigint, primaryKey, index, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
 
 /* Better Auth core tables (user, session, account, verification). */
 
@@ -50,6 +50,15 @@ export const verification = pgTable("verification", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/* Better Auth rate limits, kept in Postgres so every serverless instance shares one count. */
+
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
 /* Learning progress: one row per finished activity ("module:crm-basics", "war-room:..."). */

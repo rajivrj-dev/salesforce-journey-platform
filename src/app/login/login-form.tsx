@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { authClient } from "@/lib/auth-client";
 import { useProgress } from "@/components/progress-provider";
+import { Pending } from "@/components/spinner";
 
 const input =
   "w-full rounded-md border border-ink-200 bg-white px-3 py-2 text-sm dark:border-ink-200 dark:bg-ink-50";
@@ -21,12 +23,14 @@ function safeNext(v: string | null) {
 }
 
 export default function LoginForm({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const nextParam = useSearchParams().get("next");
   const { authConfig, signedIn, user } = useProgress();
   const [mode, setMode] = useState<"in" | "up">(initialMode);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
 
   if (authConfig && !authConfig.enabled)
     return (
@@ -100,7 +104,7 @@ export default function LoginForm({ initialMode = "in" }: { initialMode?: "in" |
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button disabled={busy} className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-          {busy ? "Please wait…" : mode === "up" ? "Create account" : "Sign in"}
+          <Pending when={busy}>{busy ? "Please wait…" : mode === "up" ? "Create account" : "Sign in"}</Pending>
         </button>
       </form>
       <p className="text-center text-sm text-ink-500 dark:text-ink-500">

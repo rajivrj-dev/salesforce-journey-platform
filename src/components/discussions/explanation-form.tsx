@@ -1,10 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/lib/use-app-router";
 import { useState } from "react";
 import { call } from "@/components/community/api";
 import type { ExplanationFields } from "@/db/schema";
 import { EXPLANATION_LIMITS as L, trapTags, type TrapTag } from "@/lib/discussion-rules";
+import { Pending } from "@/components/spinner";
 
 /** The three structured fields that keep explanations focused. One explanation per member; editing replaces it. */
 export function ExplanationForm({
@@ -19,13 +20,15 @@ export function ExplanationForm({
   initial?: ExplanationFields;
   onDone?: () => void;
 }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [rootCause, setRootCause] = useState(initial?.rootCause ?? "");
   const [option, setOption] = useState(initial?.ruledOut.option ?? "");
   const [why, setWhy] = useState(initial?.ruledOut.why ?? "");
   const [trap, setTrap] = useState<TrapTag>(initial?.trap ?? "bulk-scale");
   const [trapNote, setTrapNote] = useState(initial?.trapNote ?? "");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // Stays true until the refreshed page has rendered, not just until the request returns.
+  const busy = saving || router.pending;
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
@@ -114,7 +117,7 @@ export function ExplanationForm({
       )}
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className="rounded-full bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-          {busy ? "Saving…" : initial ? "Save changes" : "Post my explanation"}
+          <Pending when={busy}>{busy ? "Saving…" : initial ? "Save changes" : "Post my explanation"}</Pending>
         </button>
         {onDone && (
           <button type="button" onClick={onDone} className="rounded-full px-4 py-2 text-sm text-ink-700 hover:bg-ink-50">

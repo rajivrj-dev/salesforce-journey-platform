@@ -8,6 +8,7 @@ import { currentUserId } from "@/lib/auth";
 import { ago } from "@/lib/community-rules";
 import { budgetText, gigSizes, proposalStatusLabel, safetyNote, sizeLabel } from "@/lib/gig-rules";
 import { listGigs, myGigActivity, type GigCard } from "@/lib/gig-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Gigs" };
 
@@ -17,7 +18,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export default function GigsPage({ searchParams }: { searchParams: Search }) {
   return (
     <div className="mx-auto max-w-6xl">
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-ink-50" />}>
+      <Suspense fallback={<LogoLoader size="section" className="min-h-64" />}>
         <Board searchParams={searchParams} />
       </Suspense>
     </div>

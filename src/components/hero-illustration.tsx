@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 
 const steps = ["Trainee", "Admin", "Developer", "Sr Developer", "Architect"];
 
@@ -31,7 +32,7 @@ export function HeroIllustration() {
         const y = 330 - h;
         const top = i === steps.length - 1;
         return (
-          <motion.g
+          <m.g
             key={s}
             initial={reduce ? false : { opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
@@ -41,11 +42,11 @@ export function HeroIllustration() {
             <text x={x + 35} y={y + 22} textAnchor="middle" fontSize="11" fontWeight="600" fill="#fff" fontFamily="system-ui, sans-serif">
               {s}
             </text>
-          </motion.g>
+          </m.g>
         );
       })}
       {/* path */}
-      <motion.path
+      <m.path
         d="M75 270 C 110 240, 140 230, 153 218 S 210 175, 231 166 S 290 125, 309 114 S 370 70, 387 62"
         fill="none"
         stroke="#0f1b33"
@@ -56,10 +57,10 @@ export function HeroIllustration() {
         transition={{ delay: 0.9, duration: 1.6, ease: "easeInOut" }}
       />
       {/* flag on summit */}
-      <motion.g initial={reduce ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 2.4, type: "spring" }} style={{ transformOrigin: "387px 62px" }}>
+      <m.g initial={reduce ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 2.4, type: "spring" }} style={{ transformOrigin: "387px 62px" }}>
         <line x1="387" y1="62" x2="387" y2="22" stroke="#0f1b33" strokeWidth="2.5" />
         <path d="M387 22 L417 30 L387 40 Z" fill="#e09b1a" />
-      </motion.g>
+      </m.g>
       {/* learner marker */}
       <g className="animate-float">
         <circle cx="153" cy="200" r="13" fill="#fff" stroke="#2453e0" strokeWidth="3" />

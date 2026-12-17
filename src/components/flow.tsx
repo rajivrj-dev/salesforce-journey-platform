@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 
 /**
  * An animated, linear flow diagram: steps draw in one after another when scrolled into view.
@@ -21,7 +22,7 @@ export function Flow({
     <figure className="not-prose my-8 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
       <ol className={`flex ${vertical ? "flex-col items-stretch" : "flex-col items-stretch md:flex-row md:items-center"} gap-2`}>
         {steps.map((step, i) => (
-          <motion.li
+          <m.li
             key={step + i}
             className={`flex ${vertical ? "flex-col" : "flex-col md:flex-row"} items-center gap-2 md:flex-1`}
             initial={reduce ? false : { opacity: 0, y: 12 }}
@@ -42,7 +43,7 @@ export function Flow({
                 <path d="M4 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             )}
-          </motion.li>
+          </m.li>
         ))}
       </ol>
       {caption && <figcaption className="mt-3 text-center text-xs text-ink-500">{caption}</figcaption>}

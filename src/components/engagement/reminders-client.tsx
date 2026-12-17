@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Snowflake } from "@/components/engagement/icons";
+import { Spinner } from "@/components/spinner";
+import { LogoLoader } from "@/components/logo-loader";
 
 type Settings = {
   emailAvailable: boolean;
@@ -103,13 +105,13 @@ function useReminders() {
 }
 
 const btn = "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-50";
-const Spin = () => <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden />;
+const Spin = () => <Spinner />;
 
 /** The full reminders panel (settings page). */
 export function ReminderControls() {
   const r = useReminders();
   const s = r.settings;
-  if (!s) return <p className="text-sm text-ink-500">Loading…</p>;
+  if (!s) return <LogoLoader size="section" className="min-h-32" />;
   if (!s.emailAvailable && !s.pushAvailable)
     return <p className="text-sm text-ink-500">Reminders aren&apos;t switched on for this site yet.</p>;
   return (

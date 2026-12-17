@@ -10,6 +10,7 @@ import { DifficultyPill, TagChip } from "@/components/community/ui";
 import { isDbConfigured } from "@/db";
 import { currentUserId } from "@/lib/auth";
 import { getPost } from "@/lib/community-store";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Community" };
 
@@ -21,7 +22,7 @@ export const instant = false;
 
 export default function PostPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="mx-auto h-64 max-w-3xl animate-pulse rounded-xl bg-ink-50" />}>
+    <Suspense fallback={<LogoLoader size="section" className="min-h-64" />}>
       <PostThread params={params} />
     </Suspense>
   );

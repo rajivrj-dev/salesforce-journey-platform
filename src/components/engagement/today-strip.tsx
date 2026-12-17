@@ -6,6 +6,7 @@ import { Countdown } from "@/components/engagement/countdown";
 import { Snowflake, TierCrest } from "@/components/engagement/icons";
 import { useProgress } from "@/components/progress-provider";
 import { DAILY_MINUTES, tiers } from "@/lib/engagement-rules";
+import { LogoLoader } from "@/components/logo-loader";
 
 type Today = {
   daily: { day: string; nextAt: string; done: boolean; score: number | null; total: number };
@@ -27,7 +28,7 @@ export function TodayStrip() {
   }, [p.loaded, p.signedIn]);
 
   if (!p.loaded || !p.signedIn) return null;
-  if (!today) return <div className="grid gap-4 sm:grid-cols-2" aria-hidden><div className="h-36 animate-pulse rounded-3xl bg-ink-50" /><div className="h-36 animate-pulse rounded-3xl bg-ink-50" /></div>;
+  if (!today) return <LogoLoader size="section" className="min-h-36" />;
 
   const { daily, league } = today;
   const tier = tiers[league.tier];

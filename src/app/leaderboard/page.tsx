@@ -8,6 +8,7 @@ import { Avatar } from "@/components/community/ui";
 import { communityLeaderboard } from "@/lib/community-store";
 import { leaderboard } from "@/lib/progress-store";
 import YourStanding from "./your-standing";
+import { LogoLoader } from "@/components/logo-loader";
 
 export const metadata: Metadata = { title: "Global leaderboard" };
 
@@ -19,7 +20,7 @@ export default function LeaderboardPage({ searchParams }: { searchParams: Search
       <header>
         <h1 className="text-3xl font-bold tracking-tight">Global leaderboard</h1>
       </header>
-      <Suspense fallback={<p className="text-ink-500">Loading rankings…</p>}>
+      <Suspense fallback={<LogoLoader size="section" className="min-h-96" />}>
         <Boards searchParams={searchParams} />
       </Suspense>
     </div>

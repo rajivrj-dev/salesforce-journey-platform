@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, OrbitControls, RoundedBox, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
@@ -223,12 +223,23 @@ export default function CampusScene({ levels, selected, current, onSelect, reduc
     return new THREE.Vector3(x, y + 1, z);
   }, [selIndex, points]);
   const openCount = levels.filter((l) => l.status === "available").length;
+  // Stop drawing 60 frames a second once the scene scrolls off screen: keeps scrolling smooth and saves battery.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   return (
+    <div ref={wrap} className="h-full w-full">
     <Canvas
       shadows
       dpr={[1, 1.5]}
-      frameloop={reducedMotion ? "demand" : "always"}
+      frameloop={reducedMotion || !onScreen ? "demand" : "always"}
       camera={{ position: typeof window !== "undefined" && window.innerWidth < 640 ? [0, 12, 24] : [0, 9, 17], fov: 42 }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
       onPointerMissed={() => document.body.style.removeProperty("cursor")}
@@ -270,5 +281,6 @@ export default function CampusScene({ levels, selected, current, onSelect, reduc
       />
       <CameraRig target={target} reducedMotion={reducedMotion} />
     </Canvas>
+    </div>
   );
 }

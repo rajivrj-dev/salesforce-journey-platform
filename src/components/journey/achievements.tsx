@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { BadgeMedallion } from "@/components/badge-medallion";
 import { CareerLadder } from "@/components/career-ladder";
 import { ARCHITECT_XP, badgesFor, useProgress, XP } from "@/lib/progress";
@@ -12,7 +13,7 @@ function Ring({ pct }: { pct: number }) {
   return (
     <svg viewBox="0 0 140 140" className="h-40 w-40" aria-hidden>
       <circle cx="70" cy="70" r={r} fill="none" stroke="#e3e9f5" strokeWidth="12" />
-      <motion.circle
+      <m.circle
         cx="70"
         cy="70"
         r={r}

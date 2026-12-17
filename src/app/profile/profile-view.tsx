@@ -4,10 +4,11 @@ import Link from "next/link";
 import { BadgeMedallion } from "@/components/badge-medallion";
 import { useProgress } from "@/components/progress-provider";
 import { nextRankHint, ranks } from "@/lib/gamification";
+import { LogoLoader } from "@/components/logo-loader";
 
 export default function ProfileView() {
   const p = useProgress();
-  if (!p.loaded) return <p className="text-ink-500">Loading your progress…</p>;
+  if (!p.loaded) return <LogoLoader size="section" className="min-h-96" />;
   const levelBadges = p.badges.filter((b) => b.level !== undefined);
   const achievements = p.badges.filter((b) => b.level === undefined);
 
