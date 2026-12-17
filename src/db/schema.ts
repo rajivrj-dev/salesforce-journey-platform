@@ -198,7 +198,7 @@ export const answer = pgTable(
   (t) => [index("answer_post_idx").on(t.postId), index("answer_author_idx").on(t.authorId, t.createdAt)],
 );
 
-export type CommunityTarget = "post" | "answer" | "comment";
+export type CommunityTarget = "post" | "answer" | "comment" | "gig";
 
 /** Structured parts of a peer review on a discussion explanation (comment.review). */
 export type ReviewFields = { strengths: string; risk: string; suggestion: string };
@@ -339,4 +339,92 @@ export const question = pgTable(
     publishedAt: timestamp("published_at"),
   },
   (t) => [index("question_bank_status_idx").on(t.bank, t.status), index("question_kind_level_idx").on(t.kind, t.level, t.status)],
+);
+
+/* ---------- Talent: public member profiles (what businesses see when hiring) ---------- */
+
+export const memberProfile = pgTable(
+  "member_profile",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    headline: text("headline").notNull().default(""),
+    bio: text("bio").notNull().default(""),
+    country: text("country").notNull().default(""),
+    skills: text("skills").array().notNull().default([]),
+    /** Self-reported Salesforce certifications (ids from src/lib/talent-rules.ts). */
+    certifications: text("certifications").array().notNull().default([]),
+    yearsExperience: integer("years_experience"),
+    openToWork: boolean("open_to_work").notNull().default(false),
+    /** freelance | contract | full-time | mentoring */
+    workTypes: text("work_types").array().notNull().default([]),
+    /** Optional hourly rate in INR, shown to businesses as a guide. */
+    rateInr: integer("rate_inr"),
+    linkedinUrl: text("linkedin_url"),
+    trailheadUrl: text("trailhead_url"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("member_profile_open_idx").on(t.openToWork, t.updatedAt)],
+);
+
+/* ---------- Gigs: paid work businesses post, proposals from members, and a private message thread per proposal ---------- */
+
+export const gig = pgTable(
+  "gig",
+  {
+    id: text("id").primaryKey(),
+    ownerId: userRef(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    skills: text("skills").array().notNull().default([]),
+    size: text("size").$type<"small" | "medium" | "large">().notNull(),
+    budgetType: text("budget_type").$type<"fixed" | "hourly">().notNull(),
+    /** INR. */
+    budgetMin: integer("budget_min").notNull(),
+    budgetMax: integer("budget_max").notNull(),
+    location: text("location").notNull().default("Remote"),
+    status: text("status").$type<"open" | "closed">().notNull().default("open"),
+    proposalCount: integer("proposal_count").notNull().default(0),
+    hidden: boolean("hidden").notNull().default(false),
+    deletedAt: timestamp("deleted_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("gig_status_created_idx").on(t.status, t.createdAt), index("gig_owner_idx").on(t.ownerId, t.createdAt)],
+);
+
+export const proposal = pgTable(
+  "proposal",
+  {
+    id: text("id").primaryKey(),
+    gigId: text("gig_id")
+      .notNull()
+      .references(() => gig.id, { onDelete: "cascade" }),
+    userId: userRef(),
+    note: text("note").notNull(),
+    /** INR, in the gig's budget type (total for fixed, per hour for hourly). */
+    price: integer("price").notNull(),
+    timeline: text("timeline").notNull().default(""),
+    status: text("status").$type<"sent" | "shortlisted" | "declined" | "hired" | "withdrawn">().notNull().default("sent"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("proposal_once_idx").on(t.gigId, t.userId), index("proposal_user_idx").on(t.userId, t.createdAt)],
+);
+
+/** Private messages between a gig's owner and one applicant, on that applicant's proposal. */
+export const gigMessage = pgTable(
+  "gig_message",
+  {
+    id: text("id").primaryKey(),
+    proposalId: text("proposal_id")
+      .notNull()
+      .references(() => proposal.id, { onDelete: "cascade" }),
+    senderId: userRef(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    readAt: timestamp("read_at"),
+  },
+  (t) => [index("gig_message_proposal_idx").on(t.proposalId, t.createdAt), index("gig_message_sender_idx").on(t.senderId, t.createdAt)],
 );

@@ -113,6 +113,16 @@ async function Feed({ searchParams }: { searchParams: Search }) {
                 {label}
               </Link>
             ))}
+            {(
+              [
+                ["/talent", "Talent"],
+                ["/gigs", "Gigs"],
+              ] as const
+            ).map(([to, label]) => (
+              <Link key={to} href={to} className="-mb-px border-b-2 border-transparent pb-2.5 text-sm font-semibold text-ink-500 transition hover:text-ink-900">
+                {label}
+              </Link>
+            ))}
           </nav>
           <form action="/community" className="mb-2 flex items-center">
             {kind === "challenge" && <input type="hidden" name="tab" value="challenges" />}
@@ -242,7 +252,7 @@ function QuestionCard({ item }: { item: FeedItem }) {
               <TagChip key={t} tag={t} />
             ))}
           </div>
-          <Byline name={item.author.name} points={item.author.points} when={ago(item.lastActivityAt)} />
+          <Byline userId={item.author.id} name={item.author.name} points={item.author.points} when={ago(item.lastActivityAt)} />
         </div>
         <p className="mt-2 text-xs text-ink-500 sm:hidden">
           {item.score} votes · {item.answerCount} answers

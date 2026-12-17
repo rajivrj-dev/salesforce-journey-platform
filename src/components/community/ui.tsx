@@ -48,11 +48,17 @@ export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
   );
 }
 
-export function Byline({ name, points, when }: { name: string; points: number; when: string }) {
+export function Byline({ name, points, when, userId }: { name: string; points: number; when: string; userId?: string }) {
   return (
     <span className="inline-flex items-center gap-2 text-xs text-ink-500">
       <Avatar name={name} size={22} />
-      <span className="font-medium text-ink-700">{name}</span>
+      {userId ? (
+        <Link href={`/members/${userId}`} className="relative z-10 font-medium text-ink-700 hover:text-brand-700 hover:underline">
+          {name}
+        </Link>
+      ) : (
+        <span className="font-medium text-ink-700">{name}</span>
+      )}
       <span className="font-mono" title="Community points">
         {points} pts
       </span>

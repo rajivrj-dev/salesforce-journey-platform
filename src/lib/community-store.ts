@@ -30,7 +30,7 @@ import {
   type VoteTarget,
 } from "@/lib/community-rules";
 
-const { post, answer, comment, vote, repEvent, report, user } = schema;
+const { post, answer, comment, vote, repEvent, report, user, gig } = schema;
 
 type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -530,7 +530,7 @@ export async function reportItem(userId: string, targetType: unknown, targetId: 
 }
 
 export type QueueItem = {
-  targetType: keyof typeof targetTable;
+  targetType: keyof typeof targetTable | "gig";
   targetId: string;
   postId: string;
   /** Where the item is shown: the community post, or the lab or war room page for discussions. */
@@ -559,6 +559,26 @@ export async function moderationQueue(): Promise<QueueItem[]> {
     .limit(100);
   const items: QueueItem[] = [];
   for (const f of flagged) {
+    if (f.targetType === "gig") {
+      const [g] = await db
+        .select({ id: gig.id, title: gig.title, body: gig.description, hidden: gig.hidden, name: user.name })
+        .from(gig)
+        .innerJoin(user, eq(user.id, gig.ownerId))
+        .where(and(eq(gig.id, f.targetId), isNull(gig.deletedAt)));
+      if (g)
+        items.push({
+          targetType: "gig",
+          targetId: g.id,
+          postId: "",
+          href: `/gigs/${g.id}`,
+          excerpt: `${g.title}: ${g.body.slice(0, 240)}`,
+          authorName: g.name,
+          hidden: g.hidden,
+          reasons: f.reasons,
+          flags: f.flags,
+        });
+      continue;
+    }
     const type = f.targetType as keyof typeof targetTable;
     let row: { body: string; authorId: string; hidden: boolean; postId: string; title?: string } | undefined;
     if (type === "post") {
@@ -599,10 +619,20 @@ export async function moderationQueue(): Promise<QueueItem[]> {
 /** Admin decision on a flagged item: keep it (unhide) or remove it (and its points). */
 export async function moderate(userId: string, targetType: unknown, targetId: unknown, action: unknown) {
   if (!(await isAdmin(userId))) fail(403, "Admins only.");
-  if (targetType !== "post" && targetType !== "answer" && targetType !== "comment") fail(400, "Unknown target.");
+  if (targetType !== "post" && targetType !== "answer" && targetType !== "comment" && targetType !== "gig") fail(400, "Unknown target.");
   if (action !== "keep" && action !== "remove") fail(400, "Unknown action.");
-  const type = targetType as keyof typeof targetTable;
   const id = String(targetId);
+  if (targetType === "gig") {
+    await getDb().transaction(async (tx) => {
+      await tx
+        .update(gig)
+        .set(action === "keep" ? { hidden: false } : { deletedAt: new Date() })
+        .where(eq(gig.id, id));
+      await resolveReports(tx, [id]);
+    });
+    return;
+  }
+  const type = targetType as keyof typeof targetTable;
   await getDb().transaction(async (tx) => {
     if (action === "keep") {
       const table = targetTable[type];
