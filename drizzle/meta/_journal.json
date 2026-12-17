@@ -64,13 +64,6 @@
       "when": 1797523933185,
       "tag": "0008_auth_rate_limit",
       "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1797527064639,
-      "tag": "0009_proctoring",
-      "breakpoints": true
     }
   ]
 }
