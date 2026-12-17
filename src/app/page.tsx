@@ -4,11 +4,12 @@ import { connection } from "next/server";
 import { isAuthConfigured, getAuth } from "@/lib/auth";
 import { MemberHome } from "./member-home";
 import { Landing } from "./landing";
+import { LogoLoader } from "@/components/logo-loader";
 
 /** Signed out: the sign-in landing page. Signed in: the learner's home. */
 export default function Home() {
   return (
-    <Suspense fallback={<div className="min-h-[60vh]" />}>
+    <Suspense fallback={<LogoLoader />}>
       <HomeGate />
     </Suspense>
   );

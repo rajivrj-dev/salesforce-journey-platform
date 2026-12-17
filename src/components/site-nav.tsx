@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion, useReducedMotion } from "motion/react";
+import { NavIcon } from "@/components/nav-icon";
 import { useProgress } from "@/components/progress-provider";
 
 const nav = [
@@ -21,6 +23,7 @@ const nav = [
 export function SiteNav() {
   const path = usePathname();
   const p = useProgress();
+  const reduce = useReducedMotion();
   // Signed-out visitors only see the landing page, so there is nothing to navigate to.
   if (!p.signedIn && p.authConfig?.enabled !== false) return null;
   return (
@@ -31,10 +34,20 @@ export function SiteNav() {
           <Link
             key={n.href}
             href={n.href}
-            className={`whitespace-nowrap rounded-full px-3 py-1.5 lg:px-2.5 transition ${
-              active ? "bg-brand-50 font-medium text-brand-700" : "text-ink-500 hover:bg-ink-50 hover:text-ink-900"
+            aria-current={active ? "page" : undefined}
+            className={`nav-link relative isolate flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 lg:px-2.5 ${
+              active ? "font-medium text-brand-700" : "text-ink-500 hover:bg-ink-50 hover:text-ink-900"
             }`}
           >
+            {active && (
+              // The active pill glides from the old tab to the new one.
+              <motion.span
+                layoutId="nav-pill"
+                className="absolute inset-0 -z-10 rounded-full bg-brand-50 ring-1 ring-brand-100"
+                transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }}
+              />
+            )}
+            <NavIcon href={n.href} />
             {n.label}
           </Link>
         );

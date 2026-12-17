@@ -1,0 +1,65 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+type Phase = "idle" | "running" | "done";
+
+/** True when a click on this anchor will make the App Router change page. */
+function isPageChange(a: HTMLAnchorElement, e: MouseEvent): boolean {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+  if ((a.target && a.target !== "_self") || a.hasAttribute("download")) return false;
+  const url = new URL(a.href, location.href);
+  return url.origin === location.origin && url.pathname !== location.pathname;
+}
+
+/**
+ * A slim brand-to-gold bar along the top of the window while a page change is in flight.
+ * It also sets html[data-navigating] so the header logo plays its loading loop.
+ * Starts on any same-site link click (so no Link needs changing) and finishes when the path changes.
+ */
+export function RouteProgress() {
+  const pathname = usePathname();
+  const [phase, setPhase] = useState<Phase>("idle");
+  const started = useRef(false);
+
+  useEffect(() => {
+    let safety: ReturnType<typeof setTimeout> | undefined;
+    function onClick(e: MouseEvent) {
+      const a = (e.target as Element | null)?.closest?.("a[href]");
+      if (!(a instanceof HTMLAnchorElement) || !isPageChange(a, e)) return;
+      started.current = true;
+      setPhase("running");
+      clearTimeout(safety);
+      safety = setTimeout(() => setPhase("done"), 12000); // never leave the bar hanging
+    }
+    // Capture phase: <Link> cancels the native click itself before a bubbling listener would see it.
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      clearTimeout(safety);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!started.current) return;
+    started.current = false;
+    setPhase("done");
+  }, [pathname]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (phase === "running") root.dataset.navigating = "";
+    else delete root.dataset.navigating;
+    if (phase !== "done") return;
+    const t = setTimeout(() => setPhase("idle"), 450);
+    return () => clearTimeout(t);
+  }, [phase]);
+
+  if (phase === "idle") return null;
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px]">
+      <div className={`route-bar h-full ${phase === "done" ? "is-done" : ""}`} />
+    </div>
+  );
+}
