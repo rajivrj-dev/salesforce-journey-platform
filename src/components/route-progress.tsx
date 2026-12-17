@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Phase = "idle" | "running" | "done";
 
@@ -21,17 +21,21 @@ function isPageChange(a: HTMLAnchorElement, e: MouseEvent): boolean {
 export function RouteProgress() {
   const pathname = usePathname();
   const [phase, setPhase] = useState<Phase>("idle");
-  const started = useRef(false);
+  const [lastPath, setLastPath] = useState(pathname);
+  // The new page has rendered: finish the bar (adjusting state during render, no extra effect pass).
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    if (phase === "running") setPhase("done");
+  }
 
   useEffect(() => {
     let safety: ReturnType<typeof setTimeout> | undefined;
     function onClick(e: MouseEvent) {
       const a = (e.target as Element | null)?.closest?.("a[href]");
       if (!(a instanceof HTMLAnchorElement) || !isPageChange(a, e)) return;
-      started.current = true;
       setPhase("running");
       clearTimeout(safety);
-      safety = setTimeout(() => setPhase("done"), 12000); // never leave the bar hanging
+      safety = setTimeout(() => setPhase((p) => (p === "running" ? "done" : p)), 12000); // never leave the bar hanging
     }
     // Capture phase: <Link> cancels the native click itself before a bubbling listener would see it.
     document.addEventListener("click", onClick, true);
@@ -40,12 +44,6 @@ export function RouteProgress() {
       clearTimeout(safety);
     };
   }, []);
-
-  useEffect(() => {
-    if (!started.current) return;
-    started.current = false;
-    setPhase("done");
-  }, [pathname]);
 
   useEffect(() => {
     const root = document.documentElement;

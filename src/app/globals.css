@@ -49,7 +49,6 @@ h1, h2, h3 { font-family: var(--font-display), var(--font-geist-sans), serif; le
   to { opacity: 1; transform: none; }
 }
 
-@keyframes dash { to { stroke-dashoffset: 0; } }
 @keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @keyframes pop-in { 0% { opacity: 0; transform: translateY(12px) scale(0.9); } 60% { opacity: 1; transform: translateY(-4px) scale(1.04); } 100% { transform: none; } }
 @keyframes shine { from { background-position: -200% 0; } to { background-position: 200% 0; } }
@@ -79,14 +78,12 @@ a:hover .logo-mark .logo-line { animation: logo-draw 700ms var(--ease-out); }
 a:hover .logo-mark .logo-dot { animation: logo-hop 700ms var(--ease-spring); }
 a:active .logo-mark { scale: 0.92; }
 .logo-mark { transition: scale 200ms var(--ease-spring); }
-.logo-mark.is-loading .logo-line,
-html[data-navigating] .logo-mark .logo-line { animation: logo-trace 1.6s var(--ease-out) infinite; }
-.logo-mark.is-loading .logo-runner,
-html[data-navigating] .logo-mark .logo-runner { animation: logo-run 1.6s var(--ease-out) infinite; }
-.logo-mark.is-loading .logo-dot,
-html[data-navigating] .logo-mark .logo-dot { animation: logo-arrive 1.6s var(--ease-out) infinite; }
-.logo-mark.is-loading .logo-glow,
-html[data-navigating] .logo-mark .logo-glow { animation: logo-glow 1.6s ease-out infinite; }
+:is(.logo-mark.is-loading, html[data-navigating] .logo-mark) {
+  .logo-line { animation: logo-trace 1.6s var(--ease-out) infinite; }
+  .logo-runner { animation: logo-run 1.6s var(--ease-out) infinite; }
+  .logo-dot { animation: logo-arrive 1.6s var(--ease-out) infinite; }
+  .logo-glow { animation: logo-glow 1.6s ease-out infinite; }
+}
 
 @keyframes logo-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes logo-hop { 0%, 40% { transform: none; } 65% { transform: translateY(-2.5px) scale(1.25); } 100% { transform: none; } }
@@ -130,17 +127,16 @@ html[data-navigating] .logo-mark .logo-glow { animation: logo-glow 1.6s ease-out
   background: radial-gradient(circle, rgb(59 108 245 / 0.18), transparent 70%);
   animation: click-ring 520ms var(--ease-out) forwards;
 }
-.click-ring.is-gold { border-color: rgb(242 181 68 / 0.8); background: radial-gradient(circle, rgb(242 181 68 / 0.25), transparent 70%); }
 @keyframes click-ring { from { opacity: 1; transform: scale(0.25); } to { opacity: 0; transform: scale(1.5); } }
 
 /* Press feedback and living icons. In a layer so Tailwind utilities still win. */
 @layer base {
   :where(button, [role="button"], a.rounded-full, a.rounded-xl, a.rounded-lg, summary) {
-    transition-property: color, background-color, border-color, box-shadow, transform, translate, scale, opacity;
+    &:where(:not(:disabled)):active { transform: scale(0.97); }
+    transition-property: color, background-color, border-color, transform, translate, scale, opacity;
     transition-duration: 180ms;
     transition-timing-function: var(--ease-out);
   }
-  :where(button:not(:disabled), [role="button"], a.rounded-full, a.rounded-xl, a.rounded-lg, summary):active { transform: scale(0.97); }
   /* Small icons inside controls spring a little on hover and squash on press. */
   :where(a, button) :where(svg.h-4, svg.h-5, svg.h-6) { transition: transform 300ms var(--ease-spring); }
   :where(a, button):hover :where(svg.h-4, svg.h-5, svg.h-6) { transform: translateY(-1px) rotate(-6deg) scale(1.12); }
@@ -154,19 +150,18 @@ html[data-navigating] .logo-mark .logo-glow { animation: logo-glow 1.6s ease-out
 @keyframes icon-wiggle { 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
 @keyframes icon-pop { 40% { transform: scale(1.3); } 70% { transform: scale(0.92); } }
 @keyframes icon-tilt { 35% { transform: rotate(-12deg) scale(1.1); } 70% { transform: rotate(6deg); } }
-@keyframes icon-spin { to { transform: rotate(360deg); } }
 @keyframes icon-ring { 10%, 50% { transform: rotate(16deg); } 30%, 70% { transform: rotate(-16deg); } 90% { transform: rotate(4deg); } }
 
 /* Feature icons redraw themselves when their card is hovered. */
 .icon-draw path { stroke-dasharray: 1; }
 .group:hover .icon-draw path { animation: logo-draw 800ms var(--ease-out); }
 
-/* Page transitions (app/template.tsx). Short, mostly opacity, with a tiny lift. */
+/* Page transitions (app/template.tsx). Short: opacity plus a tiny lift, no filters (cheap on phones). */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(.page-exit) { animation: 140ms ease-in both page-out; }
 ::view-transition-new(.page-enter) { animation: 320ms var(--ease-out) 60ms both page-in; }
-@keyframes page-out { to { opacity: 0; transform: translateY(-6px); filter: blur(2px); } }
-@keyframes page-in { from { opacity: 0; transform: translateY(14px); filter: blur(3px); } }
+@keyframes page-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
 /* Keep the header still while the page changes under it. */
 ::view-transition-group(site-header) { animation: none; z-index: 100; }
 ::view-transition-old(site-header) { display: none; }
