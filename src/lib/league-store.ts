@@ -152,6 +152,23 @@ export async function awardLeagueXp(userId: string, source: string, xp: number, 
 }
 
 /** Best-effort: league XP must never make the action that earned it fail. */
+/**
+ * Takes back an award (an exam pass voided after an integrity review): removes the event and
+ * the XP from that week's league standing. The event is gone, so the same source can earn again.
+ */
+export async function revokeLeagueXp(tx: Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0], userId: string, source: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`league-xp:${userId}`}))`);
+  const [gone] = await tx
+    .delete(leagueXpEvent)
+    .where(and(eq(leagueXpEvent.userId, userId), eq(leagueXpEvent.source, source)))
+    .returning({ xp: leagueXpEvent.xp, week: leagueXpEvent.week });
+  if (!gone) return;
+  await tx
+    .update(leagueMember)
+    .set({ xp: sql`greatest(0, ${leagueMember.xp} - ${gone.xp})` })
+    .where(and(eq(leagueMember.userId, userId), eq(leagueMember.week, gone.week)));
+}
+
 export async function awardLeagueXpSafely(...args: Parameters<typeof awardLeagueXp>) {
   try {
     return await awardLeagueXp(...args);

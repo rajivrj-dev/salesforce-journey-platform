@@ -17,7 +17,7 @@ type Status = {
   bestPct: number | null;
   openAttemptId: string | null;
   nextAttemptAt: string | null;
-  history: { id: string; pct: number | null; passed: boolean | null; late: boolean; startedAt: string }[];
+  history: { id: string; pct: number | null; passed: boolean | null; late: boolean; terminated: boolean; voided: boolean; startedAt: string }[];
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -55,13 +55,13 @@ export default function ExamsOverview() {
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-600">Prove it</p>
         <h1 className="mt-2 text-3xl font-semibold text-ink-900">Level exams</h1>
         <p className="mt-3 text-ink-500">
-          Each level ends with a timed exam. Questions are drawn at random from a larger pool and the answer order is shuffled every
+          Each level ends with a timed, proctored exam that you take on your own, without AI help. Questions are drawn at random from a larger pool and the answer order is shuffled every
           attempt, so no two attempts are the same. Answers are graded on the server and the explanations only appear after you submit.
           Passing earns {""}
           <strong className="text-ink-900">400 XP</strong>, completes the level badge and unlocks your next promotion.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2 text-xs text-ink-700">
-          {["One question at a time, flag to revisit", "Timer keeps running if you leave", "Short cooldown after a fail", "Weak topics shown after each attempt"].map((t) => (
+          {["Proctored: full screen, no tab or app switching", "No AI tools, notes or help", "One question at a time, flag to revisit", "Short cooldown after a fail", "Weak topics shown after each attempt"].map((t) => (
             <li key={t} className="rounded-full border border-ink-100 bg-white px-3 py-1">{t}</li>
           ))}
         </ul>
@@ -117,7 +117,7 @@ export default function ExamsOverview() {
                   <span className="text-sm text-ink-500">{signedIn && <Spinner label="Loading" />}</span>
                 ) : s?.openAttemptId ? (
                   <Link href={`/exams/attempt?id=${s.openAttemptId}`} className="inline-block rounded-full bg-gold-400 px-5 py-2.5 text-sm font-semibold text-ink-900">
-                    Resume attempt (timer is running)
+                    Resume attempt
                   </Link>
                 ) : !s?.available ? (
                   <span className="text-sm text-ink-500">Opening soon: the question pool is still growing.</span>
@@ -140,7 +140,7 @@ export default function ExamsOverview() {
                       <Link href={`/exams/attempt?id=${h.id}`} className="flex items-center justify-between py-2 hover:text-brand-700">
                         <span className="text-ink-500">{when(h.startedAt)}</span>
                         <span className={`font-semibold tabular-nums ${h.passed ? "text-emerald-700" : "text-red-600"}`}>
-                          {h.late ? "Time ran out" : `${h.pct}%`} · Review →
+                          {h.terminated ? "Ended: left the exam" : h.voided ? "Voided after review" : h.late ? "Time ran out" : `${h.pct}%`} · Review →
                         </span>
                       </Link>
                     </li>
