@@ -13,7 +13,7 @@ export async function examPoolSize(level: string) {
   return (await examSnapshot()).pool(level).length;
 }
 
-/** Every live exam question, for the community's exam-copy check. Server-only. */
+/** Every exam question (retired too), for the community's exam-copy check. Server-only. */
 export async function examQuestions() {
-  return (await examSnapshot()).all();
+  return (await examSnapshot()).guarded();
 }

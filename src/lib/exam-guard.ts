@@ -33,7 +33,19 @@ onQuestionsChanged(() => (index = null));
 async function examIndex() {
   if (!index || Date.now() - index.at > INDEX_TTL_MS) {
     const set = new Set<string>();
-    for (const q of await examQuestions()) {
+    let list;
+    try {
+      list = await examQuestions();
+    } catch (e) {
+      // Don't block community posts on a database hiccup: keep the last index and retry in a minute.
+      console.error("[exam-guard] could not load exam questions", e);
+      if (index) {
+        index.at = Date.now() - INDEX_TTL_MS + 60_000;
+        return index.runs;
+      }
+      return set;
+    }
+    for (const q of list) {
       const parts = [q.scenario, q.prompt, q.takeaway, ...q.choices.flatMap((c) => [c.label, c.explanation])];
       for (const part of parts) for (const r of runs(part)) set.add(r);
     }

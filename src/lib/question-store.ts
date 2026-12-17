@@ -164,15 +164,20 @@ export async function practiceQuestions(bank: string): Promise<Question[]> {
   return rows.filter((q) => q.kind === "practice" && q.bank === bank && q.status === "published").map(stripMeta);
 }
 
-/** Server-only snapshot of the exam bank. Retired questions stay resolvable so old attempts still grade and review. */
+/**
+ * Server-only snapshot of the exam bank. Only published questions are drawn, graded or shown:
+ * a retired question counts as correct in attempts that already hold it (see exam-store.ts),
+ * so retiring a question with a wrong key can't cost anyone a pass.
+ */
 export async function examSnapshot() {
   const rows = (await liveRows()).filter((q) => q.kind === "exam");
-  const byId = new Map(rows.map((q) => [q.id, stripMeta(q)]));
   const published = rows.filter((q) => q.status === "published").map(stripMeta);
+  const byId = new Map(published.map((q) => [q.id, q]));
   return {
     question: (id: string) => byId.get(id),
     pool: (level: string) => published.filter((q) => q.level === level),
-    all: () => published,
+    /** Published and retired, for the exam-copy guard: retired questions may come back. */
+    guarded: () => rows.map(stripMeta),
   };
 }
 

@@ -97,7 +97,7 @@ export async function generateQuestions(req: GenerateRequest): Promise<QuestionI
     .join("\n\n");
 
   // Stay inside the route's 300 s limit. Streamed, since a large max_tokens needs it.
-  const client = new Anthropic({ timeout: 270_000, maxRetries: 1 });
+  const client = new Anthropic({ timeout: 270_000, maxRetries: 0 });
   let response;
   try {
     const stream = client.beta.messages.stream({
@@ -115,6 +115,8 @@ export async function generateQuestions(req: GenerateRequest): Promise<QuestionI
     if (e instanceof Anthropic.AuthenticationError) throw new QuestionError("The Anthropic API key was rejected. Check ANTHROPIC_API_KEY in Vercel.", 502);
     if (e instanceof Anthropic.RateLimitError) throw new QuestionError("The generator is busy (rate limited). Try again in a minute.", 429);
     if (e instanceof Anthropic.APIError) throw new QuestionError(`The generator failed (${e.status ?? "network"}). Try again.`, 502);
+    // Structured output that doesn't parse (usually cut off by max_tokens) surfaces as a plain AnthropicError.
+    if (e instanceof Anthropic.AnthropicError) throw new QuestionError("The generator's answer was cut off or unreadable. Ask for fewer questions at a time and try again.", 502);
     throw e;
   }
   if (response.stop_reason === "refusal") throw new QuestionError("The model declined this request. Try a different focus.", 422);

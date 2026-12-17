@@ -344,7 +344,13 @@ function QuestionRow({ q }: { q: StoredQuestion }) {
             </button>
           )}
           {q.status !== "retired" && (
-            <button type="button" className={secondary} disabled={busy} onClick={() => status("retired")}>
+            <button
+              type="button"
+              className={secondary}
+              disabled={busy}
+              onClick={() => status("retired")}
+              title={q.kind === "exam" && q.status === "published" ? "Removes it from exams. Attempts already holding it count it as correct." : undefined}
+            >
               {q.status === "draft" ? "Reject" : "Retire"}
             </button>
           )}

@@ -39,8 +39,9 @@ function Lock({ className = "h-4 w-4" }: { className?: string }) {
 
 /** What signed-out visitors see: just enough to make them curious, plus the sign-up form. */
 export async function Landing() {
-  const sizes = await Promise.all(Object.keys(examRules).map(examPoolSize));
-  const examQuestions = sizes.reduce((n, s) => n + s, 0);
+  // A database problem must never break the sign-up page: fall back to "many" exam questions.
+  const sizes = await Promise.all(Object.keys(examRules).map(examPoolSize)).catch(() => null);
+  const examQuestions = sizes ? sizes.reduce((n, s) => n + s, 0) : 70;
   const stats = [
     { n: modules.length, label: "modules" },
     { n: deepDives.length, label: "deep dives" },
