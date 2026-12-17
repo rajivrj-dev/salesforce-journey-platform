@@ -20,7 +20,7 @@ export async function listCompletions(userId: string) {
   return {
     done: known.map((r) => r.id),
     /** When each completion happened (ISO), for the daily streak. */
-    activity: known.map((r) => r.at.toISOString()),
+    times: Object.fromEntries(known.map((r) => [r.id, r.at.toISOString()])),
   };
 }
 

@@ -21,19 +21,28 @@ type AuthConfig = { enabled: boolean; providers: ("google" | "github")[] };
 
 type Standing = { position: number | null; learners: number };
 
-type Snapshot = { done: string[]; activity?: string[] } & Standing;
+/** `times`: when each completion happened (ISO), for the daily streak. */
+type Snapshot = { done: string[]; times?: Record<string, string> } & Standing;
 
-/** Guest completion times (ISO), for the daily streak. */
-const GUEST_ACTIVITY_KEY = "sfj-activity-v1";
+type Times = Record<string, string>;
 
-function readGuestActivity(): string[] {
+/**
+ * Completion times kept in this browser: { [activityId]: ISO time }. Guests' only record;
+ * kept after sign-in too, so a guest's streak survives the merge (the server stamps merged
+ * completions with the sign-in time).
+ */
+const TIMES_KEY = "sfj-activity-v1";
+
+function readLocalTimes(): Times {
   try {
-    const v = JSON.parse(localStorage.getItem(GUEST_ACTIVITY_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-400) : [];
+    const v = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter(([k, t]) => isKnownActivity(k) && typeof t === "string")) as Times;
   } catch {
-    return [];
+    return {};
   }
 }
+const writeLocalTimes = (t: Times) => localStorage.setItem(TIMES_KEY, JSON.stringify(t));
 
 /** Key used by the redesign's browser-only stand-in: { done: { [id]: { kind, at } } }. */
 const LEGACY_KEY = "sjp-progress-v1";
@@ -65,7 +74,6 @@ function readGuest(): string[] {
 }
 
 const writeGuest = (ids: string[]) => localStorage.setItem(GUEST_KEY, JSON.stringify(ids));
-const writeGuestActivity = (times: string[]) => localStorage.setItem(GUEST_ACTIVITY_KEY, JSON.stringify(times.slice(-400)));
 
 async function api(method: "GET" | "POST" | "DELETE", body?: unknown) {
   const res = await fetch("/api/progress", {
@@ -81,14 +89,15 @@ function useProgressState() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [done, setDone] = useState<string[]>([]);
-  const [activity, setActivity] = useState<string[]>([]);
+  const [times, setTimes] = useState<Times>({});
   const [standing, setStanding] = useState<Standing | null>(null);
   const [loaded, setLoaded] = useState(false);
   const userId = session?.user.id ?? null;
 
   const applySnapshot = useCallback((snap: Snapshot) => {
     setDone(snap.done);
-    if (snap.activity) setActivity(snap.activity);
+    // Times from this browser win: they are the real ones for merged guest progress.
+    setTimes({ ...snap.times, ...readLocalTimes() });
     setStanding({ position: snap.position, learners: snap.learners });
   }, []);
 
@@ -107,7 +116,7 @@ function useProgressState() {
       if (!userId) {
         if (!cancelled) {
           setDone(readGuest());
-          setActivity(readGuestActivity());
+          setTimes(readLocalTimes());
           setStanding(null);
           setLoaded(true);
         }
@@ -116,15 +125,12 @@ function useProgressState() {
       try {
         const guest = readGuest();
         const snap = guest.length ? await api("POST", { ids: guest }) : await api("GET");
-        if (guest.length) {
-          writeGuest([]);
-          writeGuestActivity([]);
-        }
+        if (guest.length) writeGuest([]);
         if (!cancelled) applySnapshot(snap);
       } catch {
         if (!cancelled) {
           setDone(readGuest());
-          setActivity(readGuestActivity());
+          setTimes(readLocalTimes());
         }
       } finally {
         if (!cancelled) setLoaded(true);
@@ -166,18 +172,30 @@ function useProgressState() {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     (id: ActivityId | string, _kind?: ActivityKind) => {
       if (!isKnownActivity(id) || done.includes(id)) return;
-      const now = new Date().toISOString();
-      const times = [...activity, now];
-      setActivity(times);
-      if (!userId) writeGuestActivity(times);
+      if (!userId) {
+        const next = { ...readLocalTimes(), [id]: new Date().toISOString() };
+        writeLocalTimes(next);
+        setTimes(next);
+      } else {
+        setTimes((t) => ({ ...t, [id]: new Date().toISOString() }));
+      }
       void apply([...done, id], () => api("POST", { ids: [id] }));
     },
-    [done, activity, apply, userId],
+    [done, apply, userId],
   );
 
   const markUndone = useCallback(
     (id: ActivityId | string) => {
       if (!done.includes(id)) return;
+      const local = readLocalTimes();
+      if (id in local) {
+        delete local[id];
+        writeLocalTimes(local);
+      }
+      setTimes((t) => {
+        const { [id]: _gone, ...rest } = t; // eslint-disable-line @typescript-eslint/no-unused-vars
+        return rest;
+      });
       void apply(
         done.filter((d) => d !== id),
         () => api("DELETE", { id }),
@@ -201,7 +219,7 @@ function useProgressState() {
       xp,
       ...rankFor(xp, set),
       // Only once loaded: reading the clock during prerender isn't allowed (and would be wrong).
-      streak: loaded ? streakFrom(activity) : NO_STREAK,
+      streak: loaded ? streakFrom(done.map((id) => times[id]).filter(Boolean)) : NO_STREAK,
       isDone: (id: string) => set.has(id),
       count: (kind: ActivityKind) => done.filter((d) => d.startsWith(`${kind}:`)).length,
       badges: badges as (Badge & { value: number | null })[],
@@ -212,7 +230,7 @@ function useProgressState() {
       markUndone,
       refresh,
     };
-  }, [done, activity, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
+  }, [done, times, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
 }
 
 export type Progress = ReturnType<typeof useProgressState>;

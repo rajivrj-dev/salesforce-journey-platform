@@ -59,19 +59,27 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
   useEffect(() => {
     if (!counting) return;
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") setLeft((s) => s - 1);
+      if (document.visibilityState === "visible") setLeft((s) => Math.max(0, s - 1));
     }, 1000);
     return () => clearInterval(t);
   }, [counting]);
 
+  const pushed = useRef(false);
   useEffect(() => {
-    if (counting && left <= 0 && next) router.push(next.href);
+    if (counting && left <= 0 && next && !pushed.current) {
+      pushed.current = true;
+      router.push(next.href);
+    }
   }, [counting, left, next, router]);
 
-  // Escape stays on the page; focus the main action for keyboard users.
+  // Escape stays on the page; focus the main action for keyboard users (once, on open).
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     goRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -79,7 +87,7 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose]);
+  }, []);
 
   // XP counts up from the old total to the new one.
   useEffect(() => {
