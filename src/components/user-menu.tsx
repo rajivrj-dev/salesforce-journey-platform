@@ -33,6 +33,15 @@ function AccountMenu() {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  // Admin links: asked once, the first time the menu opens (non-admins get a 404).
+  const [admin, setAdmin] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!open || admin !== null) return;
+    fetch("/api/admin/me").then(
+      (r) => setAdmin(r.ok),
+      () => setAdmin(false),
+    );
+  }, [open, admin]);
 
   // Close when the page changes.
   const [lastPath, setLastPath] = useState(path);
@@ -175,6 +184,12 @@ function AccountMenu() {
               <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.3 7.3 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.3 7.3 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1c.6.5 1.3.9 2 1.2l.4 2.6h5l.4-2.6c.7-.3 1.4-.7 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" />
               Settings
             </Link>
+            {admin && (
+              <Link href="/admin/questions" className={item}>
+                <Icon d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                Manage questions
+              </Link>
+            )}
           </nav>
           <div className="border-t border-ink-100 p-2">
             <button type="button" onClick={signOut} disabled={signingOut} className={`${item} text-red-700 hover:bg-red-50 hover:text-red-800 disabled:opacity-60`}>

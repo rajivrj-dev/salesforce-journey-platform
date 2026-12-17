@@ -297,3 +297,46 @@ export const report = pgTable(
   },
   (t) => [primaryKey({ columns: [t.reporterId, t.targetType, t.targetId] }), index("report_target_idx").on(t.targetType, t.targetId)],
 );
+
+/* ---------- Question bank: practice and exam questions, managed from /admin/questions ---------- */
+
+export type QuestionChoiceRow = { label: string; correct: boolean; explanation: string };
+
+/**
+ * Every scenario and exam question. Seeded once from src/content/question-bank/*.ts (same ids);
+ * after that the database is the source of truth. Ids are stored in exam attempts: never rename,
+ * reuse or delete a row. Retire it instead. Exam rows (kind "exam") are read only on the server.
+ */
+export const question = pgTable(
+  "question",
+  {
+    id: text("id").primaryKey(),
+    /** Bank id from src/lib/question-banks.ts, e.g. "admin-beginner" or "exam-admin". Fixed once created. */
+    bank: text("bank").notNull(),
+    /** "practice" (answers shown on /scenarios) or "exam" (server-only). Follows the bank. */
+    kind: text("kind").notNull(),
+    /** "draft" (hidden), "published" (live) or "retired" (hidden, kept for old attempts). */
+    status: text("status").notNull().default("draft"),
+    /** "seed" (from the code files), "admin" (written by hand) or "ai" (generated, then reviewed). */
+    source: text("source").notNull(),
+    level: text("level").notNull(),
+    difficulty: text("difficulty").notNull(),
+    topics: jsonb("topics").$type<string[]>().notNull(),
+    title: text("title").notNull(),
+    scenario: text("scenario").notNull(),
+    code: jsonb("code").$type<{ lang: string; source: string } | null>(),
+    prompt: text("prompt").notNull(),
+    choices: jsonb("choices").$type<QuestionChoiceRow[]>().notNull(),
+    takeaway: text("takeaway").notNull(),
+    minutes: integer("minutes"),
+    /** Display order inside the bank. */
+    sort: integer("sort").notNull().default(0),
+    /** For generated questions: the model and the brief it was given. */
+    note: text("note"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    publishedAt: timestamp("published_at"),
+  },
+  (t) => [index("question_bank_status_idx").on(t.bank, t.status), index("question_kind_level_idx").on(t.kind, t.level, t.status)],
+);

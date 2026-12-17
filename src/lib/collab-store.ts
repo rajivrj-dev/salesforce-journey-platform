@@ -182,7 +182,7 @@ export async function addReview(userId: string, answerId: unknown, input: Record
   const body = reviewText(f);
   const secret = findSecret(body);
   if (secret) fail(400, `This looks like it contains ${secret}. Remove it before posting.`);
-  noExamCopy(body);
+  await noExamCopy(body);
   const id = newId();
   await getDb().transaction(async (tx) => {
     const r = await discussionAnswer(tx, userId, answerId);

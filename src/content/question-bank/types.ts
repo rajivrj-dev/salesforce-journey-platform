@@ -1,6 +1,11 @@
 /**
  * Shared question format for scenario sets (/scenarios) and timed level exams.
  * Ids are stored server-side in exam attempts: never rename or reuse an id.
+ *
+ * The bank files in this folder are now only the SEED for the "question" table
+ * (src/lib/question-store.ts): each question is inserted once by id, and after
+ * that it is edited at /admin/questions. Changing a file here does not change a
+ * question that is already in the database; add new questions from the admin page.
  */
 
 export type QuestionDifficulty = "Beginner" | "Intermediate" | "Expert";

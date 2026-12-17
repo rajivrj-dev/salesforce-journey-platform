@@ -1,22 +1,19 @@
 import "server-only";
-import type { Question } from "@/content/question-bank/types";
-import { questions as fundamentals } from "@/content/question-bank/exam-fundamentals";
-import { questions as admin } from "@/content/question-bank/exam-admin";
-import { questions as pd1 } from "@/content/question-bank/exam-platform-developer-1";
-import { questions as pd2 } from "@/content/question-bank/exam-platform-developer-2";
+import { examSnapshot } from "@/lib/question-store";
 
 /**
- * Every question an exam can draw from. Only the exam-only banks: the scenario
- * banks are rendered in the browser for practice, so their answers are public.
+ * Every question an exam can draw from: published rows of the exam-only banks
+ * (kind "exam" in the question table). Scenario banks are rendered in the browser
+ * for practice, so their answers are public and they never feed an exam.
  * This module is server-only, so exam answers never reach the browser.
  */
-const pool: Question[] = [...fundamentals, ...admin, ...pd1, ...pd2];
+export const examBank = examSnapshot;
 
-const byId = new Map(pool.map((q) => [q.id, q]));
+export async function examPoolSize(level: string) {
+  return (await examSnapshot()).pool(level).length;
+}
 
-export const examQuestion = (id: string) => byId.get(id);
-
-export const examPool = (level: string) => pool.filter((q) => q.level === level);
-
-/** Every exam question, for the community's exam-copy check. Server-only. */
-export const examQuestions = () => pool;
+/** Every exam question (retired too), for the community's exam-copy check. Server-only. */
+export async function examQuestions() {
+  return (await examSnapshot()).guarded();
+}
