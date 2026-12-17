@@ -1,5 +1,6 @@
 import "server-only";
 import { examQuestions } from "@/lib/exam-bank";
+import { onQuestionsChanged } from "@/lib/question-store";
 
 /**
  * Stops live exam questions and answers being pasted into the community. Compares 10-word
@@ -24,22 +25,26 @@ function runs(text: string) {
   return out;
 }
 
-let index: Set<string> | null = null;
+/** Rebuilt every few minutes, and at once when an admin changes a question on this instance. */
+const INDEX_TTL_MS = 5 * 60_000;
+let index: { at: number; runs: Set<string> } | null = null;
+onQuestionsChanged(() => (index = null));
 
-function examIndex() {
-  if (!index) {
-    index = new Set();
-    for (const q of examQuestions()) {
+async function examIndex() {
+  if (!index || Date.now() - index.at > INDEX_TTL_MS) {
+    const set = new Set<string>();
+    for (const q of await examQuestions()) {
       const parts = [q.scenario, q.prompt, q.takeaway, ...q.choices.flatMap((c) => [c.label, c.explanation])];
-      for (const part of parts) for (const r of runs(part)) index.add(r);
+      for (const part of parts) for (const r of runs(part)) set.add(r);
     }
+    index = { at: Date.now(), runs: set };
   }
-  return index;
+  return index.runs;
 }
 
 /** True when the text looks copied from a live exam question. */
-export function looksLikeExamContent(text: string) {
-  const idx = examIndex();
+export async function looksLikeExamContent(text: string) {
+  const idx = await examIndex();
   let hits = 0;
   for (const r of runs(text)) if (idx.has(r) && ++hits >= MATCHES) return true;
   return false;

@@ -3,7 +3,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { AttemptQuestion } from "@/db/schema";
-import { examPool, examQuestion } from "@/lib/exam-bank";
+import { examBank } from "@/lib/exam-bank";
 import { examRules, SUBMIT_GRACE_SECONDS } from "@/lib/exam-rules";
 import { XP } from "@/lib/gamification";
 import type { Question } from "@/content/question-bank/types";
@@ -47,8 +47,10 @@ export type PublicQuestion = {
   choices: string[];
 };
 
-function publicQuestion(aq: AttemptQuestion): PublicQuestion {
-  const q = examQuestion(aq.id);
+type Bank = Awaited<ReturnType<typeof examBank>>;
+
+function publicQuestion(aq: AttemptQuestion, bank: Bank): PublicQuestion {
+  const q = bank.question(aq.id);
   // Keep the slot when a question has been removed from the bank, so answer positions still line up.
   if (!q)
     return {
@@ -104,6 +106,7 @@ export async function examStatuses(userId: string, db: Db = getDb()): Promise<Ex
     .from(examAttempt)
     .where(eq(examAttempt.userId, userId))
     .orderBy(desc(examAttempt.startedAt));
+  const bank = await examBank();
   return Object.entries(examRules).map(([level, rules]) => {
     const mine = rows.filter((r) => r.level === level);
     const submitted = mine.filter((r) => r.submittedAt);
@@ -111,7 +114,7 @@ export async function examStatuses(userId: string, db: Db = getDb()): Promise<Ex
     const last = submitted[0];
     const cooldownUntil =
       last && !last.passed ? last.submittedAt!.getTime() + rules.cooldownMinutes * 60_000 : 0;
-    const poolSize = examPool(level).length;
+    const poolSize = bank.pool(level).length;
     return {
       level,
       available: poolSize >= rules.questions,
@@ -204,7 +207,7 @@ export async function startAttempt(userId: string, level: string): Promise<strin
     if (!status.available) throw new ExamError("This exam isn't open yet.", 409);
     if (status.nextAttemptAt) throw new ExamError("Take a short break and review before retrying.", 429);
 
-    const picked = draw(examPool(level), rules.questions);
+    const picked = draw((await examBank()).pool(level), rules.questions);
     const questions: AttemptQuestion[] = picked.map((q) => ({ id: q.id, order: shuffle(q.choices.map((_, i) => i)) }));
     const id = randomBytes(12).toString("base64url");
     const now = new Date();
@@ -232,11 +235,11 @@ async function loadAttempt(userId: string, id: string) {
 }
 
 /** hideReview: a retake of this level is open, so no answers may be shown. */
-function resultFor(a: AttemptRow, hideReview = false): AttemptResult | null {
+function resultFor(a: AttemptRow, bank: Bank, hideReview = false): AttemptResult | null {
   if (!a.submittedAt || a.score === null || !a.answers) return null;
   const topics = new Map<string, { correct: number; total: number }>();
   const review = a.questions.map((aq, i) => {
-    const q = examQuestion(aq.id);
+    const q = bank.question(aq.id);
     // A retired question was graded as correct, so show whatever was picked as right.
     const correct = q ? aq.order.findIndex((orig) => q.choices[orig].correct) : (a.answers![i] ?? null);
     const picked = a.answers![i] ?? null;
@@ -275,6 +278,7 @@ export async function viewAttempt(userId: string, id: string): Promise<AttemptVi
   const a = await loadAttempt(userId, id);
   // While a retake of this level is open, older attempts' answers stay hidden (no second-tab lookups).
   const retakeOpen = open.some((o) => o.level === a.level && o.id !== a.id);
+  const bank = await examBank();
   return {
     id: a.id,
     level: a.level,
@@ -282,8 +286,8 @@ export async function viewAttempt(userId: string, id: string): Promise<AttemptVi
     expiresAt: a.expiresAt.toISOString(),
     serverNow: new Date().toISOString(),
     passPct: a.passPct,
-    questions: a.questions.map(publicQuestion),
-    result: resultFor(a, retakeOpen),
+    questions: a.questions.map((aq) => publicQuestion(aq, bank)),
+    result: resultFor(a, bank, retakeOpen),
   };
 }
 
@@ -297,10 +301,11 @@ export async function submitAttempt(userId: string, id: string, answers: unknown
     return Number.isInteger(v) && v >= 0 && v < aq.order.length ? (v as number) : null;
   });
   const late = Date.now() > a.expiresAt.getTime() + SUBMIT_GRACE_SECONDS * 1000;
+  const bank = await examBank();
   const score = late
     ? 0
     : a.questions.reduce((sum, aq, i) => {
-        const q = examQuestion(aq.id);
+        const q = bank.question(aq.id);
         const pick = clean[i];
         // A question retired from the bank mid-attempt counts as correct, so it can't cost a pass.
         if (!q) return sum + 1;

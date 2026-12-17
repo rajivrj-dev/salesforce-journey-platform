@@ -4,7 +4,7 @@ import { BadgeMedallion } from "@/components/badge-medallion";
 import { FadeIn } from "@/components/fade-in";
 import { levelBadges, ranks } from "@/lib/gamification";
 import { examRules } from "@/lib/exam-rules";
-import { examPool } from "@/lib/exam-bank";
+import { examPoolSize } from "@/lib/exam-bank";
 import LoginForm from "./login/login-form";
 
 const locked = [
@@ -38,8 +38,9 @@ function Lock({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 /** What signed-out visitors see: just enough to make them curious, plus the sign-up form. */
-export function Landing() {
-  const examQuestions = Object.keys(examRules).reduce((n, l) => n + examPool(l).length, 0);
+export async function Landing() {
+  const sizes = await Promise.all(Object.keys(examRules).map(examPoolSize));
+  const examQuestions = sizes.reduce((n, s) => n + s, 0);
   const stats = [
     { n: modules.length, label: "modules" },
     { n: deepDives.length, label: "deep dives" },
