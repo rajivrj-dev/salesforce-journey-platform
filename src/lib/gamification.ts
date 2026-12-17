@@ -5,8 +5,9 @@
  */
 import * as registry from "@/content/registry";
 import { examLevels } from "@/lib/exam-rules";
+import { isDayKey } from "@/lib/day";
 
-export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario" | "lab" | "exam";
+export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario" | "lab" | "exam" | "daily";
 
 /** Activity ids look like "module:crm-basics" or "war-room:customers-charged-twice". */
 export type ActivityId = `${ActivityKind}:${string}`;
@@ -21,6 +22,8 @@ export const XP: Record<ActivityKind, number> = {
   lab: 100,
   /** Passing a level exam. Only the server can award this (see src/lib/exam-store.ts). */
   exam: 400,
+  /** Finishing a day's challenge ("daily:YYYY-MM-DD"). Only the server can award this (see src/lib/daily-store.ts). */
+  daily: 50,
 };
 
 export const kindLabel: Record<ActivityKind, string> = {
@@ -31,6 +34,7 @@ export const kindLabel: Record<ActivityKind, string> = {
   scenario: "Scenario set",
   lab: "Scenario lab",
   exam: "Level exam",
+  daily: "Daily challenge",
 };
 
 export type Rank = { name: string; minXp: number; /** Same as minXp. */ xp: number; level: string; blurb: string };
@@ -86,7 +90,7 @@ export function nextRankHint({ xp, next, examGate }: Pick<ReturnType<typeof rank
 }
 
 /** Kinds only the server may record (graded or submitted server-side), never claimed from the browser. */
-export const serverAwardedKinds: ActivityKind[] = ["exam", "lab"];
+export const serverAwardedKinds: ActivityKind[] = ["exam", "lab", "daily"];
 
 export const isServerAwarded = (id: string) => serverAwardedKinds.some((k) => id.startsWith(`${k}:`));
 
@@ -112,12 +116,15 @@ export function catalog(): Record<ActivityKind, Slugged[]> {
     scenario: registry.scenarioSets,
     lab: registry.labs,
     exam: examLevels().map((slug) => ({ slug, level: slug })),
+    // One per UTC day; recognised by isKnownActivity, not listed.
+    daily: [],
   };
 }
 
 /** True when the id names real content (so XP can't be farmed with made-up ids). */
 export function isKnownActivity(id: string) {
   const p = parseActivity(id);
+  if (p?.kind === "daily") return isDayKey(p.slug);
   return Boolean(p && catalog()[p.kind].some((a) => a.slug === p.slug));
 }
 
@@ -266,6 +273,22 @@ achievementBadges.push(
     icon: "💯",
     tone: "gold",
     progress: (d) => allOf(d, examLevels().map((l) => `exam:${l}`)),
+  },
+  {
+    id: "daily-habit",
+    name: "Daily Habit",
+    description: "Finish 7 daily challenges.",
+    icon: "📅",
+    tone: "blue",
+    progress: (d) => Math.min(1, count(d, "daily") / 7),
+  },
+  {
+    id: "iron-routine",
+    name: "Iron Routine",
+    description: "Finish 30 daily challenges.",
+    icon: "🛡️",
+    tone: "gold",
+    progress: (d) => Math.min(1, count(d, "daily") / 30),
   },
 );
 

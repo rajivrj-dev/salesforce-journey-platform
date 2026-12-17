@@ -13,7 +13,7 @@ import {
 } from "@/lib/gamification";
 import { streakFrom, type Streak } from "@/lib/streak";
 
-const NO_STREAK: Streak = { current: 0, best: 0, activeToday: false, week: Array(7).fill(false) };
+const NO_STREAK: Streak = { current: 0, best: 0, activeToday: false, week: Array(7).fill(false), frozenWeek: Array(7).fill(false) };
 
 const GUEST_KEY = "sfj-progress-v1";
 
@@ -21,8 +21,11 @@ type AuthConfig = { enabled: boolean; providers: ("google" | "github")[] };
 
 type Standing = { position: number | null; learners: number };
 
-/** `times`: when each completion happened (ISO), for the daily streak. */
-type Snapshot = { done: string[]; times?: Record<string, string> } & Standing;
+/**
+ * `times`: when each completion happened (ISO), for the daily streak.
+ * `frozen`: days a streak freeze covered; `freezes`: freezes held now.
+ */
+type Snapshot = { done: string[]; times?: Record<string, string>; frozen?: string[]; freezes?: number } & Standing;
 
 type Times = Record<string, string>;
 
@@ -78,7 +81,8 @@ const writeGuest = (ids: string[]) => localStorage.setItem(GUEST_KEY, JSON.strin
 async function api(method: "GET" | "POST" | "DELETE", body?: unknown) {
   const res = await fetch("/api/progress", {
     method,
-    headers: body ? { "content-type": "application/json" } : undefined,
+    // The browser's time zone (never a timestamp), so streak days and reminder times are the learner's own.
+    headers: { "x-time-zone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error(`progress ${res.status}`);
@@ -91,6 +95,7 @@ function useProgressState() {
   const [done, setDone] = useState<string[]>([]);
   const [times, setTimes] = useState<Times>({});
   const [standing, setStanding] = useState<Standing | null>(null);
+  const [ice, setIce] = useState<{ frozen: string[]; freezes: number | null }>({ frozen: [], freezes: null });
   const [loaded, setLoaded] = useState(false);
   const userId = session?.user.id ?? null;
 
@@ -99,6 +104,7 @@ function useProgressState() {
     // Times from this browser win: they are the real ones for merged guest progress.
     setTimes({ ...snap.times, ...readLocalTimes() });
     setStanding({ position: snap.position, learners: snap.learners });
+    setIce({ frozen: snap.frozen ?? [], freezes: snap.freezes ?? null });
   }, []);
 
   useEffect(() => {
@@ -118,6 +124,7 @@ function useProgressState() {
           setDone(readGuest());
           setTimes(readLocalTimes());
           setStanding(null);
+          setIce({ frozen: [], freezes: null });
           setLoaded(true);
         }
         return;
@@ -219,7 +226,9 @@ function useProgressState() {
       xp,
       ...rankFor(xp, set),
       // Only once loaded: reading the clock during prerender isn't allowed (and would be wrong).
-      streak: loaded ? streakFrom(done.map((id) => times[id]).filter(Boolean)) : NO_STREAK,
+      streak: loaded ? streakFrom(done.map((id) => times[id]).filter(Boolean), new Date(), ice.frozen) : NO_STREAK,
+      /** Streak freezes held (signed-in learners only; null for guests). */
+      freezes: ice.freezes,
       isDone: (id: string) => set.has(id),
       count: (kind: ActivityKind) => done.filter((d) => d.startsWith(`${kind}:`)).length,
       badges: badges as (Badge & { value: number | null })[],
@@ -230,7 +239,7 @@ function useProgressState() {
       markUndone,
       refresh,
     };
-  }, [done, times, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
+  }, [done, times, ice, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
 }
 
 export type Progress = ReturnType<typeof useProgressState>;

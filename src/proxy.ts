@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
 /** Pages anyone can open. Everything else needs a signed-in learner. */
-const PUBLIC = new Set(["/", "/login"]);
+const PUBLIC = new Set(["/", "/login", "/reminders"]);
 
 /**
  * Sends signed-out visitors to the landing page, remembering where they were going.

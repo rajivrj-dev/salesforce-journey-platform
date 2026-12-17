@@ -1,6 +1,8 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { awardLeagueXpSafely } from "@/lib/league-store";
+import { SELF_REPORTED_SHARE } from "@/lib/engagement-rules";
 import { earnedBadges, isKnownActivity, isServerAwarded, parseActivity, XP, rankFor, type BadgeTone } from "@/lib/gamification";
 
 const { completion, user } = schema;
@@ -18,6 +20,8 @@ export async function listCompletions(userId: string) {
     .where(eq(completion.userId, userId));
   const known = rows.filter((r) => isKnownActivity(r.id));
   return {
+    /** Every completion time, for the server-side streak and freezes. */
+    dates: rows.map((r) => r.at),
     done: known.map((r) => r.id),
     /** When each completion happened (ISO), for the daily streak. */
     times: Object.fromEntries(known.map((r) => [r.id, r.at.toISOString()])),
@@ -28,7 +32,7 @@ export async function addCompletions(userId: string, ids: string[]) {
   // Exam passes and lab submissions are only recorded by the server, never claimed from the browser.
   const valid = [...new Set(ids)].filter((id) => isKnownActivity(id) && !isServerAwarded(id)).slice(0, 500);
   if (!valid.length) return;
-  await getDb()
+  const added = await getDb()
     .insert(completion)
     .values(
       valid.map((id) => {
@@ -36,7 +40,11 @@ export async function addCompletions(userId: string, ids: string[]) {
         return { userId, activityId: id, kind, xp: XP[kind] };
       }),
     )
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: completion.activityId, kind: completion.kind });
+  // League XP for lessons marked done in the browser: once per lesson ever, under a daily cap.
+  for (const a of added)
+    await awardLeagueXpSafely(userId, a.id, Math.round((XP[a.kind as keyof typeof XP] ?? 0) * SELF_REPORTED_SHARE), { selfReported: true });
 }
 
 export async function removeCompletion(userId: string, id: string) {

@@ -57,6 +57,13 @@
       "when": 1797477743784,
       "tag": "0007_talent_and_gigs",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797525875708,
+      "tag": "0008_daily_leagues",
+      "breakpoints": true
     }
   ]
 }
