@@ -1,0 +1,937 @@
+{
+ "seededAt": "2026-12-16",
+ "entries": [
+  {
+   "kind": "incident",
+   "slug": "salesforce-na14-outage-2016",
+   "title": "The NA14 outage and five lost hours",
+   "summary": "A database integrity failure forced a restore from backup and erased five hours of customer data.",
+   "meta": {
+    "org": "Salesforce",
+    "when": "2016",
+    "kind": "Real public event",
+    "category": "Platform outage"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Reconstructed from public reporting. Salesforce's internal root cause analysis was shared with customers, not published in full; details below are limited to what the press reported.</Callout>\n\n## What happened\n\nOn 10 May 2016, Salesforce's **NA14** instance, one of the shared \"pods\" that host thousands of customer orgs, went down after a failure at its Washington DC area data centre. Service was moved to a secondary site, which then had its own problem. NA14 stayed unavailable or degraded for close to a full day.\n\n## Root cause (as reported)\n\nSalesforce described a **database file integrity issue**. To get a consistent database back, it restored NA14 from an earlier copy. The consequence: data written between **9:53 and 14:53 UTC on 10 May** (about five hours) could not be recovered from Salesforce's side.\n\n## Impact\n\n- Customers on NA14 could not log in or work for most of a business day.\n- Some lost several hours of records entered that morning.\n- Weekly data exports and sandbox copies were paused; search indexing lagged afterwards.\n- Marc Benioff apologised publicly, and the incident became a reference point for \"can we trust the cloud?\" debates.\n\n## How you would have debugged it as a customer\n\n<DebugFlow steps={[\"Users can't log in: check trust.salesforce.com for your instance, not just 'Salesforce'\", \"Know which instance your org is on (Setup > Company Information)\", \"Status says incident: stop internal troubleshooting, start business continuity\", \"After recovery: compare your integration logs and backups with what Salesforce restored\", \"Re-enter or replay data from the lost window\"]} />\n\n## Lessons for Salesforce teams\n\n- **Know your instance.** \"Salesforce is down\" is rarely true; \"NA14 is down\" is. Your runbook should start with your instance on the Trust site.\n- **The shared-responsibility model includes your data.** Salesforce protects the platform, but you need your own backup and a way to replay recent changes (integration logs, middleware queues, exports).\n- **Integrations are your replay tool.** If the ERP or e-commerce site keeps an idempotent log of what it sent, a lost window can be re-sent safely. That only works if your inbound endpoints are idempotent (upsert on External Id).\n\n<ChoiceQuiz\n  question=\"Your org lost three hours of orders in a platform restore. Which design makes recovery fastest?\"\n  choices={[\n    { label: \"A weekly data export emailed to the admin\", verdict: \"possible\", explanation: \"Better than nothing, but a weekly export is up to seven days old. It can't cover a three-hour gap.\" },\n    { label: \"Middleware that keeps every message, plus upsert-by-External-Id endpoints\", verdict: \"best\", explanation: \"Right. Replay the window from middleware; idempotent upserts mean records that did survive are simply updated, not duplicated.\" },\n    { label: \"Asking users to re-enter what they remember\", verdict: \"wrong\", explanation: \"Slow and incomplete, and nobody remembers three hours of orders exactly.\" }\n  ]}\n/>\n\n## Sources\n\n- [The Register: Salesforce crash caused data loss (13 May 2016)](https://www.theregister.com/2016/05/13/salesforcecom_crash_caused_data_loss/)\n- [eWeek: Salesforce outage results in 5 hours of data loss](https://www.eweek.com/enterprise-apps/salesforce-outage-results-in-5-hours-of-data-loss/)\n",
+   "sort": 0
+  },
+  {
+   "kind": "incident",
+   "slug": "salesforce-permissions-incident-2019",
+   "title": "The script that gave everyone access",
+   "summary": "A database script granted broad data access in Pardot-linked orgs, and Salesforce cut off 100+ instances to contain it.",
+   "meta": {
+    "org": "Salesforce",
+    "when": "2019",
+    "kind": "Real public event",
+    "category": "Security"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Based on Salesforce's public statements as reported at the time.</Callout>\n\n## What happened\n\nOn **17 May 2019**, Salesforce deployed a database script that, for orgs that used or had used **Pardot**, gave every user broad \"modify all\" style access to the org's data. Any user could suddenly see and edit records their sharing model was supposed to hide.\n\nTo stop the exposure, Salesforce **cut access to every instance hosting affected customers**, more than 100 instances. That locked out unaffected customers on those instances too.\n\n## Root cause\n\nA database script with a scope that was far wider than intended. In Salesforce's words: *\"The deployment of a database script resulted in granting users broader data access than intended.\"*\n\n## Impact\n\n- Hours of total outage on the affected instances on a Friday.\n- Salesforce restored access first for System Administrators, then for unaffected orgs.\n- For affected orgs, **admins had to repair profiles and permission sets themselves** where automatic restoration didn't fully work. Some were still fixing permissions days later.\n\n## How you would have debugged it as a customer\n\n<DebugFlow steps={[\"Users report seeing records they shouldn't\", \"Check Setup Audit Trail: no change made by your admins\", \"Check Trust status and Salesforce communications\", \"When access returns: compare profiles and permission sets with a source-controlled baseline\", \"Restore from metadata in Git, not from memory\"]} />\n\n## Lessons for Salesforce teams\n\n- **Keep your security model in source control.** Orgs that had profiles and permission sets in Git could compare and redeploy. Orgs that configured them only by clicking had to rebuild from memory.\n- **Least privilege by design.** Prefer permission sets and groups; a clean, documented model is far easier to verify after an incident.\n- **Containment beats convenience.** Salesforce chose a broad outage over continued exposure. In your own incidents, stopping a data leak is worth a temporary outage.\n- **Scripts against production data need the same rigour as code:** a dry run, a narrow scope and a tested rollback.\n\n<ChoiceQuiz\n  question=\"After an incident like this, how do you prove your users' access is back to normal?\"\n  choices={[\n    { label: \"Ask each team lead whether their users can still do their jobs\", verdict: \"wrong\", explanation: \"That checks for too little access, not too much. Over-permissioned users never complain.\" },\n    { label: \"Compare the org's profiles and permission sets against the version in source control\", verdict: \"best\", explanation: \"Right. A diff against a known-good baseline shows every unexpected permission, and you can redeploy the baseline.\" },\n    { label: \"Run the 'User Access and Permissions Assistant' for a few sample users\", verdict: \"possible\", explanation: \"Helpful for spot checks, but samples can miss affected profiles. A full baseline comparison is stronger.\" }\n  ]}\n/>\n\n## Sources\n\n- [SecurityWeek: Faulty database script exposed Salesforce data to wrong users](https://www.securityweek.com/faulty-database-script-exposed-salesforce-data-wrong-users)\n- [The Register: Salesforce database outage (17 May 2019)](https://www.theregister.com/2019/05/17/salesforce_database_outage/)\n- [Computer Weekly: Salesforce completes Pardot fix after 12 days of disruption](https://www.computerweekly.com/news/252464214/Salesforce-completes-Pardot-fix-after-12-days-disruption)\n",
+   "sort": 1
+  },
+  {
+   "kind": "incident",
+   "slug": "salesforce-dns-outage-2021",
+   "title": "The emergency DNS change",
+   "summary": "A DNS change pushed globally through an emergency process locked customers out for about five hours.",
+   "meta": {
+    "org": "Salesforce",
+    "when": "2021",
+    "kind": "Real public event",
+    "category": "Deployment"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Based on Salesforce's root cause statements as reported by the press.</Callout>\n\n## What happened\n\nAround **21:00 UTC on 11 May 2021**, Salesforce customers worldwide could not reliably log in for roughly **five hours**. Salesforce's own status site went down too, so customers learned what was happening from social media.\n\n## Root cause (as reported)\n\n- An engineer was making a **DNS configuration change** while connecting a new Hyperforce environment.\n- The change was meant to roll out gradually, but it was pushed **globally** using an **Emergency Break-Fix (EBF)** process, which skipped the normal approvals.\n- The script had a latent bug: under load, a timeout stopped other tasks, so DNS servers didn't come back cleanly after restarting.\n- Recovery was slowed by a **circular dependency**: the \"break glass\" tools engineers needed to fix production themselves depended on DNS.\n- The status site went down because it wasn't set to auto-scale.\n\n## Impact\n\nLogin failures across Salesforce services for about five hours, and no reliable status page during the incident.\n\n## The debug path Salesforce faced\n\n<DebugFlow steps={[\"Global login failures right after a change window\", \"Suspect the most recent change: DNS\", \"Try to roll back: break-glass tools also need DNS\", \"Find another way in, restore DNS servers\", \"Fix status page scaling; remove tool dependency on DNS\"]} />\n\n## Lessons for Salesforce teams\n\n- **Emergency processes are the most dangerous ones.** An \"emergency\" deployment path that skips reviews will eventually be used for non-emergencies. In your org, track who can deploy outside the pipeline, and review every emergency deployment afterwards.\n- **Roll out gradually.** Deploy to one sandbox, then a pilot group (or one region of users), then everyone. Feature flags in custom metadata let you switch new logic on in stages.\n- **Your recovery tools must not depend on the thing that failed.** If your incident runbook lives in Salesforce, keep a copy elsewhere. If integration monitoring runs on Salesforce, alert from outside too.\n- Salesforce said it was \"not blaming one employee\"; it also reported taking action against the engineer, which drew criticism. **Blameless postmortems** focus on why the system allowed one person's change to go global.\n\n<ChoiceQuiz\n  question=\"GlobalMart's urgent hotfix process lets one developer deploy straight to production. What's the best guard-rail?\"\n  choices={[\n    { label: \"Remove the hotfix process entirely\", verdict: \"wrong\", explanation: \"Real emergencies happen. Without a fast path, people find riskier workarounds.\" },\n    { label: \"Keep the fast path, but require a second person, a validated deployment and a review afterwards\", verdict: \"best\", explanation: \"Right. Speed and safety together: two people, automated validation, and a mandatory retrospective so it doesn't become routine.\" },\n    { label: \"Only allow hotfixes outside business hours\", verdict: \"possible\", explanation: \"It reduces the blast radius in some cases, but bad changes still break things at night, with fewer people around to notice.\" }\n  ]}\n/>\n\n## Sources\n\n- [The Register: Salesforce root cause analysis (19 May 2021)](https://www.theregister.com/2021/05/19/salesforce_root_cause)\n- [iTnews: Failed DNS server restarts caused Salesforce outage](https://www.itnews.com.au/news/failed-dns-server-restarts-caused-salesforce-outage-564893)\n",
+   "sort": 2
+  },
+  {
+   "kind": "incident",
+   "slug": "experience-cloud-guest-user-leaks-2023",
+   "title": "Public sites leaking private data",
+   "summary": "Misconfigured guest user access exposed Social Security and bank numbers on public Experience Cloud sites.",
+   "meta": {
+    "org": "Many Salesforce customers",
+    "when": "2023",
+    "kind": "Real public event",
+    "category": "Security"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Reported by KrebsOnSecurity in April 2023. Salesforce stated this was customer misconfiguration, not a platform vulnerability.</Callout>\n\n## What happened\n\nIn April 2023, a security researcher showed that many public **Salesforce Community (Experience Cloud) sites** were returning private records to anyone on the internet, without logging in. Examples reported included:\n\n- A US state's pandemic unemployment site exposing names, Social Security numbers, addresses and bank account numbers.\n- A bank's site (from an acquired bank) exposing commercial loan documents.\n- A city health agency's licensing site exposing personal details of licence holders.\n\nThe researcher said scans found **hundreds** of organisations with similar problems.\n\n## Root cause\n\nAdmins had granted the site's **guest user** (the identity every anonymous visitor shares) access to internal objects and records, often while building sites quickly. Anything the guest user can read, anyone can read, including through the site's built-in API endpoints, not just through the pages you designed.\n\n## Impact\n\nSensitive personal and financial data publicly readable, for months in some cases. Government bodies were reported as the slowest to respond to notifications.\n\n## How to find this in your own org\n\n<DebugFlow steps={[\"List every Experience Cloud site and its guest user profile\", \"Check guest object permissions: anything beyond what the public pages need?\", \"Check guest sharing rules and 'Secure guest user record access' settings\", \"Check Apex classes the guest profile can run, especially 'without sharing' ones\", \"Test as an anonymous visitor, including direct Aura/API calls\"]} />\n\n## Lessons for Salesforce teams\n\n- **The guest user is the internet.** Treat its access as public publishing.\n- **Pages are not the security boundary.** Hiding a component does nothing if the guest user can query the object through an endpoint.\n- **Review guest-callable Apex** as you would a public API: `with sharing`, user mode, and no records without proof of identity.\n- Salesforce provides a **Guest User Access Report** and keeps tightening guest defaults through release updates. Run the report on every site, and test release updates in a sandbox.\n\n<ChoiceQuiz\n  question=\"GlobalMart's help site needs to show order status to customers who aren't logged in. What's the safest design?\"\n  choices={[\n    { label: \"Give the guest user Read on Order and filter the list by email address\", verdict: \"wrong\", explanation: \"Anyone who types or guesses an email sees that customer's orders, and the object is readable through APIs too.\" },\n    { label: \"Send a signed, expiring link by email that a server-side check validates before showing one order\", verdict: \"best\", explanation: \"Right. The guest user gets no object access; Apex verifies the token and returns just the fields needed for that one order.\" },\n    { label: \"Require customers to log in to see any order status\", verdict: \"possible\", explanation: \"The most secure option, but it adds friction for a simple status check. Fine if the business accepts it.\" }\n  ]}\n/>\n\n## Sources\n\n- [KrebsOnSecurity: Many public Salesforce sites are leaking private data (27 Apr 2023)](https://krebsonsecurity.com/2023/04/many-public-salesforce-sites-are-leaking-private-data/)\n- [Salesforce: Essential actions to secure Experience Cloud guest user access](https://www.salesforce.com/blog/protecting-your-data-essential-actions-to-secure-experience-cloud-guest-user-access/)\n",
+   "sort": 3
+  },
+  {
+   "kind": "incident",
+   "slug": "unc6040-vishing-data-loader-2025",
+   "title": "The phone call that installed Data Loader",
+   "summary": "Attackers posing as IT support talked employees into authorising a malicious connected app, then exported data.",
+   "meta": {
+    "org": "Many Salesforce customers",
+    "when": "2025",
+    "kind": "Real public event",
+    "category": "Security"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Based on Google Threat Intelligence Group's report (June 2025, updated August 2025). Google stated attackers manipulated users; no Salesforce vulnerability was exploited.</Callout>\n\n## What happened\n\nFrom late 2024 into 2025, a group Google tracks as **UNC6040** phoned employees of many companies pretending to be IT support. During the call, they talked the employee through Salesforce's **connected app setup page** and had them enter a \"connection code\". That authorised an attacker-controlled, often modified, version of **Data Loader** to access the org as that employee.\n\nThe attackers then bulk-exported data immediately, and sometimes used harvested credentials to move on to other cloud services. Extortion demands, claiming links to the \"ShinyHunters\" brand, sometimes came months later. Google's own corporate Salesforce instance was one of the victims (mostly basic business contact data).\n\n## Root cause\n\n- **Social engineering**, not a software bug.\n- Users were able to authorise new connected apps, and the users targeted had **API access and broad read access**.\n- Large exports didn't trigger alerts.\n\n## Impact\n\nData theft and extortion across many organisations, with attackers using VPN and Tor addresses that made attribution harder.\n\n## How to detect it\n\n<DebugFlow steps={[\"Connected Apps OAuth Usage: any app you don't recognise?\", \"Which users authorised it, and when?\", \"Event Monitoring: API and bulk query volume by user and IP\", \"Login History: Tor or VPN IP ranges, unusual locations\", \"Revoke tokens, block the app, reset credentials, then review what was queried\"]} />\n\n## Lessons for Salesforce teams\n\n- **Control who can authorise connected apps.** Use admin-approved apps only, and restrict \"Customize Application\" and \"Manage Connected Apps\".\n- **API Enabled is a powerful permission.** Most users never need it. Grant it through a permission set, only where required.\n- **IP restrictions and MFA everywhere,** with training on phone-based social engineering.\n- **Alert on bulk exports** with Event Monitoring or Transaction Security policies.\n\n<ChoiceQuiz\n  question=\"Which single control would most directly have stopped this attack in GlobalMart's org?\"\n  choices={[\n    { label: \"A stronger password policy with 90-day expiry\", verdict: \"wrong\", explanation: \"The user willingly authorised the app; password strength doesn't matter.\" },\n    { label: \"Only allowing admin-approved connected apps, with API Enabled removed from normal users\", verdict: \"best\", explanation: \"Right. If users can't authorise unknown apps and don't have API access, the 'connection code' trick fails.\" },\n    { label: \"Turning on field history tracking for Contact\", verdict: \"wrong\", explanation: \"History tracks edits. The attackers only read data.\" }\n  ]}\n/>\n\n## Sources\n\n- [Google Cloud: The cost of a call, from voice phishing to data extortion](https://cloud.google.com/blog/topics/threat-intelligence/voice-phishing-data-extortion)\n- [Google Cloud: Proactive hardening recommendations against UNC6040](https://cloud.google.com/blog/topics/threat-intelligence/unc6040-proactive-hardening-recommendations)\n",
+   "sort": 4
+  },
+  {
+   "kind": "incident",
+   "slug": "salesloft-drift-oauth-token-theft-2025",
+   "title": "Stolen OAuth tokens from a trusted app",
+   "summary": "Tokens stolen from a third-party chat app were used to export data from hundreds of Salesforce orgs and hunt for secrets.",
+   "meta": {
+    "org": "Salesloft Drift customers",
+    "when": "2025",
+    "kind": "Real public event",
+    "category": "Security"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Based on Google Threat Intelligence Group's advisory (26 August 2025) and press reports. The issue came from a third-party app's tokens, not the core Salesforce platform.</Callout>\n\n## What happened\n\nBetween about **8 and 18 August 2025**, a group Google tracks as **UNC6395** used **OAuth tokens stolen from the Salesloft Drift app** (a chat and sales tool connected to many companies' Salesforce orgs) to log in to those orgs and export data at scale.\n\nOn **20 August**, Salesloft and Salesforce revoked all Drift access and refresh tokens and removed the app from AppExchange.\n\n## What the attackers did\n\n1. Ran `SELECT COUNT()` queries on Account, Opportunity, User and Case to size each org.\n2. Exported large volumes of records, including Cases.\n3. **Searched the stolen data for secrets**: AWS access keys, passwords, and Snowflake tokens that people had pasted into Case comments and descriptions.\n4. Deleted their query jobs to cover tracks, but the logs remained.\n\n## Root cause\n\n- A trusted third-party vendor was breached, and its stored OAuth tokens were stolen.\n- Each token carried whatever access the connected app's integration user had, often broad.\n- Many orgs stored **credentials inside records**, which turned a CRM data leak into a cloud breach.\n\n## How to investigate in your org\n\n<DebugFlow steps={[\"List connected apps and their integration users\", \"Event Monitoring: UniqueQuery and API events for that user\", \"Look for unusual user agents and Tor IPs\", \"Search your records for 'AKIA', 'password', 'secret', tokens\", \"Revoke tokens, rotate every secret found, limit app scopes\"]} />\n\n## Lessons for Salesforce teams\n\n- **Every connected app is part of your attack surface.** Inventory them, give each its own least-privilege integration user, avoid the `full` scope and add IP restrictions.\n- **Never store secrets in records.** Support agents paste credentials into Cases; scan for them and educate.\n- **Event Monitoring pays for itself** the day you need to know exactly what was queried.\n\n<ChoiceQuiz\n  question=\"A vendor whose app connects to GlobalMart's org announces a token breach. What do you do first?\"\n  choices={[\n    { label: \"Wait for the vendor's full investigation report\", verdict: \"wrong\", explanation: \"Their report may take weeks. Attackers act within hours.\" },\n    { label: \"Revoke the app's tokens and block it, then review its user's API activity\", verdict: \"best\", explanation: \"Right. Contain first, then investigate what the integration user queried, then rotate anything sensitive it could reach.\" },\n    { label: \"Reset the passwords of all Salesforce users\", verdict: \"wrong\", explanation: \"The attacker uses the app's OAuth token, not user passwords.\" }\n  ]}\n/>\n\n## Sources\n\n- [Google Cloud: Widespread data theft targets Salesforce instances via Salesloft Drift](https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift)\n- [BleepingComputer: Salesloft breached to steal OAuth tokens for Salesforce data theft attacks](https://www.bleepingcomputer.com/news/security/salesloft-breached-to-steal-oauth-tokens-for-salesforce-data-theft-attacks)\n",
+   "sort": 5
+  },
+  {
+   "kind": "incident",
+   "slug": "gainsight-connected-app-tokens-2025",
+   "title": "When Salesforce revoked a vendor's tokens",
+   "summary": "Unusual activity through a vendor's connected apps led Salesforce to revoke every token and pull the apps.",
+   "meta": {
+    "org": "Gainsight customers",
+    "when": "2025",
+    "kind": "Real public event",
+    "category": "Security"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Based on Salesforce's advisory of 19 November 2025 as reported by the press. Salesforce said there was no indication of a Salesforce platform vulnerability.</Callout>\n\n## What happened\n\nOn **19 November 2025**, Salesforce announced it had detected unusual activity involving **Gainsight-published applications** connected to customers' Salesforce orgs. The activity may have allowed unauthorised access to some customers' data through those apps' connections.\n\nSalesforce **revoked all active access and refresh tokens** for Gainsight-published apps and temporarily removed them from AppExchange. Google's threat intelligence team said it was aware of **more than 200 potentially affected Salesforce instances** and linked the activity to the same group behind the Salesloft Drift campaign three months earlier.\n\n## Root cause\n\nAgain, compromised **third-party OAuth tokens**: a trusted integration's access was reused by attackers. The pattern was now clear: attackers had found it easier to steal one vendor's tokens than to break into hundreds of orgs one by one.\n\n## Impact\n\nBusiness disruption for Gainsight customers (their integration stopped when tokens were revoked) and potential data exposure for affected orgs.\n\n## The debug path for a customer\n\n<DebugFlow steps={[\"Gainsight sync suddenly fails with auth errors\", \"Check Salesforce and vendor security advisories before 'fixing' the auth\", \"Review the app's integration user activity in Event Monitoring\", \"Re-authorise only after the vendor confirms remediation\", \"Reduce the app's scopes and permissions when you reconnect\"]} />\n\n## Lessons for Salesforce teams\n\n- **An integration failing with auth errors might be a security response, not a bug.** Check advisories before you re-authenticate.\n- **Plan for vendor revocation.** If a critical vendor's tokens are revoked, what business process stops? Have a manual fallback.\n- **Use reconnection as a chance to cut access.** Most apps run with far more access than they use.\n\n<ChoiceQuiz\n  question=\"The customer success team's Gainsight sync stops on a Wednesday with 'invalid token'. What's the best first step?\"\n  choices={[\n    { label: \"Re-authorise the app immediately so the team can work\", verdict: \"wrong\", explanation: \"If tokens were revoked for security reasons, re-authorising may reopen the door.\" },\n    { label: \"Check Salesforce and vendor security advisories, then decide\", verdict: \"best\", explanation: \"Right. Revocation by Salesforce is a signal. Confirm the situation before restoring access.\" },\n    { label: \"Raise a support case with Salesforce and wait\", verdict: \"possible\", explanation: \"Reasonable alongside checking advisories, but advisories usually answer the question faster.\" }\n  ]}\n/>\n\n## Sources\n\n- [The Register: Salesforce-linked data breach claims 200+ victims (20 Nov 2025)](https://www.theregister.com/2025/11/20/salesforce_gainsight_breach)\n- [BleepingComputer: Salesforce investigates customer data theft via Gainsight breach](https://www.bleepingcomputer.com/news/security/salesforce-investigates-customer-data-theft-via-gainsight-breach/)\n",
+   "sort": 6
+  },
+  {
+   "kind": "incident",
+   "slug": "heroku-outage-2025",
+   "title": "The update that cut off the network",
+   "summary": "An unplanned automatic OS update broke outbound networking, and the status tools went down with it.",
+   "meta": {
+    "org": "Heroku",
+    "when": "2025",
+    "kind": "Real public event",
+    "category": "Platform outage"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event\">Based on Heroku's own published incident summary. Heroku is a Salesforce company.</Callout>\n\n## What happened\n\nStarting at **06:00 UTC on 10 June 2025**, Heroku customers saw failed logins and broken apps. Most dynos in Private Spaces lost the ability to make **outbound** network requests. Many customers had up to **24 hours** of disruption; the incident was declared resolved at 05:50 UTC on 11 June. Heroku Connect, which syncs Heroku Postgres with Salesforce orgs, built up sync backlogs.\n\n## Root cause\n\n- An **automated operating system update** ran on production hosts when it should have been disabled.\n- The update restarted the host's networking service.\n- A **legacy script** applied network routes only on first boot, so after the restart the routes were missing, cutting outbound connectivity for every dyno on the host.\n\n## Why it took so long\n\nHeroku's **internal tools and status page ran on the same affected infrastructure**, so the team struggled both to diagnose and to communicate. The unexpected network restart was found about seven hours in, and the trigger shortly after.\n\n## The debug path\n\n<DebugFlow steps={[\"Apps fail, dashboard flaky\", \"Status page and internal tools also degraded\", \"Find: outbound networking broken on many hosts\", \"Find: network service restarted unexpectedly\", \"Trace to unplanned automated OS update and boot-only routes\"]} />\n\n## Lessons for Salesforce teams\n\n- **Automated changes are still changes.** Background updates, scheduled jobs and auto-activated release updates need the same control as deployments.\n- **Don't host your monitoring on the thing it monitors.** If your integration alerting runs inside Salesforce or Heroku, add an outside check.\n- **Know your dependencies.** If Heroku Connect or a Heroku-hosted middleware feeds your org, its outage looks like \"Salesforce data stopped updating\". Your runbook should list every upstream service.\n- **Code that only works on first boot** (or first run) is a hidden time bomb. In Salesforce terms: post-install scripts or one-time setup that nobody can re-run after a sandbox refresh.\n\n<ChoiceQuiz\n  question=\"GlobalMart's order sync runs through middleware hosted on Heroku. Orders stop arriving in Salesforce. Where do you look first?\"\n  choices={[\n    { label: \"Salesforce debug logs for the integration user\", verdict: \"possible\", explanation: \"Useful if requests reach Salesforce. If nothing arrives, the logs will be empty.\" },\n    { label: \"The status of every upstream service in the path, starting with the middleware host\", verdict: \"best\", explanation: \"Right. Walk the path from the source: if the host can't make outbound calls, nothing reaches Salesforce.\" },\n    { label: \"Recreate the Named Credential\", verdict: \"wrong\", explanation: \"Nothing suggests an auth problem. Changing working config during an incident adds risk.\" }\n  ]}\n/>\n\n## Sources\n\n- [Heroku: Summary of June 10 outage](https://www.heroku.com/blog/summary-of-june-10-outage/)\n- [Heroku: Corrective action update](https://www.heroku.com/blog/corrective-action-update-june-10-outage/)\n",
+   "sort": 7
+  },
+  {
+   "kind": "incident",
+   "slug": "cloudflare-outage-2025",
+   "title": "The config file that doubled in size",
+   "summary": "A permissions change doubled a generated file past a hard limit, and code crashed instead of coping.",
+   "meta": {
+    "org": "Cloudflare",
+    "when": "2025",
+    "kind": "Real public event",
+    "category": "Cloud and internet"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event (outside Salesforce)\">Based on Cloudflare's own postmortem. Included because the failure pattern applies directly to Salesforce configuration and integrations.</Callout>\n\n## What happened\n\nOn **18 November 2025**, from about 11:20 UTC, a large share of the internet behind Cloudflare returned HTTP 5xx errors. Core traffic recovered at 14:30 UTC when a known-good file was deployed; everything was restored by 17:06 UTC. Cloudflare stated it was not a cyberattack.\n\n## Root cause\n\n1. A **database permissions change** made a query return duplicate rows.\n2. That query builds the **Bot Management \"feature file\"**, which doubled in size.\n3. The file was pushed to every server. The proxy code had a **hard limit of 200 features** (normally about 60 are used); the oversized file exceeded it.\n4. The code **panicked on the unexpected input** instead of handling it, so requests failed.\n\n## Why it was confusing\n\nThe file was regenerated every five minutes, and only some database nodes produced bad files, so the network **flapped between working and failing**. Cloudflare's status page (hosted elsewhere) coincidentally went down too, which made the team suspect an attack.\n\n## The debug path\n\n<DebugFlow steps={[\"Global 5xx errors, intermittent\", \"Suspect DDoS because of the flapping and status page\", \"Correlate with feature file generation every 5 minutes\", \"Find doubled file size from duplicate query results\", \"Stop generation, deploy last good file\"]} />\n\n## Lessons for Salesforce teams\n\n- **Treat internal config like user input.** Custom metadata, custom settings and files your own jobs produce can still be wrong. Validate them before use.\n- **Hard limits need graceful handling.** In Apex, check sizes before you hit governor limits, and fail soft (skip and log) instead of failing the whole transaction.\n- **Flapping symptoms point to something periodic**: a scheduled job, a cache refresh, a 5-minute poll.\n- **Kill switches.** A custom metadata flag that turns a feature off instantly is one of the cheapest incident tools you can build.\n\n<ChoiceQuiz\n  question=\"A GlobalMart scheduled job rebuilds a pricing cache every 15 minutes. Checkout fails for 15 minutes, works for 15, then fails again. What's your first hypothesis?\"\n  choices={[\n    { label: \"The payment gateway has intermittent capacity problems\", verdict: \"possible\", explanation: \"Possible, but the exact 15-minute rhythm matches your own job, so check that first.\" },\n    { label: \"Some cache rebuilds produce bad data, and checkout fails until the next good rebuild\", verdict: \"best\", explanation: \"Right. Periodic flapping that matches a schedule points at the scheduled thing. Compare good and bad cache contents.\" },\n    { label: \"Users are clicking too fast and hitting a rate limit\", verdict: \"wrong\", explanation: \"User behaviour doesn't follow a strict 15-minute cycle.\" }\n  ]}\n/>\n\n## Sources\n\n- [Cloudflare: Cloudflare outage on November 18, 2025](https://blog.cloudflare.com/18-november-2025-outage/)\n",
+   "sort": 8
+  },
+  {
+   "kind": "incident",
+   "slug": "aws-us-east-1-outage-2025",
+   "title": "A DNS race condition and a cascading recovery",
+   "summary": "An empty DNS record took down DynamoDB in us-east-1, and every recovery step triggered the next failure.",
+   "meta": {
+    "org": "AWS",
+    "when": "2025",
+    "kind": "Real public event",
+    "category": "Cloud and internet"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event (outside Salesforce)\">Based on AWS's published post-event summary. Included because so many systems that integrate with Salesforce run on AWS.</Callout>\n\n## What happened\n\nFrom **23:48 PDT on 19 October to 14:20 PDT on 20 October 2025**, AWS's us-east-1 region had a major disruption. It began with DynamoDB API errors and spread to EC2 launches, load balancers, Lambda, IAM sign-in and many other services. Thousands of apps and websites around the world were affected.\n\n## Root cause\n\n- DynamoDB uses automation to manage its DNS records: a **Planner** creates DNS plans and **Enactors** apply them.\n- A **race condition**: a delayed Enactor applied an old plan over a newer one, then a clean-up process deleted that old plan, which **removed every IP address** for the regional DynamoDB endpoint.\n- The system was left in a state its automation couldn't repair; operators had to fix it by hand.\n\n## The cascade\n\nAfter DynamoDB recovered, **EC2's instance management** (which depends on DynamoDB) had a huge backlog and went into congestive collapse. Then **load balancer health checks** removed healthy capacity because new instances weren't fully networked yet. Each recovery step created the next problem.\n\n<DebugFlow steps={[\"DynamoDB endpoint resolves to nothing\", \"Manual DNS repair\", \"EC2 lease backlog collapses under load\", \"Throttle work, restart hosts\", \"Load balancer health checks flap; disable automatic failover until stable\"]} />\n\n## Lessons for Salesforce teams\n\n- **Recovery causes its own incidents.** When the ERP comes back after an outage, every integration retries at once. Use backoff with jitter and limit how fast queued work is replayed.\n- **Race conditions hide for years.** Two Salesforce jobs updating the same records (a batch and an integration) can work for months, then collide.\n- **Know which region your partners use.** \"AWS is down\" may mean your payment gateway, middleware or warehouse system is down. Your runbook should map systems to providers.\n\n<ChoiceQuiz\n  question=\"GlobalMart's ERP has been down for three hours. 40,000 sync jobs are queued in Salesforce. It's back now. What's the safest restart?\"\n  choices={[\n    { label: \"Release all 40,000 jobs at once to catch up quickly\", verdict: \"wrong\", explanation: \"You may knock the recovering ERP straight back over, exactly the cascade AWS saw.\" },\n    { label: \"Replay in throttled batches, watching ERP response times, and speed up as it stays healthy\", verdict: \"best\", explanation: \"Right. Controlled replay protects the recovering system and still clears the backlog.\" },\n    { label: \"Delete the queue and run a full nightly sync instead\", verdict: \"possible\", explanation: \"Sometimes the right call if the full sync is safe and idempotent, but it delays everything to tonight.\" }\n  ]}\n/>\n\n## Sources\n\n- [AWS: Summary of the Amazon DynamoDB service disruption in us-east-1](https://aws.amazon.com/message/101925)\n- [The Register: A single DNS race condition brought Amazon's cloud to its knees](https://www.theregister.com/2025/10/23/amazon_outage_postmortem/)\n",
+   "sort": 9
+  },
+  {
+   "kind": "incident",
+   "slug": "google-cloud-outage-2025",
+   "title": "A null pointer with no feature flag",
+   "summary": "Unflagged new code crashed on blank fields replicated worldwide, and restarts overloaded the database.",
+   "meta": {
+    "org": "Google Cloud",
+    "when": "2025",
+    "kind": "Real public event",
+    "category": "Deployment"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event (outside Salesforce)\">Based on Google Cloud's published incident report.</Callout>\n\n## What happened\n\nOn **12 June 2025**, from about 10:50 PDT, API requests across Google Cloud and Google Workspace began failing with 503 errors around the world. Most services recovered within about three hours; some products had longer tails into the evening. Many third-party apps built on Google Cloud went down with it.\n\n## Root cause\n\n- On 29 May, a new feature added **quota policy checks** to Service Control, the component that checks every API request. The new code path had **no error handling and no feature flag**.\n- On 12 June, a policy change with **unexpected blank fields** was written to a globally replicated database. Within seconds it reached every region.\n- The new code hit a **null pointer** on the blank fields and crashed, in a loop, everywhere at once.\n\n## Why recovery was slow in one region\n\nA kill switch was rolled out about 40 minutes in. In the largest region, restarting tasks all at once created a **herd effect** that overloaded the database behind them, because the system **lacked randomised exponential backoff**. That region took hours to recover.\n\n<DebugFlow steps={[\"Global 503s on API calls\", \"Correlate with a policy data change\", \"Find crash loop on null fields in new code path\", \"Activate the kill switch\", \"Throttle restarts in the biggest region to avoid overload\"]} />\n\n## Lessons for Salesforce teams\n\n- **Null checks are not optional.** `List has no rows`, `Attempt to de-reference a null object`: the Apex versions of this outage happen every day. Validate data from other systems before using it.\n- **Ship risky logic behind a flag.** A custom metadata switch, defaulting to off, lets you deploy code and enable it separately, and turn it off in seconds.\n- **Global data changes need staged rollout too.** Updating a custom metadata record that every transaction reads is a deployment, even if it's \"just data\".\n- **Retries need backoff with jitter,** or every client retries at the same instant.\n\n<ChoiceQuiz\n  question=\"GlobalMart is adding a new fraud check to the checkout Apex. Which rollout best reflects this incident's lessons?\"\n  choices={[\n    { label: \"Deploy on a Friday evening when traffic is low\", verdict: \"wrong\", explanation: \"Low traffic hides bugs until Monday, when fewer people are watching.\" },\n    { label: \"Deploy behind a custom metadata flag that defaults off, enable for a small share of orders, with null-safe handling\", verdict: \"best\", explanation: \"Right. You can switch it on gradually, and off instantly, and bad input fails soft instead of crashing checkout.\" },\n    { label: \"Get 100% test coverage on the new class before deploying\", verdict: \"possible\", explanation: \"Good practice, but coverage doesn't guarantee the tests used blank or unexpected data.\" }\n  ]}\n/>\n\n## Sources\n\n- [Google Cloud Service Health: incident report for 12 June 2025](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)\n- [Simon Willison: notes on the Google Cloud outage incident report](https://simonwillison.net/2025/Jun/14/google-cloud-outage-incident-report/)\n",
+   "sort": 10
+  },
+  {
+   "kind": "incident",
+   "slug": "crowdstrike-channel-file-291-2024",
+   "title": "21 fields expected, 20 supplied",
+   "summary": "A content update that passed validation crashed more than 8 million Windows machines at once.",
+   "meta": {
+    "org": "CrowdStrike",
+    "when": "2024",
+    "kind": "Real public event",
+    "category": "Deployment"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event (outside Salesforce)\">Based on CrowdStrike's published root cause analysis and press coverage.</Callout>\n\n## What happened\n\nOn **19 July 2024**, CrowdStrike pushed a content configuration update (Channel File 291) to its Falcon sensor on Windows. **More than 8 million Windows machines** crashed and got stuck in reboot loops: airlines grounded flights, hospitals postponed procedures, banks and broadcasters went offline. Many machines needed someone to fix them by hand.\n\n## Root cause\n\n- A new template type defined **21 input fields**, but the code that fed it supplied only **20**.\n- A logic error in the **content validator** let the bad file through.\n- The sensor then read past the end of its input (an out-of-bounds read) and crashed. Because the sensor runs in the operating system's kernel, the crash took down the whole machine.\n- The update went to **every machine at once**, not in stages.\n\n## The fixes CrowdStrike announced\n\nStaged deployment with canary rings, more testing including fuzzing, a fixed validator, and giving customers control over when content updates reach their machines.\n\n<DebugFlow steps={[\"Machines crash right after update\", \"Correlate crash with Channel File 291\", \"Pull the file (too late for machines already looping)\", \"Manual remediation per machine\", \"RCA: field count mismatch the validator missed\"]} />\n\n## Lessons for Salesforce teams\n\n- **\"It's only configuration\" is how big outages start.** In Salesforce, a validation rule, a flow activation or a custom metadata change can stop every save. Deploy them through the same pipeline as code.\n- **Validators can be wrong.** Passing deployment validation and tests is necessary, not sufficient. Try new automation on a small group first.\n- **Rollouts need rings.** Activate for a pilot profile or permission set first, then everyone.\n- **Plan for the case where rollback is impossible.** Data changes, sent emails and external calls can't be undone. Ask \"how do we recover if this goes wrong?\" before deploying.\n\n<ChoiceQuiz\n  question=\"GlobalMart wants to activate a new validation rule on Opportunity that 3,000 reps will hit. What's the safest rollout?\"\n  choices={[\n    { label: \"Activate it for everyone; validation rules are easy to deactivate\", verdict: \"possible\", explanation: \"Deactivation is quick, but integrations and data loads may fail in the minutes before anyone notices.\" },\n    { label: \"Use a custom permission to apply it to a pilot group first, and check integration users\", verdict: \"best\", explanation: \"Right. A bypass or targeting permission lets you roll out in rings and keeps system users from breaking.\" },\n    { label: \"Activate it at midnight so nobody is affected\", verdict: \"wrong\", explanation: \"Integrations and scheduled jobs run at night, and fewer people are around to spot failures.\" }\n  ]}\n/>\n\n## Sources\n\n- [TechTarget: CrowdStrike details errors that led to mass IT outage](https://www.techtarget.com/searchSecurity/news/366602392/CrowdStrike-details-errors-that-led-to-mass-IT-outage)\n- [CrowdStrike: Channel File 291 root cause analysis is available](https://www.crowdstrike.com/en-us/blog/channel-file-291-rca-available/)\n",
+   "sort": 11
+  },
+  {
+   "kind": "incident",
+   "slug": "knight-capital-deployment-2012",
+   "title": "$460 million in 45 minutes",
+   "summary": "An incomplete deployment and a reused flag woke dead code that flooded the market with orders.",
+   "meta": {
+    "org": "Knight Capital",
+    "when": "2012",
+    "kind": "Real public event",
+    "category": "Deployment"
+   },
+   "body": "<Callout type=\"note\" title=\"Real public event (outside Salesforce)\">Based on the US SEC's findings and widely cited accounts. A classic deployment failure taught in every DevOps course.</Callout>\n\n## What happened\n\nOn **1 August 2012**, in the first 45 minutes after the US stock market opened, Knight Capital's trading system sent **more than 4 million orders** while trying to fill just 212 customer orders. It traded over 397 million shares and lost **more than $460 million**. The firm needed an emergency rescue and was later acquired. The SEC fined it $12 million.\n\n## Root cause\n\n- New code for a new trading programme was deployed to Knight's servers. According to widely cited accounts, **one of the eight servers did not get the new code**.\n- The new code **reused a flag** that used to switch on an old, retired feature (\"Power Peg\"). The old code was still present on that server.\n- On the server with old code, the reused flag woke up the dead feature, which kept sending orders without recognising they had been filled.\n- The SEC also found that an internal system sent **97 automated emails** about the error before the market opened, and nobody acted on them.\n\n<DebugFlow steps={[\"Abnormal trading volume at market open\", \"Unclear which component is misbehaving\", \"Roll back new code: makes it worse, since old servers now all run the dead feature\", \"Shut the system down\", \"45 minutes, $460M\"]} />\n\n## Lessons for Salesforce teams\n\n- **Delete dead code.** Unused Apex classes, inactive flows still referenced by something, and old fields reused for new meanings are the Salesforce versions of Power Peg.\n- **Never repurpose a field or flag.** Reusing a checkbox or picklist value for a new meaning means old automation may still react to it.\n- **Deployments must be complete and verified.** In Salesforce a deployment is atomic per org, but a release spans orgs, middleware and external systems. Check every piece landed.\n- **Alerts no one reads are not monitoring.** Route integration errors to a channel with an owner and a response time.\n\n<ChoiceQuiz\n  question=\"A developer wants to reuse the old, unused Legacy_Flag__c checkbox on Account for a new loyalty feature. What do you say?\"\n  choices={[\n    { label: \"Fine, it saves a field and nobody uses it\", verdict: \"wrong\", explanation: \"Old flows, Apex, reports or integrations may still react to it. That's the Knight Capital pattern.\" },\n    { label: \"Create a new field, then retire the old one after checking where it's referenced\", verdict: \"best\", explanation: \"Right. A new field has no history. Use 'Where is this used?' and code search before deleting the old one.\" },\n    { label: \"Reuse it, but rename the label so it's clear\", verdict: \"wrong\", explanation: \"Renaming the label doesn't change the API name that old automation uses.\" }\n  ]}\n/>\n\n## Sources\n\n- [US SEC press release 2013-222: Knight Capital charged](https://www.sec.gov/news/press-release/2013-222)\n- [Wikipedia: Knight Capital Group (2012 trading incident)](https://en.wikipedia.org/wiki/Knight_Capital_Group)\n",
+   "sort": 12
+  },
+  {
+   "kind": "incident",
+   "slug": "globalmart-black-friday-cpu-storm",
+   "title": "Black Friday CPU storm",
+   "summary": "A loyalty recalculation that scaled with order history hit CPU limits at peak, and retries made it worse.",
+   "meta": {
+    "org": "GlobalMart (fictional)",
+    "when": "Illustrative",
+    "kind": "Illustrative",
+    "category": "Governor limits"
+   },
+   "body": "<Callout type=\"architect\" title=\"Illustrative incident\">A realistic scenario set at fictional GlobalMart. It combines failure patterns that commonly occur in Salesforce orgs; it is not a specific public event.</Callout>\n\n## What happened\n\n**Black Friday, 08:02.** Order volume is ten times normal. Order saves from the e-commerce integration start failing with `Apex CPU time limit exceeded`. Retries make it worse. By 08:20, a third of online orders are stuck in the middleware's error queue.\n\n## Evidence\n\n```text\n08:02:14 ORDER_UPSERT failed  System.LimitException: Apex CPU time limit exceeded\n         Class.LoyaltyService.recalculateTier: line 88\n         Trigger.OrderTrigger: line 4\n08:02:15 ORDER_UPSERT retry 1 failed (same error)\n```\n\n- The Order save runs: a before-save flow, the OrderTrigger (tax, loyalty, inventory), an after-save flow (emails) and a managed package trigger.\n- `LoyaltyService.recalculateTier` loads **all of the customer's previous orders** to recalculate their tier on every new order.\n- Normal customers have 5 orders. Business customers buying for stores have 4,000+.\n\n## Root cause\n\nA per-order recalculation that scales with the customer's history. It was fine in testing (test customers had 3 orders) and fine on normal days. On Black Friday, large business customers placed many orders, each one re-reading thousands of past orders inside the save.\n\n<DebugFlow steps={[\"Error says CPU, stack trace names LoyaltyService\", \"Debug log: time spent per method on one failing save\", \"Find: query and loop over all past orders\", \"Mitigate: bypass loyalty recalc with a custom metadata switch\", \"Fix: incremental tier update in-save, full recalculation nightly in batch\"]} />\n\n## Lessons\n\n- **Test with production-shaped data,** including your biggest customers, not just average ones.\n- **In-save work must be bounded.** Anything that grows with history belongs in async or batch.\n- **Build kill switches before peak season.** A custom metadata bypass turned a multi-hour incident into a five-minute mitigation.\n- **Retries don't fix limit errors;** they double the load.\n\n<ChoiceQuiz\n  question=\"What's the right first move at 08:05 on Black Friday?\"\n  choices={[\n    { label: \"Deploy a code fix to LoyaltyService straight to production\", verdict: \"wrong\", explanation: \"Untested code during peak is how one incident becomes two.\" },\n    { label: \"Flip the loyalty bypass switch, let orders flow, and recalculate tiers tonight\", verdict: \"best\", explanation: \"Right. Orders matter more than up-to-the-minute loyalty tiers. Mitigate now, fix properly after the peak.\" },\n    { label: \"Pause the e-commerce integration until traffic drops\", verdict: \"wrong\", explanation: \"That stops all orders on the biggest sales day of the year.\" }\n  ]}\n/>\n",
+   "sort": 13
+  },
+  {
+   "kind": "incident",
+   "slug": "globalmart-sharing-recalculation-freeze",
+   "title": "The reorg that froze the org",
+   "summary": "One role change triggered a sharing recalculation over 4.2 million records owned by an integration user.",
+   "meta": {
+    "org": "GlobalMart (fictional)",
+    "when": "Illustrative",
+    "kind": "Illustrative",
+    "category": "Large data"
+   },
+   "body": "<Callout type=\"architect\" title=\"Illustrative incident\">A realistic scenario set at fictional GlobalMart, based on common large-data-volume failures. Not a specific public event.</Callout>\n\n## What happened\n\n**Monday, 09:30.** HR moves the Head of Sales Operations to a new role during a reorg. By 10:00, reps report saves are slow, Account owner changes time out, and the nightly ERP load (which ran late) fails with lock errors. A banner in Setup says a sharing recalculation is in progress.\n\n## Evidence\n\n- The e-commerce integration user owns **4.2 million Accounts** and sits in a role under Sales Operations.\n- The role change forces Salesforce to recalculate implicit access for everything that user owns, up the hierarchy.\n- `UNABLE_TO_LOCK_ROW` errors spike on Account and Contact while the recalculation runs.\n\n## Root cause\n\n**Ownership skew** combined with a role in the hierarchy. A routine HR change triggered a massive sharing recalculation because one system user owned millions of records under a role that moved.\n\n<DebugFlow steps={[\"Slowness and lock errors right after a role change\", \"Setup Audit Trail: role hierarchy edit at 09:28\", \"Check record ownership counts by owner\", \"Find: integration user owns 4.2M Accounts under the moved role\", \"Fix: remove the system owner's role; plan reorgs with deferred sharing\"]} />\n\n## Lessons\n\n- **System users that own lots of records should have no role,** or a role isolated at the top of the hierarchy.\n- **Role and group changes are deployments** in a large org. Schedule them, and use deferred sharing calculation for planned reorgs.\n- **Check ownership distribution** regularly: any owner with more than about 10,000 records of one object deserves a review.\n\n<ChoiceQuiz\n  question=\"How do you stop this happening at the next reorg?\"\n  choices={[\n    { label: \"Ban role changes during business hours\", verdict: \"possible\", explanation: \"It reduces user impact but doesn't remove the cause; the night batch still collides with the recalculation.\" },\n    { label: \"Remove the integration user's role, and spread real ownership to reps where it matters\", verdict: \"best\", explanation: \"Right. Without a role, the user's records don't roll up through the hierarchy, so reorgs don't trigger a recalculation of millions of records.\" },\n    { label: \"Make the Account OWD Public Read/Write\", verdict: \"wrong\", explanation: \"It removes the recalculation by removing all privacy, which GlobalMart's data rules don't allow.\" }\n  ]}\n/>\n",
+   "sort": 14
+  },
+  {
+   "kind": "incident",
+   "slug": "globalmart-retry-storm",
+   "title": "The retry storm after the ERP came back",
+   "summary": "18,000 queued jobs retried in the same second, knocked the ERP over again and drained shared limits.",
+   "meta": {
+    "org": "GlobalMart (fictional)",
+    "when": "Illustrative",
+    "kind": "Illustrative",
+    "category": "Integration"
+   },
+   "body": "<Callout type=\"architect\" title=\"Illustrative incident\">A realistic scenario set at fictional GlobalMart, combining common integration failures. Not a specific public event.</Callout>\n\n## What happened\n\n**Tuesday, 02:00.** The ERP goes down for a planned 20-minute patch that overruns to 90 minutes. GlobalMart's Salesforce integration queues product and order syncs, each with \"retry every minute, forever\". When the ERP comes back at 03:30, about **18,000 queued jobs retry at the same second**. The ERP falls over again within two minutes. This repeats three times. Meanwhile, Salesforce hits its daily async Apex limit and **unrelated** nightly jobs (loyalty, data quality) fail.\n\n## Evidence\n\n```text\n03:30:01  ERP /api/materials  200  (12 ms)\n03:30:02  ERP /api/materials  503  (x 4,211 in 10 s)\n03:31:00  Retry wave 2: 17,904 jobs enqueued\n05:10:00  AsyncApexExecutions limit reached (org-wide)\n```\n\n## Root cause\n\n- Retries with **fixed intervals and no limit**, so everything retried together.\n- **No circuit breaker**: Salesforce kept calling a system that was clearly down.\n- Retries implemented as new async jobs, eating the shared daily async allowance.\n\n<DebugFlow steps={[\"ERP back, then down again in waves\", \"Correlate waves with the 1-minute retry schedule\", \"Check Apex Jobs: tens of thousands of retries\", \"Mitigate: turn the integration switch off, drain slowly\", \"Fix: exponential backoff with jitter, max attempts, circuit breaker\"]} />\n\n## Lessons\n\n- **Backoff with jitter:** wait 1, 2, 4, 8... minutes plus a random offset, so clients spread out.\n- **Max attempts, then a visible failure** for a person to handle.\n- **Circuit breaker:** after N failures, stop calling for a while (a custom metadata or Platform Cache flag), then test with one request.\n- **Shared limits:** async jobs, API calls and email allowances are org-wide. One noisy integration can starve everything else.\n\n<ChoiceQuiz\n  question=\"Which retry policy should GlobalMart adopt for ERP syncs?\"\n  choices={[\n    { label: \"Retry every minute until it succeeds, so data is never lost\", verdict: \"wrong\", explanation: \"That's what caused the storm, and it burns shared limits.\" },\n    { label: \"Exponential backoff with jitter, a max attempt count, and a circuit breaker\", verdict: \"best\", explanation: \"Right. It spreads load during recovery, stops hammering a dead system, and hands failures to people after a limit.\" },\n    { label: \"Never retry; a person re-sends failures each morning\", verdict: \"possible\", explanation: \"Safe for the ERP, but slow and manual. Automatic retries for temporary errors are worth having when they're designed well.\" }\n  ]}\n/>\n",
+   "sort": 15
+  },
+  {
+   "kind": "error",
+   "slug": "required-field-missing",
+   "title": "REQUIRED_FIELD_MISSING",
+   "summary": "A record was saved without a value in a required field.",
+   "meta": {
+    "category": "Data"
+   },
+   "body": "## Error message as shown\n\n```text\nREQUIRED_FIELD_MISSING: Required fields are missing: [LastName, Company]\n```\n\n## What it means\n\nSalesforce refused to save a record because a field that must always have a value was empty.\n\n## Common causes\n\n- A standard required field was left blank, such as Last Name and Company on Lead, or Name on Account.\n- A custom field was marked **Required** in its field definition.\n- An integration or Data Loader file didn't map the column, so the value never arrived.\n- A Flow or Apex creates a record without setting every required field.\n\nNote: fields marked required only on a **page layout** are enforced in the user interface, not in the API. Fields required in the **field definition** are enforced everywhere.\n\n## How to reproduce\n\n1. In Data Loader, insert a Lead with a First Name and Email but no Last Name.\n2. The row fails with REQUIRED_FIELD_MISSING: [LastName].\n\n## How to fix\n\n1. Read the field names in the square brackets: they tell you exactly what is missing.\n2. For imports, fix the mapping or fill the missing values in the file.\n3. For integrations, Flows or Apex, set the field before the record is saved, or use a sensible default.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nMake a field universally required only when no process, anywhere, should ever save the record without it. Otherwise integrations and bulk loads break. For \"required in the screen only\", use page layout or Dynamic Forms requirements, or a validation rule that applies to specific record types.\n</Callout>\n\n## Related\n\n- Module: [CRM Basics](/path/fundamentals/crm-basics)\n- Error: [FIELD_CUSTOM_VALIDATION_EXCEPTION](/errors/field-custom-validation-exception)\n",
+   "sort": 0
+  },
+  {
+   "kind": "error",
+   "slug": "duplicates-detected",
+   "title": "DUPLICATES_DETECTED",
+   "summary": "A duplicate rule blocked the save.",
+   "meta": {
+    "category": "Data"
+   },
+   "body": "## Error message as shown\n\n```text\nDUPLICATES_DETECTED: Use one of these records?\n```\n\n## What it means\n\nAn active **duplicate rule** found a record that matches the one being saved, and the rule is set to block it.\n\n## Common causes\n\n- A duplicate rule's action is **Block** on create or edit.\n- A rule's action is **Alert**: users in the browser can choose to save anyway, but API calls (integrations, Data Loader) are blocked unless they explicitly allow saving duplicates.\n- A matching rule is too broad, for example matching on company name alone.\n\n## How to reproduce\n\n1. Activate the standard Lead duplicate rule with action **Block**.\n2. Create a Lead for *Jane Smith, jane@example.com*.\n3. Create a second Lead with the same name and email. The save is blocked.\n\n## How to fix\n\n1. Open the matching record and decide: update it instead, or merge the two.\n2. If the match is wrong, tighten the **matching rule** (add email or phone, use exact rather than fuzzy matching).\n3. For integrations that must save anyway, set the API's duplicate rule header to allow saves, and log the duplicates for review.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nDecide duplicate strategy before go-live, not after the first complaint. Use **Alert** in the user interface so people learn, **Block** only where duplicates cause real harm, and make every integration's duplicate behaviour an explicit design decision.\n</Callout>\n\n## Related\n\n- Module: [CRM Basics](/path/fundamentals/crm-basics)\n",
+   "sort": 1
+  },
+  {
+   "kind": "error",
+   "slug": "field-custom-validation-exception",
+   "title": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+   "summary": "A validation rule rejected the record.",
+   "meta": {
+    "category": "Data"
+   },
+   "body": "## Error message as shown\n\n```text\nFIELD_CUSTOM_VALIDATION_EXCEPTION: Close Date cannot be in the past for open opportunities.\n```\n\n## What it means\n\nA **validation rule** you or your team created evaluated to true, so Salesforce blocked the save and showed the rule's error message.\n\n## Common causes\n\n- A user entered data that breaks a business rule. This is the rule working as intended.\n- A Flow, Apex trigger or integration updates the record and doesn't meet the rule.\n- A new validation rule was added, and old records that don't meet it can no longer be edited at all.\n\n## How to reproduce\n\n1. Create a validation rule on Opportunity: `AND(NOT(IsClosed), CloseDate < TODAY())`.\n2. Edit an open Opportunity and set the Close Date to last month. The save is blocked.\n\n## How to fix\n\n1. The text after the code is the rule's own error message. Search for it in **Object Manager > Validation Rules**.\n2. If the data is wrong, correct it.\n3. If an automated process must bypass the rule, add a condition using a custom permission, for example `NOT($Permission.Bypass_Validation)`, and assign it only to the integration user.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nWrite every validation rule's message so a user knows exactly what to change. Before activating a rule, check how many existing records already break it, and design a bypass for integrations and data loads from day one.\n</Callout>\n\n## Related\n\n- War room: [Users can't create Opportunities](/war-rooms/cant-create-opportunities)\n- Error: [REQUIRED_FIELD_MISSING](/errors/required-field-missing)\n",
+   "sort": 2
+  },
+  {
+   "kind": "error",
+   "slug": "insufficient-access-or-readonly",
+   "title": "INSUFFICIENT_ACCESS_OR_READONLY",
+   "summary": "The user can't edit this record.",
+   "meta": {
+    "category": "Security"
+   },
+   "body": "## Error message as shown\n\n```text\nINSUFFICIENT_ACCESS_OR_READONLY: insufficient access rights on object id\n```\n\n## What it means\n\nThe user (or the process running as that user) tried to change a record they are not allowed to change.\n\n## Common causes\n\n- The user can see the record but only has **Read** access to it through sharing.\n- The user's profile or permission sets don't grant **Edit** (or Create, or Delete) on the object.\n- The record is **locked** by an approval process.\n- An integration user is missing a permission that a human user has.\n\n## How to reproduce\n\n1. Set Account OWD to **Public Read Only**.\n2. As a user who doesn't own an Account, try to edit it through Data Loader. The update fails.\n\n## How to fix\n\n1. Check object permissions first: does the user have Edit on this object?\n2. Check record access: use the **Sharing** button or **View Sharing Hierarchy** on the record.\n3. Check whether the record is in an approval process and locked.\n4. Grant the minimum access needed, through a permission set or sharing rule.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nGive integrations their own dedicated users with permission sets designed for exactly what they do. Never fix this error by making the user a System Administrator.\n</Callout>\n\n## Related\n\n- Module: [Security](/path/admin/security)\n- Error: [INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY](/errors/insufficient-access-on-cross-reference-entity)\n",
+   "sort": 3
+  },
+  {
+   "kind": "error",
+   "slug": "insufficient-access-on-cross-reference-entity",
+   "title": "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY",
+   "summary": "The user can't access a record this one points to.",
+   "meta": {
+    "category": "Security"
+   },
+   "body": "## Error message as shown\n\n```text\nINSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY: insufficient access rights on cross-reference id: 001...\n```\n\n## What it means\n\nThe record being saved points to **another** record (through a lookup, master-detail or owner field), and the user doesn't have the access needed on that other record.\n\n## Common causes\n\n- Creating a Contact under an Account the user can't see.\n- Creating a detail record when the master-detail sharing setting is Read/Write and the user only has Read on the master.\n- Assigning a record to an owner or queue that the user isn't allowed to assign to.\n- An ID from another org or sandbox was used, so the referenced record doesn't exist here.\n\n## How to reproduce\n\n1. Set Account OWD to **Private**.\n2. As User A, create an Account. As User B, try to insert a Contact with that Account's ID. The insert fails.\n\n## How to fix\n\n1. Find the ID in the message. Its first three characters tell you the object (001 is Account, 003 is Contact, 005 is User).\n2. Check whether the user can see, and if needed edit, that referenced record.\n3. Check that the ID is valid in this org, especially after a sandbox refresh or data migration.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nWhen designing relationships, think about access to both sides. Master-detail ties the child's access to the parent: if users must create children on records they can't edit, either change the sharing setting or use a lookup.\n</Callout>\n\n## Related\n\n- Modules: [Security](/path/admin/security), [Data Model](/path/admin/data-model)\n",
+   "sort": 4
+  },
+  {
+   "kind": "error",
+   "slug": "cannot-insert-update-activate-entity",
+   "title": "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY",
+   "summary": "A trigger or flow failed during the save.",
+   "meta": {
+    "category": "Automation"
+   },
+   "body": "## Error message as shown\n\n```text\nCANNOT_INSERT_UPDATE_ACTIVATE_ENTITY: OpportunityTrigger: execution of AfterInsert\ncaused by: System.NullPointerException: Attempt to de-reference a null object\n```\n\n## What it means\n\nThe save itself was fine, but **automation that runs during the save** (an Apex trigger or a flow) failed, so the whole save was rolled back. This code is a wrapper: the real problem is in the message that follows it.\n\n## Common causes\n\n- An Apex trigger hit an exception (null pointer, a limit, a failed query).\n- A flow failed, often on a record it tried to create or update.\n- Automation on a **related** object failed, for example a trigger on Account that runs when a Contact is saved.\n\n## How to reproduce\n\n1. Create a trigger on Opportunity that reads a field from the related Account without checking whether AccountId is empty.\n2. Create an Opportunity with no Account. The save fails with this error.\n\n## How to fix\n\n1. Read past the code. Find the trigger or flow name and the underlying exception.\n2. Open a **debug log** for the user and reproduce the save to see the exact line or flow element.\n3. Fix the automation, for example by handling empty values and bulk data.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nAutomation errors should never reach end users as raw stack traces. Handle expected failures inside your triggers and flows, show users a clear message with `addError`, and log the technical detail somewhere support can find it.\n</Callout>\n\n## Related\n\n- Module: [Automation](/path/admin/automation)\n- War room: [Users can't create Opportunities](/war-rooms/cant-create-opportunities)\n",
+   "sort": 5
+  },
+  {
+   "kind": "error",
+   "slug": "unable-to-lock-row",
+   "title": "UNABLE_TO_LOCK_ROW",
+   "summary": "Two processes tried to update the same record at once.",
+   "meta": {
+    "category": "Locking"
+   },
+   "body": "## Error message as shown\n\n```text\nUNABLE_TO_LOCK_ROW: unable to obtain exclusive access to this record or 1 records\n```\n\n## What it means\n\nSalesforce locks a record while it is being saved. Another transaction held the lock for too long, so this one gave up waiting.\n\n## Common causes\n\n- Two processes update the **same record** at the same time, for example a batch job and a user.\n- **Data skew:** many child records under one parent. Saving a child briefly locks its parent, so thousands of children under one Account contend for one lock.\n- Data Loader running in **parallel mode** with records that share parents.\n- Several integrations updating the same records at once.\n\n## How to reproduce\n\n1. Put 20,000 Contacts under one Account.\n2. Update all of them with Data Loader in parallel mode. Some batches fail with this error.\n\n## How to fix\n\n1. Retry the failed records: the error is often temporary.\n2. For bulk loads, use **serial mode**, or sort records by parent ID so each batch touches different parents.\n3. Fix data skew: spread child records across more parents, and avoid having one placeholder Account own everything.\n4. Schedule heavy jobs so they don't overlap.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nLocking is a design problem, not a bad-luck problem. Avoid parents with more than about 10,000 children, design integrations to retry with a delay, and plan when batch jobs run so they don't fight each other.\n</Callout>\n\n## Related\n\n- Error: [Apex CPU time limit exceeded](/errors/apex-cpu-time-limit-exceeded)\n",
+   "sort": 6
+  },
+  {
+   "kind": "error",
+   "slug": "apex-cpu-time-limit-exceeded",
+   "title": "Apex CPU time limit exceeded",
+   "summary": "The transaction used more than its CPU time limit.",
+   "meta": {
+    "category": "Apex"
+   },
+   "body": "## Error message as shown\n\n```text\nSystem.LimitException: Apex CPU time limit exceeded\n```\n\n## What it means\n\nThe transaction used more processing time than Salesforce allows: 10 seconds for synchronous work, 60 seconds for asynchronous work. Time spent in flows, triggers and validation all counts.\n\n## Common causes\n\n- Loops inside loops over large lists.\n- Too much automation on one object: several flows and triggers all running on the same save.\n- A flow or trigger that re-triggers itself.\n- Heavy work done synchronously that could run in the background.\n\n## How to reproduce\n\n1. Create an after-save flow on Opportunity that updates the same Opportunity on every update.\n2. Update 200 Opportunities at once with Data Loader. The batch fails with this error.\n\n## How to fix\n\n1. Get a debug log and find which flow or class used the most time.\n2. Replace nested loops with **maps** for lookups.\n3. Remove duplicate or self-triggering automation, and use before-save flows for same-record updates.\n4. Move heavy, non-urgent work to asynchronous Apex (Queueable or Batch).\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nCPU time is a shared budget for everything that runs on a save. Treat each object's automation as one system with an owner, and test every change with 200 records at once, not one.\n</Callout>\n\n## Related\n\n- Module: [Automation](/path/admin/automation)\n- Error: [Too many SOQL queries: 101](/errors/too-many-soql-queries-101)\n",
+   "sort": 7
+  },
+  {
+   "kind": "error",
+   "slug": "too-many-soql-queries-101",
+   "title": "Too many SOQL queries: 101",
+   "summary": "A transaction ran more than 100 SOQL queries.",
+   "meta": {
+    "category": "Apex"
+   },
+   "body": "## Error message as shown\n\n```text\nSystem.LimitException: Too many SOQL queries: 101\n```\n\n## What it means\n\nOne transaction ran more than the allowed number of database queries: 100 for synchronous work, 200 for asynchronous work.\n\n## Common causes\n\n- A query **inside a loop**, so the number of queries grows with the number of records.\n- Several triggers and flows each querying the same data.\n- A trigger that causes another trigger to run, multiplying the queries.\n\n## How to reproduce\n\nThis trigger works for one record and fails when 101 or more Contacts are saved at once:\n\n```apex\ntrigger ContactTrigger on Contact (before insert) {\n    for (Contact c : Trigger.new) {\n        Account a = [SELECT Industry FROM Account WHERE Id = :c.AccountId];\n        c.Description = a.Industry;\n    }\n}\n```\n\n## How to fix\n\nQuery once, outside the loop, and use a map:\n\n```apex\ntrigger ContactTrigger on Contact (before insert) {\n    Set<Id> accountIds = new Set<Id>();\n    for (Contact c : Trigger.new) {\n        accountIds.add(c.AccountId);\n    }\n    Map<Id, Account> accounts = new Map<Id, Account>(\n        [SELECT Industry FROM Account WHERE Id IN :accountIds]\n    );\n    for (Contact c : Trigger.new) {\n        Account a = accounts.get(c.AccountId);\n        if (a != null) {\n            c.Description = a.Industry;\n        }\n    }\n}\n```\n\nThis is called **bulkification**: write code for 200 records, never for one.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nGovernor limits exist because every org shares the same infrastructure. Require bulk tests (200 records) for every trigger, use one trigger per object with a handler class, and review flows for \"Get Records\" elements inside loops, which cause the same problem.\n</Callout>\n\n## Related\n\n- Error: [Apex CPU time limit exceeded](/errors/apex-cpu-time-limit-exceeded)\n- Module: [CRM Basics](/path/fundamentals/crm-basics) (why governor limits exist)\n",
+   "sort": 8
+  },
+  {
+   "kind": "error",
+   "slug": "mixed-dml-operation",
+   "title": "MIXED_DML_OPERATION",
+   "summary": "Setup and non-setup objects were changed in the same transaction.",
+   "meta": {
+    "category": "Apex"
+   },
+   "body": "## Error message as shown\n\n```text\nMIXED_DML_OPERATION: DML operation on setup object is not permitted after you have updated\na non-setup object (or vice versa): Group, original object: Account\n```\n\n## What it means\n\nIn one transaction, the code changed both a **setup object** (one that affects security, such as User, Group, Group Member or Permission Set Assignment) and a regular **data object** (such as Account). Salesforce doesn't allow both in the same transaction, because security changes must be applied separately.\n\n## Common causes\n\n- A trigger on Account that also creates a User or adds someone to a public group.\n- Onboarding automation that creates a Contact and assigns a permission set in one go.\n- Test classes that insert a User and then insert data, without separating them.\n\n## How to reproduce\n\n```apex\nAccount acc = new Account(Name = 'Test');\ninsert acc;\nGroup g = new Group(Name = 'Test Group');\ninsert g; // throws MIXED_DML_OPERATION\n```\n\n## How to fix\n\n1. Move the setup-object change into **asynchronous** Apex (a Queueable or `@future` method), so it runs in its own transaction.\n2. In test classes, wrap one of the operations in `System.runAs(user)`, which separates them.\n3. In flows, put the setup-object step in a separate path that runs asynchronously.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nKeep security changes (users, groups, permissions) in their own process, separate from business data. Onboarding flows that create users should do it asynchronously, with error handling and a way to retry.\n</Callout>\n\n## Related\n\n- Error: [CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY](/errors/cannot-insert-update-activate-entity)\n",
+   "sort": 9
+  },
+  {
+   "kind": "error",
+   "slug": "callout-from-trigger",
+   "title": "Callout from triggers are currently not supported",
+   "summary": "A trigger tried to call an external system in the middle of a save.",
+   "meta": {
+    "category": "Integration"
+   },
+   "body": "## Error message as shown\n\n```text\nSystem.CalloutException: Callout from triggers are currently not supported.\nClass.SAPIntegrationService.makeCallout: line 88, column 1\nClass.SAPIntegrationService.syncProductToSAP: line 41, column 1\nClass.ProductSAPSyncHandler.handleAfterInsertUpdate: line 19, column 1\nTrigger.ProductTrigger: line 3, column 1\n```\n\n## What it means\n\nCode running inside a trigger tried to call an external system. A trigger runs while the record is being saved, and Salesforce won't hold that database transaction open while it waits for SAP or any other system to answer.\n\n## Common causes\n\n- A trigger handler that calls an integration service directly, as GlobalMart's `ProductSAPSyncHandler` does.\n- A record-triggered flow calling an Apex action that makes a callout, in the synchronous (non-async) path.\n- A \"helper\" method that is safe from a button but is later reused from a trigger.\n\n## How to reproduce\n\n```apex\ntrigger ProductTrigger on Product2 (after insert) {\n    HttpRequest req = new HttpRequest();\n    req.setEndpoint('callout:Fake_ERP/materials');\n    req.setMethod('POST');\n    new Http().send(req); // fails when any Product is inserted\n}\n```\n\n## How to fix\n\n1. Move the callout into a **Queueable** class that implements `Database.AllowsCallouts`, and enqueue it from the trigger with the ids of the changed records.\n2. Send the records in **one** request per batch, not one request per record, so a 200-record data load makes one callout.\n3. For a flow, use an **asynchronous path** on the record-triggered flow for the Apex action.\n4. Never \"fix\" it by wrapping the call in try/catch and swallowing the exception. The save then succeeds, but nothing reaches the other system. See [War Room 4](/war-rooms/products-stopped-syncing).\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nA user's save should never depend on another system being available. Save in Salesforce first, then sync asynchronously, record the sync status on the record (Pending, Synced, Failed) and retry failures. For high volumes or many target systems, publish Platform Events or use Change Data Capture and let middleware deliver the data.\n</Callout>\n\n## Related\n\n- Module: [ERP and Payment Integration](/path/platform-developer-2/erp-payment-integration)\n- Error: [You have uncommitted work pending](/errors/uncommitted-work-pending)\n- Decision: [Sending product changes to the ERP](/decisions/sync-products-to-erp)\n",
+   "sort": 10
+  },
+  {
+   "kind": "error",
+   "slug": "uncommitted-work-pending",
+   "title": "You have uncommitted work pending",
+   "summary": "Apex made a callout after changing data in the same transaction.",
+   "meta": {
+    "category": "Integration"
+   },
+   "body": "## Error message as shown\n\n```text\nSystem.CalloutException: You have uncommitted work pending. Please commit or rollback before calling out\nClass.SAPPayPalIntegrationService.makeSAPCallout: line 132, column 1\nClass.SAPPayPalIntegrationService.syncPaymentToSAP: line 97, column 1\nClass.SAPPayPalIntegrationService.processPayment: line 28, column 1\n```\n\n## What it means\n\nThe code changed data (insert, update, delete or upsert) and then tried to make a callout in the same transaction. Salesforce allows callouts only before any DML in a transaction, because it can't undo a call to another system if the transaction later rolls back.\n\n## Common causes\n\n- A sequence like \"call PayPal, save the payment id, call SAP\". The save in the middle blocks the second callout. This is exactly what GlobalMart's `processPayment` does.\n- Writing a log record with DML before a callout.\n- In test classes: inserting test data and then calling the method that makes the callout, without `Test.startTest()` between them.\n\n## How to reproduce\n\n```apex\nOrder__c o = [SELECT Id FROM Order__c LIMIT 1];\no.Status__c = 'Paying';\nupdate o; // DML\nHttpRequest req = new HttpRequest();\nreq.setEndpoint('callout:Fake_ERP/payments');\nreq.setMethod('POST');\nnew Http().send(req); // throws\n```\n\n## How to fix\n\n1. **Reorder:** make every callout first, keep the results in variables, then do all the DML at the end.\n2. **Split:** commit the first part, then do the next callout in a Queueable (for example, \"notify SAP that the order is paid\").\n3. **Logs:** collect log entries in a list and insert them at the end, or publish them as Platform Events.\n4. **Tests:** put `Test.startTest()` after your test data inserts and before the code under test.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nDesign multi-system flows as separate steps, each with its own transaction and status. \"Payment captured\" and \"ERP notified\" are two facts that can be true independently. Store both on the record, and let a retryable job move the record from one state to the next. A single transaction that tries to update three systems will eventually leave them disagreeing.\n</Callout>\n\n## Related\n\n- War room: [Customers charged twice](/war-rooms/customers-charged-twice)\n- Error: [Callout from triggers are currently not supported](/errors/callout-from-trigger)\n",
+   "sort": 11
+  },
+  {
+   "kind": "error",
+   "slug": "unauthorized-endpoint",
+   "title": "Unauthorized endpoint",
+   "summary": "Apex called a URL that Salesforce hasn't been told to trust.",
+   "meta": {
+    "category": "Integration"
+   },
+   "body": "## Error message as shown\n\n```text\nSystem.CalloutException: Unauthorized endpoint, please check Setup->Security->Remote site settings.\nendpoint = https://erp-qa.globalmart.example/api/orders\n```\n\n## What it means\n\nApex called a URL directly, and that URL's host is neither in a Remote Site Setting nor reached through a Named Credential. Salesforce blocks calls to hosts it hasn't been told to trust.\n\n## Common causes\n\n- The code builds the URL from a custom metadata or custom setting value (`SAP_Base_URL__c + '/api/orders'`), and someone changed that value to a new host without adding a Remote Site Setting.\n- A new sandbox points at a QA system, but only the production host was added as a Remote Site Setting.\n- The Remote Site Setting exists but is inactive, or uses `http` while the code calls `https`.\n\n## How to reproduce\n\n1. In Setup, make sure no Remote Site Setting or Named Credential covers `https://example.org`.\n2. Run in Anonymous Apex:\n\n```apex\nHttpRequest req = new HttpRequest();\nreq.setEndpoint('https://example.org/');\nreq.setMethod('GET');\nnew Http().send(req);\n```\n\n## How to fix\n\n1. Best: switch the code to a **Named Credential** (`callout:SAP_Credential/api/orders`). Named Credentials don't need Remote Site Settings, and each environment can point at its own host.\n2. Quick: add a Remote Site Setting for the exact protocol and host, and make sure it's active.\n3. Check what URL the code actually built: the full endpoint is in the error message and in the debug log's `CALLOUT_REQUEST` line.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nDon't keep endpoint URLs in code or in deployable metadata that gets copied between environments. Named Credentials keep the URL in one place per org and remove the need for Remote Site Settings. If you see both a Named Credential and a Remote Site Setting for the same host, the code is probably bypassing the Named Credential somewhere.\n</Callout>\n\n## Related\n\n- Decision: [Where to keep integration secrets](/decisions/where-to-store-integration-secrets)\n",
+   "sort": 12
+  },
+  {
+   "kind": "error",
+   "slug": "callout-read-timed-out",
+   "title": "System.CalloutException: Read timed out",
+   "summary": "The external system took longer to answer than the callout timeout.",
+   "meta": {
+    "category": "Integration"
+   },
+   "body": "## Error message as shown\n\n```text\nSystem.CalloutException: Read timed out\nClass.SAPPayPalIntegrationService.makePayPalCallout: line 115, column 1\n```\n\n## What it means\n\nSalesforce connected to the other system and sent the request, but no response arrived before the callout's timeout. The default timeout is 10 seconds, and you can raise it to 120 seconds with `setTimeout`. A timeout tells you **nothing** about whether the other system did the work.\n\n## Common causes\n\n- The other system is slow or overloaded (for example, an ERP running month-end jobs).\n- A large request or response, such as syncing every material in one call.\n- The timeout was never set, so it's still 10 seconds.\n- Network or firewall problems between Salesforce and an on-premise system.\n\n## How to reproduce\n\nPoint a Named Credential at a test endpoint that waits before answering (many request-testing services let you add a delay), then:\n\n```apex\nHttpRequest req = new HttpRequest();\nreq.setEndpoint('callout:Slow_Test/delay/15');\nreq.setMethod('GET');\nreq.setTimeout(5000);\nnew Http().send(req); // Read timed out\n```\n\n## How to fix\n\n1. Set a deliberate timeout for each call, based on what the other system promises.\n2. **Don't blindly retry writes.** For a payment or a sales order, first ask the other system whether the request was processed, or send an idempotency key (for PayPal, the `PayPal-Request-Id` header) so a retry can't create a duplicate.\n3. Page large reads (fetch materials in pages, not all at once) and move them to Batch Apex.\n4. Retry from an asynchronous job with increasing delays, and stop after a few attempts with a clear \"Failed\" status.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nTreat every timeout as \"unknown outcome\". For reads, retrying is safe. For writes, the design must make retries safe through idempotency keys and correlation ids, and a reconciliation job must catch what slips through. Showing the user \"Payment failed\" after a timeout is how customers get charged twice.\n</Callout>\n\n## Related\n\n- War room: [Customers charged twice](/war-rooms/customers-charged-twice)\n",
+   "sort": 13
+  },
+  {
+   "kind": "error",
+   "slug": "callout-unauthorized-401",
+   "title": "401 Unauthorized (invalid or expired token)",
+   "summary": "The external API rejected the access token Salesforce sent.",
+   "meta": {
+    "category": "Integration"
+   },
+   "body": "## Error message as shown\n\n```text\nSAP API returned error: {\"error\":\"invalid_token\",\"error_description\":\"Access token expired\"}\nStatus code: 401\n```\n\n## What it means\n\nThe external API didn't accept the access token in the `Authorization` header. The token has expired, been revoked, was issued for another environment, or lacks the scope the API needs.\n\n## Common causes\n\n- **A cached token that outlived its real lifetime.** GlobalMart's `SAPOAuthManager` and `PayPalOAuthManager` cache every token for exactly 3,600 seconds, ignore `expires_in`, and never use their own 5-minute buffer. If the provider issues 30-minute tokens, calls fail for half of every hour.\n- The provider rotated the client secret, or someone revoked the app's access.\n- A sandbox is using a production token, or the reverse.\n- The integration user lost the permission set that grants access to the External Credential.\n\n## How to reproduce\n\n1. Cache a token with a lifetime longer than the provider gives it.\n2. Wait until the real token expires.\n3. Call the API: you get a 401 until the cache entry expires.\n\n## How to fix\n\n1. Cache for `expires_in` minus a safety buffer, never a fixed hour.\n2. On a 401, remove the cached token, fetch a new one, and retry **once**.\n3. Better: let a **Named Credential with an External Credential** manage OAuth, and delete the hand-written token code.\n4. If it fails after a fresh token, check the secret, the scopes and the environment.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nAuthentication is configuration, not code. Every hand-written token cache is a future 401 incident. Use the platform's credential management, monitor authentication failures separately from business errors, and keep a runbook for rotating secrets that includes every sandbox.\n</Callout>\n\n## Related\n\n- Module: [ERP and Payment Integration](/path/platform-developer-2/erp-payment-integration)\n",
+   "sort": 14
+  },
+  {
+   "kind": "error",
+   "slug": "list-has-no-rows",
+   "title": "List has no rows for assignment to SObject",
+   "summary": "A query that must return one record returned none.",
+   "meta": {
+    "category": "Apex"
+   },
+   "body": "## Error message as shown\n\n```text\nSystem.QueryException: List has no rows for assignment to SObject\nClass.SAPConfig.getSettings: line 6, column 1\nClass.SAPConfig.isIntegrationActive: line 13, column 1\nClass.ProductSAPSyncHandler.handleAfterInsertUpdate: line 4, column 1\n```\n\n## What it means\n\nA SOQL query was assigned straight to a single record variable, but it returned no rows. Apex can only put exactly one row into a single record variable.\n\n## Common causes\n\n- Configuration code like `settings = [SELECT ... FROM SAP_Connection_Setting__mdt LIMIT 1];` running in an org where the custom metadata record was never deployed, such as a new scratch org or a Developer sandbox.\n- **Test classes** that build a custom metadata record with `new SAP_Connection_Setting__mdt(...)` and expect the query to find it. Custom metadata can't be inserted in a test; the in-memory record is simply ignored.\n- Looking up a record by a name or id that doesn't exist in this environment.\n\n## How to reproduce\n\n```apex\nAccount a = [SELECT Id FROM Account WHERE Name = 'No such account'];\n```\n\n## How to fix\n\n1. Query into a list and handle the empty case: if there is no settings record, treat the integration as **inactive** and log a clear message.\n2. For custom metadata, use `SAP_Connection_Setting__mdt.getInstance('Default')`, which returns null instead of throwing.\n3. In tests, make the config class accept an injected record (for example a `@TestVisible` static variable), and set it in the test.\n4. Deploy the metadata record with the code, or create it in a post-refresh script.\n\n## Architect recommendation\n\n<Callout type=\"architect\">\nConfiguration should fail safe. A missing settings record must mean \"integration off, loudly logged\", never \"every Product save in the org fails\". And tests must never depend on configuration that happens to exist in one org.\n</Callout>\n\n## Related\n\n- Error: [Too many SOQL queries: 101](/errors/too-many-soql-queries-101)\n",
+   "sort": 15
+  },
+  {
+   "kind": "release",
+   "slug": "spring-27",
+   "title": "Spring ’27",
+   "summary": "The next major release. It reaches orgs in three waves; your instance’s date is on the Salesforce Trust maintenance calendar.",
+   "meta": {
+    "milestones": [
+     {
+      "date": "2026-12-17",
+      "label": "Pre-release Developer Edition sign-ups open"
+     },
+     {
+      "date": "2026-12-21",
+      "label": "Release notes published in Salesforce Help"
+     },
+     {
+      "date": "2027-01-07",
+      "label": "Last chance to refresh sandboxes for preview (before 6 p.m. PT)"
+     },
+     {
+      "date": "2027-01-08",
+      "label": "Sandbox preview begins"
+     },
+     {
+      "date": "2027-01-15",
+      "label": "Production wave 1"
+     },
+     {
+      "date": "2027-02-05",
+      "label": "Production wave 2"
+     },
+     {
+      "date": "2027-02-20",
+      "label": "Production wave 3"
+     }
+    ],
+    "sources": [
+     {
+      "label": "Salesforce Admins: Admin Release Countdown, Spring ’27",
+      "url": "https://admin.salesforce.com/blog/2026/admin-release-countdown-get-ready-for-spring-27",
+      "official": true
+     },
+     {
+      "label": "Salesforce Trust: maintenance calendar",
+      "url": "https://status.salesforce.com/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 0
+  },
+  {
+   "kind": "deadline",
+   "slug": "refresh-tokens-expire-after-30-days-of-inactivity",
+   "title": "Refresh tokens expire after 30 days of inactivity",
+   "summary": "",
+   "meta": {
+    "date": "2026-11-04",
+    "kind": "Security change",
+    "roles": [
+     "developer",
+     "architect",
+     "support"
+    ],
+    "meaning": "An integration user that goes quiet for a month has to re-authorise. Month-end or quarterly jobs are the usual victims.",
+    "action": "List integrations that run less often than every 30 days and plan a keep-alive or a JWT/client-credentials flow.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 0
+  },
+  {
+   "kind": "deadline",
+   "slug": "oauth-2-0-device-flow-limited-to-local-external-client-apps",
+   "title": "OAuth 2.0 device flow limited to local External Client Apps",
+   "summary": "",
+   "meta": {
+    "date": "2026-11-30",
+    "kind": "Enforced update",
+    "roles": [
+     "developer",
+     "architect",
+     "support"
+    ],
+    "meaning": "CLI tools and devices that sign in with the device flow through a classic Connected App stop working.",
+    "action": "Move device-flow logins to a local External Client App.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     },
+     {
+      "label": "Salesforce Ben: Spring ’27, what to expect",
+      "url": "https://www.salesforceben.com/salesforce-spring-27-release-what-to-expect-and-how-to-prepare-part-1/"
+     }
+    ]
+   },
+   "body": "",
+   "sort": 1
+  },
+  {
+   "kind": "deadline",
+   "slug": "soap-login-needs-the-use-any-api-auth-permission",
+   "title": "SOAP login() needs the “Use Any API Auth” permission",
+   "summary": "",
+   "meta": {
+    "date": "2026-12-01",
+    "kind": "Enforced update",
+    "roles": [
+     "admin",
+     "developer",
+     "support"
+    ],
+    "meaning": "Older integrations and data loaders that call SOAP login() fail with an auth error for users without the permission.",
+    "action": "Assign the permission to those users now, and plan the move to OAuth.",
+    "sources": [
+     {
+      "label": "Salesforce Ben: Spring ’27, what to expect",
+      "url": "https://www.salesforceben.com/salesforce-spring-27-release-what-to-expect-and-how-to-prepare-part-1/"
+     },
+     {
+      "label": "Cloudsheer: Spring ’27 release updates checklist",
+      "url": "https://www.cloudsheer.com/blog/salesforce-spring-27-release-updates"
+     }
+    ]
+   },
+   "body": "",
+   "sort": 2
+  },
+  {
+   "kind": "deadline",
+   "slug": "email-domain-allowlist-no-longer-covers-email-verification-exceptions",
+   "title": "Email Domain Allowlist no longer covers email verification exceptions",
+   "summary": "",
+   "meta": {
+    "date": "2026-12-01",
+    "kind": "Enforced update",
+    "roles": [
+     "admin"
+    ],
+    "meaning": "Users you excused from email verification through the allowlist are prompted again.",
+    "action": "Use Authorized Email Domains instead.",
+    "sources": [
+     {
+      "label": "Salesforce Ben: Spring ’27, what to expect",
+      "url": "https://www.salesforceben.com/salesforce-spring-27-release-what-to-expect-and-how-to-prepare-part-1/"
+     },
+     {
+      "label": "Cloudsheer: Spring ’27 release updates checklist",
+      "url": "https://www.cloudsheer.com/blog/salesforce-spring-27-release-updates"
+     }
+    ]
+   },
+   "body": "",
+   "sort": 3
+  },
+  {
+   "kind": "deadline",
+   "slug": "salesforce-to-salesforce-s2s-is-retired",
+   "title": "Salesforce to Salesforce (S2S) is retired",
+   "summary": "",
+   "meta": {
+    "date": "2027-01-15",
+    "dateNote": "With Spring ’27 (your wave may be later)",
+    "kind": "Retirement",
+    "roles": [
+     "admin",
+     "architect",
+     "support"
+    ],
+    "meaning": "Record sharing between orgs through S2S stops. Anything built on PartnerNetworkConnection breaks.",
+    "action": "Check whether S2S is on, pick a replacement (for example MuleSoft or Data Cloud One), export connection history and test in a sandbox.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     },
+     {
+      "label": "Cloudsheer: Spring ’27 release updates checklist",
+      "url": "https://www.cloudsheer.com/blog/salesforce-spring-27-release-updates"
+     }
+    ]
+   },
+   "body": "",
+   "sort": 4
+  },
+  {
+   "kind": "deadline",
+   "slug": "salesforce-connect-cross-org-adapter-drops-legacy-oauth-and-password-auth",
+   "title": "Salesforce Connect cross-org adapter drops legacy OAuth and password auth",
+   "summary": "",
+   "meta": {
+    "date": "2027-01-15",
+    "dateNote": "With Spring ’27 (your wave may be later)",
+    "kind": "Retirement",
+    "roles": [
+     "admin",
+     "architect"
+    ],
+    "meaning": "External objects that read another Salesforce org with legacy auth stop returning data.",
+    "action": "Move those connections to named credentials.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     },
+     {
+      "label": "Salesforce Ben: Spring ’27, what to expect",
+      "url": "https://www.salesforceben.com/salesforce-spring-27-release-what-to-expect-and-how-to-prepare-part-1/"
+     }
+    ]
+   },
+   "body": "",
+   "sort": 5
+  },
+  {
+   "kind": "deadline",
+   "slug": "non-public-fields-removed-from-custom-object-data-in-aura-action-responses",
+   "title": "Non-public fields removed from custom object data in Aura action responses",
+   "summary": "",
+   "meta": {
+    "date": "2027-01-15",
+    "dateNote": "With Spring ’27 (your wave may be later)",
+    "kind": "Enforced update",
+    "roles": [
+     "developer"
+    ],
+    "meaning": "Aura components that quietly relied on non-public fields in server responses get undefined values.",
+    "action": "Test custom Aura components in the preview sandbox and return what you need explicitly.",
+    "sources": [
+     {
+      "label": "Salesforce Ben: Spring ’27, what to expect",
+      "url": "https://www.salesforceben.com/salesforce-spring-27-release-what-to-expect-and-how-to-prepare-part-1/"
+     },
+     {
+      "label": "Salesforce Help: Release Updates",
+      "url": "https://help.salesforce.com/s/articleView?id=release-notes.rn_ru.htm&language=en_US&release=262&type=5",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 6
+  },
+  {
+   "kind": "deadline",
+   "slug": "oauth-username-password-user-agent-and-hybrid-user-agent-flows-retire",
+   "title": "OAuth username-password, user-agent and hybrid user-agent flows retire",
+   "summary": "",
+   "meta": {
+    "date": "2027-02-20",
+    "kind": "Retirement",
+    "roles": [
+     "developer",
+     "architect",
+     "support"
+    ],
+    "meaning": "Integrations that log in with a username and password through a Connected App stop authenticating. Expect a wave of INVALID_GRANT-style incidents in orgs that don’t prepare.",
+    "action": "Move server-to-server integrations to JWT bearer or client credentials before the date.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     },
+     {
+      "label": "Salesforce Ben: Spring ’27, what to expect",
+      "url": "https://www.salesforceben.com/salesforce-spring-27-release-what-to-expect-and-how-to-prepare-part-1/"
+     }
+    ]
+   },
+   "body": "",
+   "sort": 7
+  },
+  {
+   "kind": "deadline",
+   "slug": "sharing-recalculation-becomes-asynchronous",
+   "title": "Sharing recalculation becomes asynchronous",
+   "summary": "",
+   "meta": {
+    "kind": "Enforced update",
+    "roles": [
+     "developer",
+     "architect"
+    ],
+    "meaning": "Code or tests that change ownership or sharing rules and then immediately check access may see the old access for a moment.",
+    "action": "Find Apex tests and flows that assert access straight after a sharing change.",
+    "sources": [
+     {
+      "label": "Cloudsheer: Spring ’27 release updates checklist",
+      "url": "https://www.cloudsheer.com/blog/salesforce-spring-27-release-updates"
+     },
+     {
+      "label": "Salesforce Help: Release Updates",
+      "url": "https://help.salesforce.com/s/articleView?id=release-notes.rn_ru.htm&language=en_US&release=262&type=5",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 8
+  },
+  {
+   "kind": "deadline",
+   "slug": "platform-event-triggers-roll-back-on-unhandled-exceptions",
+   "title": "Platform event triggers roll back on unhandled exceptions",
+   "summary": "",
+   "meta": {
+    "kind": "Enforced update",
+    "roles": [
+     "developer",
+     "support"
+    ],
+    "meaning": "Partial work done before an unhandled exception in a platform event trigger is no longer kept.",
+    "action": "Review platform event triggers for try/catch and retry handling (EventBus.RetryableException).",
+    "sources": [
+     {
+      "label": "Cloudsheer: Spring ’27 release updates checklist",
+      "url": "https://www.cloudsheer.com/blog/salesforce-spring-27-release-updates"
+     },
+     {
+      "label": "Salesforce Help: Release Updates",
+      "url": "https://help.salesforce.com/s/articleView?id=release-notes.rn_ru.htm&language=en_US&release=262&type=5",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 9
+  },
+  {
+   "kind": "deadline",
+   "slug": "connected-apps-support-ends-external-client-apps-replace-them",
+   "title": "Connected Apps support ends; External Client Apps replace them",
+   "summary": "",
+   "meta": {
+    "dateNote": "Summer ’27 (exact date not announced)",
+    "kind": "Retirement",
+    "roles": [
+     "admin",
+     "developer",
+     "architect"
+    ],
+    "meaning": "New integrations should be built on External Client Apps. Existing Connected Apps need a migration plan.",
+    "action": "Inventory Connected Apps and start with the ones that use flows already being retired.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 10
+  },
+  {
+   "kind": "highlight",
+   "slug": "multi-agent-orchestration-is-generally-available",
+   "title": "Multi-Agent Orchestration is generally available",
+   "summary": "",
+   "meta": {
+    "tag": "Agentforce",
+    "roles": [
+     "architect",
+     "developer"
+    ],
+    "body": "Compose specialist agents that hand off and escalate to each other across channels. GA since August 2026.",
+    "meaning": "Agent design is now a solution-architecture topic: which agent owns which job, and where a human takes over.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 0
+  },
+  {
+   "kind": "highlight",
+   "slug": "api-catalog-controls-which-mcp-servers-and-apis-agents-can-call",
+   "title": "API Catalog controls which MCP servers and APIs agents can call",
+   "summary": "",
+   "meta": {
+    "tag": "Agentforce",
+    "roles": [
+     "architect",
+     "admin"
+    ],
+    "body": "A single place to govern the tools and APIs agents are allowed to use.",
+    "meaning": "Treat agent tool access like integration user access: least privilege, reviewed and logged.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 1
+  },
+  {
+   "kind": "highlight",
+   "slug": "security-center-watches-mcp-servers-beta",
+   "title": "Security Center watches MCP servers (beta)",
+   "summary": "",
+   "meta": {
+    "tag": "Security",
+    "roles": [
+     "architect",
+     "support"
+    ],
+    "body": "Tracks configured MCP servers with risk scores and configuration changes. Security Mesh brings external security data into Security Center.",
+    "meaning": "AI tooling now shows up in security reviews and incident timelines.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 2
+  },
+  {
+   "kind": "highlight",
+   "slug": "scale-center-sends-org-health-alerts-to-slack",
+   "title": "Scale Center sends org-health alerts to Slack",
+   "summary": "",
+   "meta": {
+    "tag": "Operations",
+    "roles": [
+     "support",
+     "architect"
+    ],
+    "body": "Alerts and root-cause analysis for performance problems, depending on edition and support plan.",
+    "meaning": "Production support teams can hear about row locks and slow queries before users raise a case.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 3
+  },
+  {
+   "kind": "highlight",
+   "slug": "data-360-resolves-parent-child-hierarchies-for-agent-grounding",
+   "title": "Data 360 resolves parent-child hierarchies for agent grounding",
+   "summary": "",
+   "meta": {
+    "tag": "Data 360",
+    "roles": [
+     "architect"
+    ],
+    "body": "Agents can be grounded on related-record hierarchies, including zero-copy data from Snowflake, Databricks and BigQuery.",
+    "meaning": "Data model decisions (what’s a parent, what’s zero-copy) now directly shape agent answers.",
+    "sources": [
+     {
+      "label": "Salesforce: Winter ’27 architect highlights",
+      "url": "https://www.salesforce.com/blog/winter-27-release-architect-highlights/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 4
+  },
+  {
+   "kind": "cert-update",
+   "slug": "new-salesforce-certified-aiforce-foundations",
+   "title": "New: Salesforce Certified AIforce Foundations",
+   "summary": "",
+   "meta": {
+    "date": "2026-12-21",
+    "body": "Announced 1 December 2026; exams from 21 December. 40 scored questions, 70 minutes, 65% to pass. Sections: AIforce and Headless Toolkit 34%, AI Skills 23%, Slack 22%, Agentforce Coworker 21%. A $39 introductory price applies if you register by 31 March 2027 and sit the exam by 30 April 2027.",
+    "meaning": "A cheap, entry-level AI credential. Worth taking after Level 1 if you want an AI badge on your profile early.",
+    "sources": [
+     {
+      "label": "Salesforce Time: AIforce Foundations announced",
+      "url": "https://salesforcetime.com/2026/12/01/salesforce-announces-a-new-certification-aiforce-foundations/"
+     },
+     {
+      "label": "Trailhead Academy",
+      "url": "https://trailheadacademy.salesforce.com/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 0
+  },
+  {
+   "kind": "cert-update",
+   "slug": "2026-certification-renames-and-retirements",
+   "title": "2026 certification renames and retirements",
+   "summary": "",
+   "meta": {
+    "body": "Reports list 16 renamed and 24 retired credentials in 2026, including B2B Solution Architect, CPQ Administrator and several Marketing Cloud and MuleSoft exams. Holders keep their credentials; retired exams simply stop being offered.",
+    "meaning": "Check an exam is still offered on Trailhead Academy before you plan your next one. The core path on this site (Admin, Platform Developer I and II, Architect) is unaffected.",
+    "sources": [
+     {
+      "label": "SF Learners Hub: 2026 renames and retirements",
+      "url": "https://sflearnershub.com/blog/salesforce-certification-changes-2026-major-renames-retirements-and-what-every-trailblazer-needs-to-know"
+     },
+     {
+      "label": "Trailhead Academy",
+      "url": "https://trailheadacademy.salesforce.com/",
+      "official": true
+     }
+    ]
+   },
+   "body": "",
+   "sort": 1
+  }
+ ]
+}

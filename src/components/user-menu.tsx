@@ -199,6 +199,12 @@ function AccountMenu() {
               </Link>
             )}
             {admin && (
+              <Link href="/admin/content" className={item}>
+                <Icon d="M4 5h16M4 10h16M4 15h10M4 20h7" />
+                Manage content
+              </Link>
+            )}
+            {admin && (
               <Link href="/admin/proctoring" className={item}>
                 <Icon d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Zm-3 9 2 2 4-4" />
                 Exam integrity

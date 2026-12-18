@@ -21,6 +21,11 @@ export const examRules: Record<string, ExamRules> = {
   admin: standard,
   "platform-developer-1": { ...standard, passPct: 72 },
   "platform-developer-2": { ...standard, passPct: 75 },
+  // Levels 4-7: 18 seeded questions each (2026-12-18), so attempts draw 15 of 18 and differ.
+  "architect-thinking": { ...standard, minutes: 25, passPct: 75 },
+  "war-rooms": { ...standard, minutes: 25, passPct: 75 },
+  "domain-architectures": { ...standard, minutes: 25, passPct: 75 },
+  "mock-project": { ...standard, minutes: 25, passPct: 75 },
 };
 
 export const examLevels = () => Object.keys(examRules);

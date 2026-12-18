@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { certUpdates, curatedAsOf, deadlines, highlights, release } from "@/content/updates";
 import { feedSources, getSalesforceFeeds, getToday } from "@/lib/feeds";
+import { releaseNotes } from "@/lib/library";
 import { FeedList } from "./feed-list";
 import { formatDate } from "./format";
 import { Sources, UpdatesBoard } from "./updates-board";
@@ -11,8 +11,9 @@ export const metadata: Metadata = {
 };
 
 export default async function UpdatesPage() {
-  const [feeds, today] = await Promise.all([getSalesforceFeeds(), getToday()]);
-  const next = release.milestones.find((m) => m.date >= today);
+  const [feeds, today, notes] = await Promise.all([getSalesforceFeeds(), getToday(), releaseNotes()]);
+  const { release, deadlines, highlights, certUpdates, checkedAt } = notes;
+  const next = release?.milestones.find((m) => m.date >= today);
 
   return (
     <div className="space-y-12">
@@ -25,6 +26,7 @@ export default async function UpdatesPage() {
         </p>
       </header>
 
+      {release && (
       <section aria-labelledby="release" className="rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 to-white p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2 id="release" className="text-2xl font-semibold text-ink-900">Next release: {release.name}</h2>
@@ -50,6 +52,7 @@ export default async function UpdatesPage() {
         </ol>
         <Sources sources={release.sources} />
       </section>
+      )}
 
       <UpdatesBoard deadlines={deadlines} highlights={highlights} certUpdates={certUpdates} today={today} />
 
@@ -79,7 +82,7 @@ export default async function UpdatesPage() {
       </section>
 
       <footer className="border-t border-ink-100 pt-6 text-xs text-ink-500">
-        Curated summaries checked on {formatDate(curatedAsOf)}. Salesforce can move or cancel release updates, so confirm dates in
+        Curated summaries last updated {checkedAt ? formatDate(checkedAt) : "recently"}. Salesforce can move or cancel release updates, so confirm dates in
         Setup → Release Updates and the official release notes before acting. Third-party sources are labelled; items marked “official” come
         from Salesforce.
       </footer>

@@ -44,6 +44,7 @@ export function Mermaid({ chart, caption }: { chart: string; caption?: string })
     (async () => {
       const mermaid = (await import("mermaid")).default;
       mermaid.initialize({
+        securityLevel: "strict", // charts can come from the database: keep Mermaid sanitising its SVG
         startOnLoad: false,
         theme: "base",
         fontFamily: "var(--font-geist-sans), system-ui, sans-serif",

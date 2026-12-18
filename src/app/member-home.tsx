@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { deepDives, errors, labs, levels, modules, warRooms, decisions, scenarioSets } from "@/content/registry";
+import { deepDives, labs, levels, modules, warRooms, decisions, scenarioSets } from "@/content/registry";
+import { listErrors } from "@/lib/library";
 import { FadeIn } from "@/components/fade-in";
 import { HeroIllustration } from "@/components/hero-illustration";
 import { CountUp } from "@/components/count-up";
@@ -54,7 +55,8 @@ const features = [
 ];
 
 /** Home for signed-in learners (and everyone when sign-in is switched off). */
-export function MemberHome() {
+export async function MemberHome() {
+  const errors = await listErrors();
   const stats = [
     { n: modules.length, label: "modules" },
     { n: deepDives.length, label: "deep dives" },

@@ -12,12 +12,17 @@ npm run build   # production build
 
 ## How content works
 
-All content is MDX, one file per piece, laid out by a fixed template.
+**In the database** (edited on the site, no deploy needed):
+
+- **Questions** (practice sets and level exams): `/admin/questions`. Code seed: `src/content/question-bank/`.
+- **Incidents, the Error Encyclopedia and the release notes on /updates**: `/admin/content`. Code seed: `src/content/seed/library.json`, inserted once by `npm run build` (`scripts/migrate.mjs`); after that the database is the source of truth. Bodies are MDX, checked on save so they can only use the components listed below with plain values (no imports or code).
+- **Daily additions**: Vercel Cron calls `/api/cron/daily-content` at 01:00 UTC. It adds 3 practice questions, 1 exam question, 1 incident and 1 error entry a day, and on Mondays checks official Salesforce sources for release changes. What goes live on its own is chosen on `/admin/content` (default: practice questions, illustrative incidents and errors; exam questions, real incidents and release changes wait as drafts). Needs `ANTHROPIC_API_KEY` and `CRON_SECRET`.
+
+**In code** (MDX, one file per piece, laid out by a fixed template):
 
 | Type | Body file | Template |
 | --- | --- | --- |
 | Module | `src/content/modules/<slug>.mdx` | `content-templates/module.mdx` |
-| Error entry | `src/content/errors/<slug>.mdx` | `content-templates/error.mdx` |
 | War room | `src/content/war-rooms/<slug>.mdx` | `content-templates/war-room.mdx` |
 | Decision question | `src/content/decisions/<slug>.mdx` | `content-templates/decision.mdx` |
 | Scenario question set | `src/content/scenarios/<slug>.mdx` | `content-templates/scenario-set.mdx` |
@@ -30,6 +35,7 @@ MDX files can use these components without importing them:
 - `<DebugFlow title="..." steps={["...", "..."]} />` for step-by-step diagnosis paths
 - `<ChoiceQuiz question="..." choices={[{ label, verdict: "best|possible|wrong", explanation }]} />` for war room diagnoses, decisions and scenario questions
 - `<Reveal label="...">` to hide a root cause until the learner opens it
+- `<Compare>`, `<Flow>`, `<Mermaid chart={`...`} />` and `<DeepDive slug="..." />` for comparisons, flows, diagrams and deep-dive links
 
 ## Stack
 
@@ -52,3 +58,5 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 | `BETTER_AUTH_URL` | no | Defaults to the Vercel production domain. Sign-in also works on every Vercel alias/preview of the project; add other custom domains to `AUTH_ALLOWED_HOSTS` (comma separated). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables "Continue with Google". Redirect URI: `<site>/api/auth/callback/google`. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | no | Enables "Continue with GitHub". Callback: `<site>/api/auth/callback/github`. |
+| `ANTHROPIC_API_KEY` | no | Turns on the AI question generator on `/admin/questions` and the daily content job. |
+| `CRON_SECRET` | no | Lets Vercel Cron call `/api/cron/reminders` and `/api/cron/daily-content`. Any long random string. |

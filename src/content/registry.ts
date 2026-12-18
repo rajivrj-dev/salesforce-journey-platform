@@ -1,5 +1,6 @@
 /**
- * Single source of truth for what exists on the site.
+ * What exists on the site. Incidents and errors live in the database (see src/lib/content-store.ts);
+ * only their types are here.
  * Each entry's body lives in an MDX file under src/content/<type>/<slug>.mdx.
  * To add content: add an entry here and create the matching MDX file from content-templates/.
  */
@@ -127,25 +128,6 @@ export const modules: Module[] = [
   { slug: "globalmart-delivery", level: "mock-project", number: 27, title: "GlobalMart: Delivery and Go-Live", summary: "Test, rehearse the migration, run the cutover weekend and support the first month." },
 ];
 
-export const errors: ErrorEntry[] = [
-  { slug: "required-field-missing", code: "REQUIRED_FIELD_MISSING", category: "Data", summary: "A record was saved without a value in a required field." },
-  { slug: "duplicates-detected", code: "DUPLICATES_DETECTED", category: "Data", summary: "A duplicate rule blocked the save." },
-  { slug: "field-custom-validation-exception", code: "FIELD_CUSTOM_VALIDATION_EXCEPTION", category: "Data", summary: "A validation rule rejected the record." },
-  { slug: "insufficient-access-or-readonly", code: "INSUFFICIENT_ACCESS_OR_READONLY", category: "Security", summary: "The user can't edit this record." },
-  { slug: "insufficient-access-on-cross-reference-entity", code: "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY", category: "Security", summary: "The user can't access a record this one points to." },
-  { slug: "cannot-insert-update-activate-entity", code: "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY", category: "Automation", summary: "A trigger or flow failed during the save." },
-  { slug: "unable-to-lock-row", code: "UNABLE_TO_LOCK_ROW", category: "Locking", summary: "Two processes tried to update the same record at once." },
-  { slug: "apex-cpu-time-limit-exceeded", code: "Apex CPU time limit exceeded", category: "Apex", summary: "The transaction used more than its CPU time limit." },
-  { slug: "too-many-soql-queries-101", code: "Too many SOQL queries: 101", category: "Apex", summary: "A transaction ran more than 100 SOQL queries." },
-  { slug: "mixed-dml-operation", code: "MIXED_DML_OPERATION", category: "Apex", summary: "Setup and non-setup objects were changed in the same transaction." },
-  { slug: "callout-from-trigger", code: "Callout from triggers are currently not supported", category: "Integration", summary: "A trigger tried to call an external system in the middle of a save." },
-  { slug: "uncommitted-work-pending", code: "You have uncommitted work pending", category: "Integration", summary: "Apex made a callout after changing data in the same transaction." },
-  { slug: "unauthorized-endpoint", code: "Unauthorized endpoint", category: "Integration", summary: "Apex called a URL that Salesforce hasn't been told to trust." },
-  { slug: "callout-read-timed-out", code: "System.CalloutException: Read timed out", category: "Integration", summary: "The external system took longer to answer than the callout timeout." },
-  { slug: "callout-unauthorized-401", code: "401 Unauthorized (invalid or expired token)", category: "Integration", summary: "The external API rejected the access token Salesforce sent." },
-  { slug: "list-has-no-rows", code: "List has no rows for assignment to SObject", category: "Apex", summary: "A query that must return one record returned none." },
-];
-
 export const warRooms: WarRoom[] = [
   { slug: "cant-create-opportunities", number: 1, title: "Users can't create Opportunities", summary: "Sales is blocked in the last week of the quarter. Find the cause." },
   { slug: "customers-charged-twice", number: 2, title: "Customers charged twice", summary: "Black Friday morning, and the payment gateway shows two charges for dozens of orders." },
@@ -158,26 +140,6 @@ export const decisions: Decision[] = [
   { slug: "sync-products-to-erp", title: "Sending product changes to the ERP", summary: "Trigger callout, Queueable, Platform Events, Change Data Capture or middleware?" },
   { slug: "where-to-store-integration-secrets", title: "Where to keep integration secrets", summary: "Custom metadata, custom settings or Named and External Credentials?" },
   { slug: "show-payment-transactions", title: "Showing payment transactions in Salesforce", summary: "External objects, a copied object, or a live lookup in a component?" },
-];
-
-/** Incident Library: real public production incidents and illustrative GlobalMart ones. Body: src/content/incidents/<slug>.mdx */
-export const incidents: IncidentEntry[] = [
-  { slug: "salesforce-na14-outage-2016", title: "The NA14 outage and five lost hours", org: "Salesforce", when: "2016", kind: "Real public event", category: "Platform outage", summary: "A database integrity failure forced a restore from backup and erased five hours of customer data." },
-  { slug: "salesforce-permissions-incident-2019", title: "The script that gave everyone access", org: "Salesforce", when: "2019", kind: "Real public event", category: "Security", summary: "A database script granted broad data access in Pardot-linked orgs, and Salesforce cut off 100+ instances to contain it." },
-  { slug: "salesforce-dns-outage-2021", title: "The emergency DNS change", org: "Salesforce", when: "2021", kind: "Real public event", category: "Deployment", summary: "A DNS change pushed globally through an emergency process locked customers out for about five hours." },
-  { slug: "experience-cloud-guest-user-leaks-2023", title: "Public sites leaking private data", org: "Many Salesforce customers", when: "2023", kind: "Real public event", category: "Security", summary: "Misconfigured guest user access exposed Social Security and bank numbers on public Experience Cloud sites." },
-  { slug: "unc6040-vishing-data-loader-2025", title: "The phone call that installed Data Loader", org: "Many Salesforce customers", when: "2025", kind: "Real public event", category: "Security", summary: "Attackers posing as IT support talked employees into authorising a malicious connected app, then exported data." },
-  { slug: "salesloft-drift-oauth-token-theft-2025", title: "Stolen OAuth tokens from a trusted app", org: "Salesloft Drift customers", when: "2025", kind: "Real public event", category: "Security", summary: "Tokens stolen from a third-party chat app were used to export data from hundreds of Salesforce orgs and hunt for secrets." },
-  { slug: "gainsight-connected-app-tokens-2025", title: "When Salesforce revoked a vendor's tokens", org: "Gainsight customers", when: "2025", kind: "Real public event", category: "Security", summary: "Unusual activity through a vendor's connected apps led Salesforce to revoke every token and pull the apps." },
-  { slug: "heroku-outage-2025", title: "The update that cut off the network", org: "Heroku", when: "2025", kind: "Real public event", category: "Platform outage", summary: "An unplanned automatic OS update broke outbound networking, and the status tools went down with it." },
-  { slug: "cloudflare-outage-2025", title: "The config file that doubled in size", org: "Cloudflare", when: "2025", kind: "Real public event", category: "Cloud and internet", summary: "A permissions change doubled a generated file past a hard limit, and code crashed instead of coping." },
-  { slug: "aws-us-east-1-outage-2025", title: "A DNS race condition and a cascading recovery", org: "AWS", when: "2025", kind: "Real public event", category: "Cloud and internet", summary: "An empty DNS record took down DynamoDB in us-east-1, and every recovery step triggered the next failure." },
-  { slug: "google-cloud-outage-2025", title: "A null pointer with no feature flag", org: "Google Cloud", when: "2025", kind: "Real public event", category: "Deployment", summary: "Unflagged new code crashed on blank fields replicated worldwide, and restarts overloaded the database." },
-  { slug: "crowdstrike-channel-file-291-2024", title: "21 fields expected, 20 supplied", org: "CrowdStrike", when: "2024", kind: "Real public event", category: "Deployment", summary: "A content update that passed validation crashed more than 8 million Windows machines at once." },
-  { slug: "knight-capital-deployment-2012", title: "$460 million in 45 minutes", org: "Knight Capital", when: "2012", kind: "Real public event", category: "Deployment", summary: "An incomplete deployment and a reused flag woke dead code that flooded the market with orders." },
-  { slug: "globalmart-black-friday-cpu-storm", title: "Black Friday CPU storm", org: "GlobalMart (fictional)", when: "Illustrative", kind: "Illustrative", category: "Governor limits", summary: "A loyalty recalculation that scaled with order history hit CPU limits at peak, and retries made it worse." },
-  { slug: "globalmart-sharing-recalculation-freeze", title: "The reorg that froze the org", org: "GlobalMart (fictional)", when: "Illustrative", kind: "Illustrative", category: "Large data", summary: "One role change triggered a sharing recalculation over 4.2 million records owned by an integration user." },
-  { slug: "globalmart-retry-storm", title: "The retry storm after the ERP came back", org: "GlobalMart (fictional)", when: "Illustrative", kind: "Illustrative", category: "Integration", summary: "18,000 queued jobs retried in the same second, knocked the ERP over again and drained shared limits." },
 ];
 
 export const scenarioSets: ScenarioSet[] = [
