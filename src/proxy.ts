@@ -27,6 +27,35 @@ function toLanding(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
+/** The two prerendered versions of "/": the landing page and the learner's home. */
+const HOME_VERSIONS = new Set(["/welcome", "/home"]);
+
+function rewriteTo(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  return NextResponse.rewrite(url);
+}
+
+/**
+ * "/" serves one of two prerendered pages, chosen here, so its headline is in the very first HTML
+ * instead of waiting behind a loader for a per-request session check (that wait was the slow Largest
+ * Contentful Paint on phones). The URL stays "/". If the session check fails, "/" renders on demand
+ * (app/page.tsx), which works out the same thing itself.
+ */
+async function home(request: NextRequest) {
+  if (!getSessionCookie(request)) return rewriteTo(request, "/welcome");
+  let result;
+  try {
+    result = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
+  } catch (e) {
+    console.error("[proxy] session check failed", e);
+    return NextResponse.next();
+  }
+  const res = rewriteTo(request, result.response ? "/home" : "/welcome");
+  for (const cookie of result.headers.getSetCookie()) res.headers.append("set-cookie", cookie);
+  return res;
+}
+
 /**
  * Sends signed-out visitors to the landing page, remembering where they were going.
  * The session is verified, not just present: a made-up cookie no longer opens member pages.
@@ -37,6 +66,9 @@ function toLanding(request: NextRequest) {
  */
 export async function proxy(request: NextRequest) {
   if (!isAuthConfigured()) return NextResponse.next();
+  if (request.nextUrl.pathname === "/") return home(request);
+  // Internal names for the two prerendered versions of "/".
+  if (HOME_VERSIONS.has(request.nextUrl.pathname)) return NextResponse.redirect(new URL("/", request.url));
   if (isPublic(request.nextUrl.pathname)) return NextResponse.next();
   // Fast path: no session cookie at all.
   if (!getSessionCookie(request)) return toLanding(request);

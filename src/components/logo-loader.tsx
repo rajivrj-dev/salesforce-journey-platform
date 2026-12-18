@@ -4,7 +4,8 @@ const milestones = ["Admin", "Developer", "Consultant", "Architect"];
 
 /**
  * Full-area loading state: the logo traces its career line while two orbit rings turn.
- * Pure CSS, so it can render from loading.tsx before any JavaScript arrives.
+ * Pure CSS, so it shows before any JavaScript arrives. There is deliberately no app-wide loading.tsx:
+ * a boundary around every page held each headline back behind this loader and slowed LCP on phones.
  * It fades in after a short delay so fast page changes never flash it.
  */
 export function LogoLoader({ size = "page", className = "" }: { size?: "page" | "section"; className?: string }) {
