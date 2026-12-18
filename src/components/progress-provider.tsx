@@ -90,7 +90,7 @@ async function api(method: "GET" | "POST" | "DELETE", body?: unknown) {
   return (await res.json()) as Snapshot;
 }
 
-function useProgressState(cat: Catalog) {
+function useProgressState(cat: Catalog, catalogReady: boolean) {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [done, setDone] = useState<string[]>([]);
@@ -116,8 +116,9 @@ function useProgressState(cat: Catalog) {
   }, []);
 
   // Load progress: from the server when signed in (merging any guest progress first), else from this browser.
+  // Waits for the catalog, which decides which stored ids are real.
   useEffect(() => {
-    if (sessionPending) return;
+    if (sessionPending || !catalogReady) return;
     let cancelled = false;
     (async () => {
       if (!userId) {
@@ -147,7 +148,7 @@ function useProgressState(cat: Catalog) {
     return () => {
       cancelled = true;
     };
-  }, [userId, sessionPending, applySnapshot, cat]);
+  }, [userId, sessionPending, catalogReady, applySnapshot, cat]);
 
   /** Re-read server progress, e.g. after an exam pass the server recorded. */
   const refresh = useCallback(async () => {
@@ -249,8 +250,29 @@ export type Progress = ReturnType<typeof useProgressState>;
 
 const ProgressContext = createContext<Progress | null>(null);
 
-export function ProgressProvider({ catalog, children }: { catalog: Catalog; children: ReactNode }) {
-  const value = useProgressState(catalog);
+const EMPTY_CATALOG: Catalog = { modules: [], deepDives: [], warRooms: [], decisions: [], scenarioSets: [], labs: [], retired: [] };
+
+/** The course catalog comes from the database through /api/catalog, once per page load. */
+function useCatalog(): Catalog | null {
+  const [cat, setCat] = useState<Catalog | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const load = (attempt: number) =>
+      fetch("/api/catalog")
+        .then((r) => (r.ok ? (r.json() as Promise<Catalog>) : Promise.reject(new Error(`catalog ${r.status}`))))
+        .then((c) => !cancelled && setCat(c))
+        .catch(() => !cancelled && attempt < 3 && setTimeout(() => load(attempt + 1), 2000 * attempt));
+    load(1);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return cat;
+}
+
+export function ProgressProvider({ children }: { children: ReactNode }) {
+  const cat = useCatalog();
+  const value = useProgressState(cat ?? EMPTY_CATALOG, cat !== null);
   return <ProgressContext value={value}>{children}</ProgressContext>;
 }
 
