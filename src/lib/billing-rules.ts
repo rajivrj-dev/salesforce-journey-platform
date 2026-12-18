@@ -50,6 +50,8 @@ export function isProPath(pathname: string): boolean {
   if (a === "deep-dive" && b) return levelOfDive.has(b) ? isProLevel(levelOfDive.get(b)) : false;
   if (a === "labs" && b) return levelOfLab.has(b) ? isProLevel(levelOfLab.get(b)) : false;
   if (a === "war-rooms" && b) return true;
+  // The Gauntlet overview and Hall of Fame stay open as a teaser; running a trial is Pro.
+  if (a === "gauntlet" && b === "attempt") return true;
   return false;
 }
 
@@ -67,6 +69,7 @@ export function isProActivity(id: string): boolean {
     case "exam":
       return isProLevel(p.slug);
     case "war-room":
+    case "gauntlet":
       return true;
     default:
       return false;

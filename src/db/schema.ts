@@ -569,7 +569,7 @@ export const proctorSession = pgTable(
   {
     /** "<kind>:<refId>", e.g. "exam:<attempt id>". */
     id: text("id").primaryKey(),
-    kind: text("kind").$type<"exam">().notNull(),
+    kind: text("kind").$type<"exam" | "gauntlet">().notNull(),
     refId: text("ref_id").notNull(),
     userId: userRef(),
     status: text("status").$type<"active" | "clean" | "flagged" | "terminated">().notNull().default("active"),
@@ -610,6 +610,47 @@ export const proctorEvent = pgTable(
     at: timestamp("at").notNull().defaultNow(),
   },
   (t) => [index("proctor_event_session_idx").on(t.sessionId, t.at)],
+);
+
+/* The Gauntlet: elite multi-stage trials (src/lib/gauntlet-store.ts). One row per attempt; graded stage by stage on the server. */
+
+export type GauntletStageResponse = {
+  stageId: string;
+  /** Per item id: the learner's picks as SHOWN option indexes (order items: the full shown-index sequence). */
+  picks: Record<string, number[]>;
+  score: number;
+  max: number;
+  late: boolean;
+  submittedAt: string;
+};
+
+export const gauntletAttempt = pgTable(
+  "gauntlet_attempt",
+  {
+    id: text("id").primaryKey(),
+    userId: userRef(),
+    trial: text("trial").notNull(),
+    status: text("status").$type<"open" | "passed" | "failed">().notNull().default("open"),
+    /** Stage ids served so far, in order; the last one is current while the attempt is open. */
+    path: jsonb("path").$type<string[]>().notNull().default([]),
+    /** Per item id: original option indexes in the order shown. Fixed when the stage is served. */
+    orders: jsonb("orders").$type<Record<string, number[]>>().notNull().default({}),
+    responses: jsonb("responses").$type<GauntletStageResponse[]>().notNull().default([]),
+    score: integer("score").notNull().default(0),
+    /** The trial's best possible score when the attempt started. */
+    maxScore: integer("max_score").notNull(),
+    /** A critical call was made: fails the attempt whatever the score. */
+    fatal: boolean("fatal").notNull().default(false),
+    /** A stage ran out of time. */
+    late: boolean("late").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    /** When the proctored session began (null = rules screen only, no content shown yet). */
+    begunAt: timestamp("begun_at"),
+    stageStartedAt: timestamp("stage_started_at"),
+    stageDeadline: timestamp("stage_deadline"),
+    finishedAt: timestamp("finished_at"),
+  },
+  (t) => [index("gauntlet_attempt_user_idx").on(t.userId, t.trial), index("gauntlet_attempt_trial_idx").on(t.trial, t.status, t.finishedAt)],
 );
 
 /*

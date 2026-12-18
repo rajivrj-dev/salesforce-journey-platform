@@ -6,8 +6,9 @@
 import * as registry from "@/content/registry";
 import { examLevels } from "@/lib/exam-rules";
 import { isDayKey } from "@/lib/day";
+import { gauntletTrials, ultimateBadge } from "@/content/gauntlet/catalog";
 
-export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario" | "lab" | "exam" | "daily";
+export type ActivityKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario" | "lab" | "exam" | "daily" | "gauntlet";
 
 /** Activity ids look like "module:crm-basics" or "war-room:customers-charged-twice". */
 export type ActivityId = `${ActivityKind}:${string}`;
@@ -24,6 +25,8 @@ export const XP: Record<ActivityKind, number> = {
   exam: 400,
   /** Finishing a day's challenge ("daily:YYYY-MM-DD"). Only the server can award this (see src/lib/daily-store.ts). */
   daily: 50,
+  /** Clearing a Gauntlet trial ("gauntlet:<trial>"). Only the server can award this (see src/lib/gauntlet-store.ts). */
+  gauntlet: 1000,
 };
 
 export const kindLabel: Record<ActivityKind, string> = {
@@ -35,6 +38,7 @@ export const kindLabel: Record<ActivityKind, string> = {
   lab: "Scenario lab",
   exam: "Level exam",
   daily: "Daily challenge",
+  gauntlet: "Gauntlet trial",
 };
 
 export type Rank = { name: string; minXp: number; /** Same as minXp. */ xp: number; level: string; blurb: string };
@@ -90,7 +94,7 @@ export function nextRankHint({ xp, next, examGate }: Pick<ReturnType<typeof rank
 }
 
 /** Kinds only the server may record (graded or submitted server-side), never claimed from the browser. */
-export const serverAwardedKinds: ActivityKind[] = ["exam", "lab", "daily"];
+export const serverAwardedKinds: ActivityKind[] = ["exam", "lab", "daily", "gauntlet"];
 
 export const isServerAwarded = (id: string) => serverAwardedKinds.some((k) => id.startsWith(`${k}:`));
 
@@ -118,6 +122,7 @@ export function catalog(): Record<ActivityKind, Slugged[]> {
     exam: examLevels().map((slug) => ({ slug, level: slug })),
     // One per UTC day; recognised by isKnownActivity, not listed.
     daily: [],
+    gauntlet: gauntletTrials.map((t) => ({ slug: t.slug })),
   };
 }
 
@@ -141,7 +146,8 @@ export const totalXp = (ids: Iterable<string>) => {
 
 /* ---------- Badges ---------- */
 
-export type BadgeTone = "blue" | "gold";
+/** ultimate = Gauntlet badges, the rarest on the site. */
+export type BadgeTone = "blue" | "gold" | "ultimate";
 
 export type Badge = {
   id: string;
@@ -292,6 +298,28 @@ achievementBadges.push(
   },
 );
 
-export const allBadges = [...levelBadges, ...achievementBadges];
+/** One rare badge per Gauntlet trial, plus the ultimate badge for clearing them all. */
+export const gauntletBadges: Badge[] = [
+  ...gauntletTrials.map(
+    (t): Badge => ({
+      id: `gauntlet:${t.slug}`,
+      name: t.badge.name,
+      description: `Clear the ${t.title} trial in the Gauntlet.`,
+      icon: t.badge.icon,
+      tone: "ultimate",
+      progress: (d) => (d.has(`gauntlet:${t.slug}`) ? 1 : 0),
+    }),
+  ),
+  {
+    id: ultimateBadge.id,
+    name: ultimateBadge.name,
+    description: "Clear every Gauntlet trial. The rarest badge on the site.",
+    icon: ultimateBadge.icon,
+    tone: "ultimate",
+    progress: (d) => allOf(d, gauntletTrials.map((t) => `gauntlet:${t.slug}`)),
+  },
+];
+
+export const allBadges = [...levelBadges, ...achievementBadges, ...gauntletBadges];
 
 export const earnedBadges = (done: Set<string>) => allBadges.filter((b) => b.progress(done) === 1);

@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { CommunityError, checkLinks, pointsByUser } from "@/lib/community-store";
-import { earnedBadges, rankFor, totalXp, isKnownActivity } from "@/lib/gamification";
+import { earnedBadges, rankFor, totalXp, isKnownActivity, type BadgeTone } from "@/lib/gamification";
 import { levels } from "@/content/registry";
 import { cleanProfile, TALENT_PAGE_SIZE, type ProfileInput } from "@/lib/talent-rules";
 
@@ -100,7 +100,7 @@ export type PublicProfile = ProfileInput & {
   xp: number;
   rank: string;
   examsPassed: { number: number; title: string }[];
-  badges: { id: string; name: string; icon: string; tone: "blue" | "gold" }[];
+  badges: { id: string; name: string; icon: string; tone: BadgeTone }[];
   points: number;
   accepted: number;
   solved: number;

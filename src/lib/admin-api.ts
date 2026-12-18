@@ -5,10 +5,11 @@ import { isAdmin } from "@/lib/admin";
 import { currentUserId } from "@/lib/auth";
 import { ExamError } from "@/lib/exam-store";
 import { QuestionError } from "@/lib/question-store";
+import { GauntletError } from "@/lib/gauntlet-store";
 
 /**
  * Runs an admin API handler: 404 for anyone not listed in ADMIN_EMAILS (so the route
- * doesn't advertise itself), same-origin JSON only, and QuestionError/ExamError refusals as { message }.
+ * doesn't advertise itself), same-origin JSON only, and QuestionError/ExamError/GauntletError refusals as { message }.
  */
 export async function withAdmin(req: Request, fn: (userId: string, body: Record<string, unknown>) => Promise<unknown>) {
   await connection(); // per request, never prerendered at build time
@@ -21,7 +22,7 @@ export async function withAdmin(req: Request, fn: (userId: string, body: Record<
   try {
     return Response.json((await fn(userId, body && typeof body === "object" ? body : {})) ?? { ok: true });
   } catch (e) {
-    if (e instanceof QuestionError || e instanceof ExamError) return Response.json({ message: e.message }, { status: e.status });
+    if (e instanceof QuestionError || e instanceof ExamError || e instanceof GauntletError) return Response.json({ message: e.message }, { status: e.status });
     throw e;
   }
 }
