@@ -719,3 +719,37 @@ export const billingEvent = pgTable("billing_event", {
   event: text("event").notNull(),
   receivedAt: timestamp("received_at").notNull().defaultNow(),
 });
+
+/* ---------- Content library (incidents, errors, release notes), edited from /admin/content ---------- */
+
+/**
+ * One row per published piece of library content. Seeded once from src/content/seed/library.json
+ * (scripts/migrate.mjs); after that the database is the source of truth.
+ */
+export const contentEntry = pgTable(
+  "content_entry",
+  {
+    /** "incident", "error", "release", "deadline", "highlight" or "cert-update". */
+    kind: text("kind").notNull(),
+    /** URL slug, unique per kind. Stored in completions for incidents: never rename or reuse. */
+    slug: text("slug").notNull(),
+    /** "draft" (hidden), "published" (live) or "retired" (hidden). */
+    status: text("status").notNull().default("draft"),
+    /** "seed", "admin" or "ai" (written by the daily job or the generator). */
+    source: text("source").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull().default(""),
+    /** Kind-specific fields, checked by src/lib/content-kinds.ts. */
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    /** MDX body for incidents and errors, rendered with a restricted component set. */
+    body: text("body").notNull().default(""),
+    sort: integer("sort").notNull().default(0),
+    /** For generated entries: the model and the brief it was given. */
+    note: text("note"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    publishedAt: timestamp("published_at"),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.slug] }), index("content_entry_kind_status_idx").on(t.kind, t.status)],
+);

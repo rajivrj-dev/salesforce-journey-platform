@@ -7,6 +7,10 @@ import { questions as seedExamFundamentals } from "@/content/question-bank/exam-
 import { questions as seedExamAdmin } from "@/content/question-bank/exam-admin";
 import { questions as seedExamPd1 } from "@/content/question-bank/exam-platform-developer-1";
 import { questions as seedExamPd2 } from "@/content/question-bank/exam-platform-developer-2";
+import { questions as seedExamArc } from "@/content/question-bank/exam-architect-thinking";
+import { questions as seedExamWar } from "@/content/question-bank/exam-war-rooms";
+import { questions as seedExamDom } from "@/content/question-bank/exam-domain-architectures";
+import { questions as seedExamMock } from "@/content/question-bank/exam-mock-project";
 import {
   difficulties,
   getBank,
@@ -50,6 +54,10 @@ const seedExamBanks: Record<string, Question[]> = {
   "exam-admin": seedExamAdmin,
   "exam-platform-developer-1": seedExamPd1,
   "exam-platform-developer-2": seedExamPd2,
+  "exam-architect-thinking": seedExamArc,
+  "exam-war-rooms": seedExamWar,
+  "exam-domain-architectures": seedExamDom,
+  "exam-mock-project": seedExamMock,
 };
 
 function seedRows(): (typeof question.$inferInsert)[] {
@@ -360,7 +368,7 @@ type Db = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 export async function createDrafts(
   bankId: string,
   items: QuestionInput[],
-  meta: { userId: string; source: "admin" | "ai"; note?: string },
+  meta: { userId: string | null; source: "admin" | "ai"; note?: string },
 ): Promise<string[]> {
   const bank = getBank(bankId);
   if (!bank) throw new QuestionError("Unknown bank.");

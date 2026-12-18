@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { errors } from "@/content/registry";
+import { listErrors } from "@/lib/library";
 import { ErrorSearch } from "./error-search";
 
 export const metadata: Metadata = { title: "Error Encyclopedia" };
 
-export default function ErrorsPage() {
+export default async function ErrorsPage() {
+  const errors = await listErrors();
   return (
     <div className="space-y-6">
       <h1 className="text-4xl font-semibold text-ink-900">Error Encyclopedia</h1>

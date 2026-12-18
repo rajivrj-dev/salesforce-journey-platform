@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { incidents, type IncidentEntry } from "@/content/registry";
+import type { IncidentEntry } from "@/content/registry";
+import { listIncidents } from "@/lib/library";
 
 export const metadata: Metadata = { title: "Incident Library" };
 
@@ -24,7 +25,8 @@ function Card({ item }: { item: IncidentEntry }) {
   );
 }
 
-export default function ListPage() {
+export default async function ListPage() {
+  const incidents = await listIncidents();
   const real = incidents.filter((i) => i.kind === "Real public event").sort((a, b) => b.when.localeCompare(a.when));
   const illustrative = incidents.filter((i) => i.kind === "Illustrative");
   return (
