@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { deepDivesForModule, labsForLevel, levels, modulesForLevel } from "@/content/registry";
+import { levels } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
+import { deepDivesForModule, labsForLevel, modulesForLevel } from "@/lib/catalog-data";
 import { FadeIn } from "@/components/fade-in";
 import { LevelProgress, ModuleStatus } from "@/components/module-status";
 import { ProBadge } from "@/components/billing/pro-badge";
@@ -9,7 +11,8 @@ export const metadata: Metadata = { title: "Courses" };
 
 const rankFor = ["Trainee", "Junior Admin", "Developer", "Senior Developer", "Solution Architect", "On-call Architect", "Domain Architect", "Principal Architect"];
 
-export default function PathPage() {
+export default async function PathPage() {
+  const cat = await getCatalog();
   return (
     <div className="space-y-12">
       <header className="max-w-3xl">
@@ -19,8 +22,8 @@ export default function PathPage() {
       </header>
       <ol className="relative space-y-8 border-l-2 border-ink-100 pl-8">
         {levels.map((l, i) => {
-          const mods = modulesForLevel(l.slug);
-          const levelLabs = labsForLevel(l.slug);
+          const mods = modulesForLevel(cat, l.slug);
+          const levelLabs = labsForLevel(cat, l.slug);
           const open = l.status === "available";
           return (
             <li key={l.slug} className="relative">
@@ -44,7 +47,7 @@ export default function PathPage() {
                   {mods.length > 0 && (
                     <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                       {mods.map((m) => {
-                        const dives = deepDivesForModule(m.slug).length;
+                        const dives = deepDivesForModule(cat, m.slug).length;
                         return (
                           <li key={m.slug}>
                             <Link href={`/path/${l.slug}/${m.slug}`} className="group block h-full rounded-2xl border border-ink-100 bg-white p-4 transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md">

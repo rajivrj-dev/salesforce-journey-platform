@@ -1,6 +1,7 @@
 import "server-only";
 import { isProActivity } from "@/lib/billing-rules";
 import { hasPro } from "@/lib/billing-store";
+import { getCatalogStrict } from "@/lib/catalog";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { awardLeagueXpSafely } from "@/lib/league-store";
@@ -20,7 +21,8 @@ export async function listCompletions(userId: string) {
     .select({ id: completion.activityId, at: completion.completedAt })
     .from(completion)
     .where(eq(completion.userId, userId));
-  const known = rows.filter((r) => isKnownActivity(r.id));
+  const cat = await getCatalogStrict();
+  const known = rows.filter((r) => isKnownActivity(r.id, cat));
   return {
     /** Every completion time, for the server-side streak and freezes. */
     dates: rows.map((r) => r.at),
@@ -32,9 +34,11 @@ export async function listCompletions(userId: string) {
 
 export async function addCompletions(userId: string, ids: string[]) {
   // Exam passes and lab submissions are only recorded by the server, never claimed from the browser.
-  let valid = [...new Set(ids)].filter((id) => isKnownActivity(id) && !isServerAwarded(id)).slice(0, 500);
+  const cat = await getCatalogStrict();
+  let valid = [...new Set(ids)].filter((id) => isKnownActivity(id, cat) && !isServerAwarded(id)).slice(0, 500);
   // Pro lessons count only for members who can open them.
-  if (valid.some(isProActivity) && !(await hasPro(userId))) valid = valid.filter((id) => !isProActivity(id));
+  const pro = (id: string) => isProActivity(id, cat);
+  if (valid.some(pro) && !(await hasPro(userId))) valid = valid.filter((id) => !pro(id));
   if (!valid.length) return;
   const added = await getDb()
     .insert(completion)
@@ -88,6 +92,7 @@ export type LeaderboardRow = {
 
 export async function leaderboard(limit = 50): Promise<LeaderboardRow[]> {
   const db = getDb();
+  const cat = await getCatalogStrict();
   const top = await db
     .select({ userId: completion.userId, name: user.name, image: user.image, xp: xpExpr })
     .from(completion)
@@ -118,7 +123,7 @@ export async function leaderboard(limit = 50): Promise<LeaderboardRow[]> {
       image: t.image,
       xp: t.xp,
       rank: rankFor(t.xp, done.get(t.userId)).rank.name,
-      badges: earnedBadges(done.get(t.userId) ?? new Set()).map(({ id, name, icon, tone }) => ({ id, name, icon, tone })),
+      badges: earnedBadges(done.get(t.userId) ?? new Set(), cat).map(({ id, name, icon, tone }) => ({ id, name, icon, tone })),
     };
   });
 }

@@ -6,7 +6,7 @@ import * as m from "motion/react-m";
 import Link from "next/link";
 import { isKnownActivity, rankFor } from "@/lib/gamification";
 import { useProgress, XP, type ActivityKind } from "@/lib/progress";
-import { isPathStep } from "@/lib/learning-path";
+import { learningPath } from "@/lib/learning-path";
 import { CompletionMoment, type Before } from "@/components/completion-moment";
 
 /**
@@ -20,11 +20,11 @@ export function CompleteButton({ id, kind, label = "Mark as complete" }: { id: s
   const [moment, setMoment] = useState<Before | null>(null);
 
   const complete = () => {
-    if (done || !isKnownActivity(id)) return;
+    if (done || !isKnownActivity(id, p.catalog)) return;
     // Same rule as the server, exam gate included, so the banner never promises a rank that isn't given.
     const after = rankFor(p.xp + XP[kind], new Set([...p.done, id]));
     p.markDone(id, kind);
-    if (isPathStep(id)) {
+    if (learningPath(p.catalog).isPathStep(id)) {
       setMoment({ xp: p.xp, rankIndex: p.rankIndex, toNext: p.toNext });
       return;
     }

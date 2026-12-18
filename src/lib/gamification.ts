@@ -3,7 +3,8 @@
  * Client-safe (no server imports). Shared by the server XP ledger, the
  * useProgress() hook and the leaderboard, and by the redesign's UI.
  */
-import * as registry from "@/content/registry";
+import { levels } from "@/content/registry";
+import type { Catalog } from "@/lib/catalog-data";
 import { examLevels } from "@/lib/exam-rules";
 import { isDayKey } from "@/lib/day";
 import { gauntletTrials, ultimateBadge } from "@/content/gauntlet/catalog";
@@ -71,7 +72,7 @@ export function rankFor(xp: number, done?: Set<string>) {
   for (let i = 0; i < ranks.length; i++) {
     if (xp < ranks[i].minXp) break;
     if (done && i > 0) {
-      const prev = registry.levels[i - 1];
+      const prev = levels[i - 1];
       if (prev && examLevels().includes(prev.slug) && !done.has(`exam:${prev.slug}`)) {
         examGate = prev.number;
         break;
@@ -108,17 +109,16 @@ export function parseActivity(id: string): { kind: ActivityKind; slug: string } 
 }
 
 type Slugged = { slug: string; level?: string };
-const deepDives = (): Slugged[] => (registry as { deepDives?: Slugged[] }).deepDives ?? [];
 
-/** Every activity that exists on the site, by kind. */
-export function catalog(): Record<ActivityKind, Slugged[]> {
+/** Every activity that is listed on the site, by kind. */
+export function activities(cat: Catalog): Record<ActivityKind, Slugged[]> {
   return {
-    module: registry.modules,
-    "deep-dive": deepDives(),
-    "war-room": registry.warRooms,
-    decision: registry.decisions,
-    scenario: registry.scenarioSets,
-    lab: registry.labs,
+    module: cat.modules,
+    "deep-dive": cat.deepDives,
+    "war-room": cat.warRooms,
+    decision: cat.decisions,
+    scenario: cat.scenarioSets,
+    lab: cat.labs,
     exam: examLevels().map((slug) => ({ slug, level: slug })),
     // One per UTC day; recognised by isKnownActivity, not listed.
     daily: [],
@@ -126,11 +126,14 @@ export function catalog(): Record<ActivityKind, Slugged[]> {
   };
 }
 
-/** True when the id names real content (so XP can't be farmed with made-up ids). */
-export function isKnownActivity(id: string) {
+/**
+ * True when the id names real content (so XP can't be farmed with made-up ids). Retired pages still
+ * count, so completions earned before an admin retired a page keep their XP.
+ */
+export function isKnownActivity(id: string, cat: Catalog) {
   const p = parseActivity(id);
   if (p?.kind === "daily") return isDayKey(p.slug);
-  return Boolean(p && catalog()[p.kind].some((a) => a.slug === p.slug));
+  return Boolean(p && (activities(cat)[p.kind].some((a) => a.slug === p.slug) || cat.retired.includes(id)));
 }
 
 export const xpFor = (id: string) => {
@@ -158,7 +161,7 @@ export type Badge = {
   /** Level badges carry the level number; achievement badges don't. */
   level?: number;
   /** Returns progress 0..1; 1 means earned. null means not earnable yet (no content). */
-  progress: (done: Set<string>) => number | null;
+  progress: (done: Set<string>, cat: Catalog) => number | null;
 };
 
 const count = (done: Set<string>, kind: ActivityKind) => {
@@ -182,7 +185,7 @@ const levelBadgeMeta: Record<string, { name: string; icon: string }> = {
 };
 
 /** One badge per level: finish every module and deep dive in that level, and pass its exam when it has one. */
-export const levelBadges: Badge[] = registry.levels.map((l) => {
+export const levelBadges: Badge[] = levels.map((l) => {
   const meta = levelBadgeMeta[l.slug] ?? { name: l.title, icon: "⭐" };
   return {
     id: `level:${l.slug}`,
@@ -193,10 +196,10 @@ export const levelBadges: Badge[] = registry.levels.map((l) => {
     icon: meta.icon,
     tone: "blue",
     level: l.number,
-    progress: (done) =>
+    progress: (done, cat) =>
       allOf(done, [
-        ...registry.modules.filter((m) => m.level === l.slug).map((m) => `module:${m.slug}`),
-        ...deepDives()
+        ...cat.modules.filter((m) => m.level === l.slug).map((m) => `module:${m.slug}`),
+        ...cat.deepDives
           .filter((d) => d.level === l.slug)
           .map((d) => `deep-dive:${d.slug}`),
         ...(examLevels().includes(l.slug) ? [`exam:${l.slug}`] : []),
@@ -219,7 +222,7 @@ export const achievementBadges: Badge[] = [
     description: "Finish 3 deep dives.",
     icon: "🤿",
     tone: "blue",
-    progress: (d) => (deepDives().length ? Math.min(1, count(d, "deep-dive") / 3) : null),
+    progress: (d, cat) => (cat.deepDives.length ? Math.min(1, count(d, "deep-dive") / 3) : null),
   },
   {
     id: "sev1-survivor",
@@ -235,7 +238,7 @@ export const achievementBadges: Badge[] = [
     description: "Solve every war room.",
     icon: "🦸",
     tone: "gold",
-    progress: (d) => allOf(d, registry.warRooms.map((w) => `war-room:${w.slug}`)),
+    progress: (d, cat) => allOf(d, cat.warRooms.map((w) => `war-room:${w.slug}`)),
   },
   {
     id: "architect-mindset",
@@ -251,7 +254,7 @@ export const achievementBadges: Badge[] = [
     description: "Finish every scenario set.",
     icon: "🔧",
     tone: "blue",
-    progress: (d) => allOf(d, registry.scenarioSets.map((s) => `scenario:${s.slug}`)),
+    progress: (d, cat) => allOf(d, cat.scenarioSets.map((s) => `scenario:${s.slug}`)),
   },
 ];
 
@@ -262,7 +265,7 @@ achievementBadges.push(
     description: "Submit 5 Scenario Labs.",
     icon: "🔍",
     tone: "gold",
-    progress: (d) => (registry.labs.length ? Math.min(1, count(d, "lab") / 5) : null),
+    progress: (d, cat) => (cat.labs.length ? Math.min(1, count(d, "lab") / 5) : null),
   },
   {
     id: "first-pass",
@@ -322,4 +325,4 @@ export const gauntletBadges: Badge[] = [
 
 export const allBadges = [...levelBadges, ...achievementBadges, ...gauntletBadges];
 
-export const earnedBadges = (done: Set<string>) => allBadges.filter((b) => b.progress(done) === 1);
+export const earnedBadges = (done: Set<string>, cat: Catalog) => allBadges.filter((b) => b.progress(done, cat) === 1);

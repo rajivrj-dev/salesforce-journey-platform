@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { isAdmin } from "@/lib/admin";
 import { canJoinDiscussion } from "@/lib/discussion-access";
 import { parseRef } from "@/lib/discussion-rules";
+import { getCatalog } from "@/lib/catalog";
 import { EXAM_COPY_MESSAGE, looksLikeExamContent } from "@/lib/exam-guard";
 import {
   checkBody,
@@ -543,6 +544,7 @@ export type QueueItem = {
 };
 
 export async function moderationQueue(): Promise<QueueItem[]> {
+  const cat = await getCatalog();
   const db = getDb();
   const flagged = await db
     .select({
@@ -605,7 +607,7 @@ export async function moderationQueue(): Promise<QueueItem[]> {
       targetType: type,
       targetId: f.targetId,
       postId: row.postId,
-      href: (parent?.kind === "discussion" && parseRef(parent.ref)?.href) || `/community/p/${row.postId}`,
+      href: (parent?.kind === "discussion" && parseRef(parent.ref, cat)?.href) || `/community/p/${row.postId}`,
       excerpt: (row.title ? `${row.title}: ` : "") + row.body.slice(0, 240),
       authorName: author?.name ?? "Unknown",
       hidden: row.hidden,

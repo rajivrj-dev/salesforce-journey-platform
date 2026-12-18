@@ -1,29 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deepDives, getLevel, modules } from "@/content/registry";
+import { courseBody } from "@/lib/library";
+import { StoredMdx } from "@/lib/mdx-content";
+import { getLevel } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
 import { CompleteButton } from "@/components/complete-button";
 import FocusMode from "@/components/focus-mode";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return deepDives.map((d) => ({ slug: d.slug }));
+export async function generateStaticParams() {
+  const { deepDives } = await getCatalog();
+  // An empty list fails the build: a placeholder renders the not-found page.
+  return deepDives.length ? deepDives.map((d) => ({ slug: d.slug })) : [{ slug: "unknown" }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const d = deepDives.find((x) => x.slug === slug);
+  const d = (await getCatalog()).deepDives.find((x) => x.slug === slug);
   return { title: d ? `Deep dive: ${d.title}` : undefined, description: d?.summary };
 }
 
 export default async function DeepDivePage({ params }: Props) {
   const { slug } = await params;
+  const { deepDives, modules } = await getCatalog();
   const d = deepDives.find((x) => x.slug === slug);
   if (!d) notFound();
   const lvl = getLevel(d.level);
   const mod = modules.find((m) => m.slug === d.module);
-  const { default: Body } = await import(`@/content/deep-dives/${d.slug}.mdx`);
+  const body = await courseBody("deep-dive", d.slug);
   const related = deepDives.filter((x) => x.slug !== d.slug && (x.module === d.module || x.tags.some((t) => d.tags.includes(t)))).slice(0, 4);
 
   return (
@@ -54,7 +60,7 @@ export default async function DeepDivePage({ params }: Props) {
       </header>
 
       <div className="prose prose-slate max-w-none prose-headings:text-ink-900 prose-a:text-brand-700">
-        <Body />
+        <StoredMdx source={body} />
       </div>
 
       <CompleteButton id={`deep-dive:${d.slug}`} kind="deep-dive" label="I understand this" />

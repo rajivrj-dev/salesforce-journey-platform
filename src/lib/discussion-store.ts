@@ -4,7 +4,7 @@ import { hasPro } from "@/lib/billing-store";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { ExplanationFields, ReviewFields } from "@/db/schema";
-import { labs } from "@/content/registry";
+import type { Catalog } from "@/lib/catalog-data";
 import { getCohort } from "@/lib/collab-rules";
 import { isAdmin } from "@/lib/admin";
 import { checkBody } from "@/lib/community-rules";
@@ -23,6 +23,7 @@ import {
   type CommentView,
 } from "@/lib/community-store";
 import { canJoinDiscussion } from "@/lib/discussion-access";
+import { getCatalog } from "@/lib/catalog";
 import { EXPLANATION_LIMITS, explanationMarkdown, parseRef, TOP_COUNT, TOP_MIN_SCORE, trapTags, type TrapTag } from "@/lib/discussion-rules";
 import { getLab } from "@/lib/lab-bank";
 
@@ -87,7 +88,8 @@ async function discussionPost(ref: string) {
  * attempt it returns only how many explanations are waiting, never their content.
  */
 export async function getDiscussion(ref: string, viewerId: string | null): Promise<DiscussionView | null> {
-  if (!parseRef(ref)) return null;
+  const cat = await getCatalog();
+  if (!parseRef(ref, cat)) return null;
   const db = getDb();
   const p = await discussionPost(ref);
   if (!viewerId || !(await canJoinDiscussion(viewerId, ref))) {
@@ -97,8 +99,8 @@ export async function getDiscussion(ref: string, viewerId: string | null): Promi
     return { locked: true, count };
   }
   const admin = await isAdmin(viewerId);
-  const target = parseRef(ref)!;
-  const beginnerMarks = target.kind === "lab" && labs.find((l) => l.slug === target.slug)?.track === "foundation";
+  const target = parseRef(ref, cat)!;
+  const beginnerMarks = target.kind === "lab" && cat.labs.find((l) => l.slug === target.slug)?.track === "foundation";
   const cohorts = (await db.select({ slug: cohortMember.cohortSlug }).from(cohortMember).where(eq(cohortMember.userId, viewerId)))
     .map((c) => getCohort(c.slug))
     .filter((c) => c !== undefined)
@@ -205,7 +207,7 @@ export async function getDiscussion(ref: string, viewerId: string | null): Promi
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max + 1) : "");
 
 /** Checks and normalises the structured fields. Lab explanations must name one of the lab's own options. */
-export function cleanFields(ref: string, input: Record<string, unknown>): ExplanationFields {
+export function cleanFields(ref: string, input: Record<string, unknown>, cat: Catalog): ExplanationFields {
   const L = EXPLANATION_LIMITS;
   const ruled = (input.ruledOut && typeof input.ruledOut === "object" ? input.ruledOut : {}) as Record<string, unknown>;
   const f: ExplanationFields = {
@@ -220,7 +222,7 @@ export function cleanFields(ref: string, input: Record<string, unknown>): Explan
     fail(400, `Say why you ruled out the closest option in ${L.why.min} to ${L.why.max} characters.`);
   if (f.ruledOut.option.length > L.option) fail(400, "Name the option you ruled out more briefly.");
   if (f.trapNote.length > L.trapNote) fail(400, `Keep the caveat note under ${L.trapNote} characters.`);
-  const target = parseRef(ref)!;
+  const target = parseRef(ref, cat)!;
   if (target.kind === "lab" && f.ruledOut.option) {
     const labels = getLab(target.slug)?.body.options.map((o) => o.label) ?? [];
     if (!labels.includes(f.ruledOut.option)) fail(400, "Pick the option you ruled out from the list.");
@@ -230,11 +232,12 @@ export function cleanFields(ref: string, input: Record<string, unknown>): Explan
 
 /** Writes or updates the member's one explanation on a discussion, creating the discussion if needed. */
 export async function saveExplanation(userId: string, ref: unknown, input: Record<string, unknown>) {
-  const target = parseRef(ref);
+  const cat = await getCatalog();
+  const target = parseRef(ref, cat);
   if (!target) fail(404, "That discussion doesn't exist.");
   const r = ref as string;
   if (!(await canJoinDiscussion(userId, r))) fail(403, "Submit your own answer first. The discussion opens after that.");
-  const fields = cleanFields(r, input);
+  const fields = cleanFields(r, input, cat);
   const body = explanationMarkdown(fields);
   must(checkBody(body));
   await noExamCopy(body);
@@ -273,9 +276,10 @@ export async function saveExplanation(userId: string, ref: unknown, input: Recor
 
 /** Records a war room or decision pick, which opens its discussion. The first pick is kept. */
 export async function unlockDiscussion(userId: string, ref: unknown, choice: unknown) {
-  const target = parseRef(ref);
+  const cat = await getCatalog();
+  const target = parseRef(ref, cat);
   if (!target || target.kind === "lab") fail(404, "That discussion doesn't exist.");
-  if (isProActivity(ref as string) && !(await hasPro(userId))) fail(402, "This is part of Pro. Upgrade to join the discussion.");
+  if (isProActivity(ref as string, cat) && !(await hasPro(userId))) fail(402, "This is part of Pro. Upgrade to join the discussion.");
   if (typeof choice !== "number" || !Number.isInteger(choice) || choice < 0 || choice > 9) fail(400, "Pick one of the options.");
   await getDb()
     .insert(discussionUnlock)

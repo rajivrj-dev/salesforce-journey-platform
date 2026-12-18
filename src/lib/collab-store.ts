@@ -2,7 +2,6 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { ReviewFields } from "@/db/schema";
-import { labs } from "@/content/registry";
 import { collabCategories, collabReasons, getCohort, MAX_COHORTS, REVIEW_LIMITS, cohorts } from "@/lib/collab-rules";
 import { findSecret, REP, VOTE_MIN_ACCOUNT_AGE_HOURS } from "@/lib/community-rules";
 import {
@@ -20,6 +19,7 @@ import {
 } from "@/lib/community-store";
 import { canJoinDiscussion } from "@/lib/discussion-access";
 import { parseRef } from "@/lib/discussion-rules";
+import { getCatalog } from "@/lib/catalog";
 
 const { answer, post, comment, repEvent, user, cohortMember, reviewRequest } = schema;
 
@@ -87,6 +87,7 @@ export type ReviewQueueItem = {
 export async function cohortView(slug: string, viewerId: string | null) {
   const c = getCohort(slug);
   if (!c) return null;
+  const cat = await getCatalog();
   const db = getDb();
   const memberRows = await db
     .select({ userId: cohortMember.userId, name: user.name, joinedAt: cohortMember.joinedAt })
@@ -117,7 +118,7 @@ export async function cohortView(slug: string, viewerId: string | null) {
   const counts = new Map(reviewCounts.map((r) => [r.targetId, r.n]));
   const queue: ReviewQueueItem[] = [];
   for (const r of requests) {
-    const target = parseRef(r.ref);
+    const target = parseRef(r.ref, cat);
     if (!target) continue;
     queue.push({
       answerId: r.answerId,
@@ -132,7 +133,7 @@ export async function cohortView(slug: string, viewerId: string | null) {
   }
 
   const questions = await listPosts({ kind: "question", tag: c.tag, sort: "active" });
-  const focus = labs.filter((l) => c.tracks.includes(l.track));
+  const focus = cat.labs.filter((l) => c.tracks.includes(l.track));
   return { cohort: c, members, queue, questions: questions.items.slice(0, 8), focus, isMember: members.some((m) => m.userId === viewerId) };
 }
 
@@ -237,16 +238,17 @@ async function oldEnough(tx: Tx, userId: string) {
 
 /* ---------- Clear for beginners ---------- */
 
-const foundationLab = (ref: string | null) => {
-  const t = parseRef(ref);
-  return Boolean(t && t.kind === "lab" && labs.find((l) => l.slug === t.slug)?.track === "foundation");
-};
+async function foundationLab(ref: string | null) {
+  const cat = await getCatalog();
+  const t = parseRef(ref, cat);
+  return Boolean(t && t.kind === "lab" && cat.labs.find((l) => l.slug === t.slug)?.track === "foundation");
+}
 
 /** Readers mark a foundation-lab explanation "clear for beginners" (again to undo). */
 export async function toggleBeginnerClear(userId: string, answerId: unknown) {
   return getDb().transaction(async (tx) => {
     const r = await discussionAnswer(tx, userId, answerId);
-    if (!foundationLab(r.ref)) fail(400, "Beginner marks are for from-scratch foundation labs.");
+    if (!(await foundationLab(r.ref))) fail(400, "Beginner marks are for from-scratch foundation labs.");
     if (r.a.authorId === userId) fail(403, "You can't mark your own explanation.");
     await lock(tx, `beginner:${userId}:${r.a.id}`);
     const where = and(eq(repEvent.refId, r.a.id), eq(repEvent.reason, "beginner_clear"), eq(repEvent.actorId, userId));

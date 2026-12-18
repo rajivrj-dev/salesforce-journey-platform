@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { decisions, deepDives, levels, modules, modulesForLevel, scenarioSets, warRooms } from "@/content/registry";
+import { levels } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
+import { modulesForLevel } from "@/lib/catalog-data";
 import { Achievements } from "@/components/journey/achievements";
 import JourneyExplorer from "@/components/journey/journey-explorer";
 import type { JourneyLevel } from "@/components/journey/types";
@@ -18,11 +20,13 @@ const ranks: Record<string, string> = {
   "mock-project": "Principal Architect",
 };
 
-export default function JourneyPage() {
+export default async function JourneyPage() {
+  const cat = await getCatalog();
+  const { modules, deepDives, warRooms, decisions, scenarioSets } = cat;
   const data: JourneyLevel[] = levels.map((l) => ({
     ...l,
     rank: ranks[l.slug] ?? l.title,
-    modules: modulesForLevel(l.slug).map(({ slug, number, title, summary }) => ({ slug, number, title, summary })),
+    modules: modulesForLevel(cat, l.slug).map(({ slug, number, title, summary }) => ({ slug, number, title, summary })),
   }));
   const totals = {
     module: modules.length,

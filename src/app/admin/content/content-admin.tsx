@@ -295,7 +295,7 @@ function Row({ entry }: { entry: ContentEntry }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {entry.status === "published" && (
-            <Link href={kind.path(entry.slug)} className={secondary} target="_blank">
+            <Link href={kind.path(entry.slug, entry.meta)} className={secondary} target="_blank">
               View
             </Link>
           )}
@@ -334,6 +334,8 @@ function toForm(kind: KindSpec, entry?: ContentEntry): FormState {
     if (f.type === "roles") fields[f.key] = Array.isArray(v) ? (v as string[]) : [];
     else if (f.type === "sources") fields[f.key] = formatSources((v as Source[]) ?? []);
     else if (f.type === "milestones") fields[f.key] = formatMilestones((v as { date: string; label: string }[]) ?? []);
+    else if (f.type === "tags") fields[f.key] = Array.isArray(v) ? v.join(", ") : "";
+    else if (f.type === "number") fields[f.key] = typeof v === "number" ? String(v) : "";
     else fields[f.key] = typeof v === "string" ? v : "";
   }
   return { slug: entry?.slug ?? "", title: entry?.title ?? "", summary: entry?.summary ?? "", body: entry?.body ?? "", fields };
@@ -414,7 +416,7 @@ function Editor({ kind, entry, onDone }: { kind: KindSpec; entry?: ContentEntry;
       </div>
       {kind.hasBody && (
         <label className="block text-xs font-semibold text-ink-500">
-          Body (MDX: Markdown plus Callout, DebugFlow, ChoiceQuiz, Compare, Flow, Mermaid, Reveal, DeepDive)
+          Body (MDX: Markdown plus Callout, DebugFlow, ChoiceQuiz, Compare, Flow, Mermaid, Reveal, DeepDive, QuestionSet)
           <textarea className={`${input} mt-1 h-96 font-mono text-xs`} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} required />
         </label>
       )}
@@ -482,7 +484,14 @@ function Field({ spec, value, onChange }: { spec: FieldSpec; value: string | str
       ) : wide ? (
         <textarea className={`${input} mt-1 h-24`} value={v} onChange={(e) => onChange(e.target.value)} required={spec.required} maxLength={spec.max} />
       ) : (
-        <input type={spec.type === "date" ? "date" : "text"} className={`${input} mt-1`} value={v} onChange={(e) => onChange(e.target.value)} required={spec.required} maxLength={spec.max} />
+        <input
+          type={spec.type === "date" ? "date" : spec.type === "number" ? "number" : "text"}
+          className={`${input} mt-1`}
+          value={v}
+          onChange={(e) => onChange(e.target.value)}
+          required={spec.required}
+          {...(spec.type === "number" ? { min: spec.min, max: spec.max, step: 1 } : { maxLength: spec.max })}
+        />
       )}
       {hint}
     </label>

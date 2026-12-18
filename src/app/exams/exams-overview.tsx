@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAppRouter } from "@/lib/use-app-router";
 import { useEffect, useState } from "react";
-import { levels, modules } from "@/content/registry";
+import { levels } from "@/content/registry";
 import { examRules } from "@/lib/exam-rules";
 import { useProgress } from "@/components/progress-provider";
 import { Pending, Spinner } from "@/components/spinner";
@@ -27,7 +27,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyl
 
 export default function ExamsOverview() {
   const router = useAppRouter();
-  const { signedIn, authConfig, done } = useProgress();
+  const { signedIn, authConfig, done, catalog } = useProgress();
   const [exams, setExams] = useState<Status[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export default function ExamsOverview() {
         {Object.entries(examRules).map(([slug, rules]) => {
           const lvl = levels.find((l) => l.slug === slug);
           const s = exams?.find((e) => e.level === slug);
-          const modulesLeft = modules.some((m) => m.level === slug && !done.includes(`module:${m.slug}`));
+          const modulesLeft = catalog.modules.some((m) => m.level === slug && !done.includes(`module:${m.slug}`));
           return (
             <section key={slug} className="flex flex-col rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
               <div className="flex items-start justify-between gap-3">

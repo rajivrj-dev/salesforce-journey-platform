@@ -3,13 +3,16 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { getDb, isDbConfigured, schema } from "@/db";
 import seed from "@/content/seed/library.json";
-import { ContentError, getKind, type ContentInput, type ContentKind, type ContentSource, type ContentStatus } from "@/lib/content-kinds";
+import lessonSeed from "@/content/seed/lessons.json";
+import { ContentError, getKind, kindTag, TAG, type ContentInput, type ContentKind, type ContentSource, type ContentStatus } from "@/lib/content-kinds";
 import { mdxProblem } from "@/lib/mdx-content";
 
 /**
- * Library content in Postgres (table content_entry): incidents, errors and the curated release notes.
+ * Library content in Postgres (table content_entry): incidents, errors, the curated release notes,
+ * and the course pages: lessons, deep dives, war rooms, decisions and scenario sets (their list is
+ * read as the catalog by src/lib/catalog.ts).
  *
- * src/content/seed/library.json is the one-time seed, inserted by scripts/migrate.mjs at build time
+ * src/content/seed/library.json and lessons.json are the one-time seed, inserted by scripts/migrate.mjs at build time
  * (never overwriting a row that exists). After that the database is the source of truth, edited on
  * /admin/content and added to by the daily job. Without a database (local builds) the seed is read-only.
  *
@@ -39,8 +42,6 @@ export type ContentEntry = {
 /** What list pages need: everything but the body. */
 export type ContentCard = Omit<ContentEntry, "body" | "note" | "status" | "source">;
 
-const TAG = "content";
-const kindTag = (kind: string) => `content:${kind}`;
 
 type SeedEntry = { kind: string; slug: string; title: string; summary: string; meta: Record<string, unknown>; body: string; sort: number };
 
@@ -63,8 +64,9 @@ function toEntry(r: Row): ContentEntry {
 }
 
 function seedEntries(kind: ContentKind): ContentEntry[] {
-  const at = new Date(`${seed.seededAt}T00:00:00Z`).toISOString();
-  return (seed.entries as SeedEntry[])
+  const file = getKind(kind)?.catalog ? lessonSeed : seed;
+  const at = new Date(`${file.seededAt}T00:00:00Z`).toISOString();
+  return (file.entries as SeedEntry[])
     .filter((e) => e.kind === kind)
     .map((e) => ({ ...e, kind, status: "published", source: "seed", note: null, createdAt: at, updatedAt: at, publishedAt: at }));
 }
@@ -103,8 +105,27 @@ export async function publishedEntry(kind: ContentKind, slug: string): Promise<C
   return r ? toEntry(r) : null;
 }
 
-/** The seed, as cards: what list pages show if the database can't be reached. Never cached. */
-export const seedCards = (kind: ContentKind): ContentCard[] => seedEntries(kind).map(card);
+/*
+ * Seed fallbacks for when the database can't be reached. They are cached for a minute only and carry
+ * the same tags, so a page rendered from the seed is regenerated soon and still hears admin edits,
+ * instead of keeping the seed until the next deploy.
+ */
+
+/** The seed, as cards: what list pages show if the database can't be reached. */
+export async function seedCards(kind: ContentKind): Promise<ContentCard[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG, kindTag(kind));
+  return seedEntries(kind).map(card);
+}
+
+/** The seed body of one entry: what a page shows if the database can't be reached. */
+export async function seedBody(kind: ContentKind, slug: string): Promise<string | null> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG, kindTag(kind));
+  return seedEntries(kind).find((e) => e.slug === slug)?.body ?? null;
+}
 
 /** Marks every cached library read stale, so the next visit reads the database. */
 export function contentChanged(kind?: ContentKind) {
@@ -184,6 +205,13 @@ export async function adminGet(kind: string, slug: string): Promise<ContentEntry
 }
 
 async function checkBody(kind: ContentKind, input: ContentInput) {
+  if (kind === "deep-dive") {
+    const [m] = await getDb()
+      .select({ slug: contentEntry.slug })
+      .from(contentEntry)
+      .where(and(eq(contentEntry.kind, "module"), eq(contentEntry.slug, String(input.meta.module ?? ""))));
+    if (!m) throw new ContentError(`There's no lesson with the slug “${String(input.meta.module ?? "")}”.`);
+  }
   if (!getKind(kind)?.hasBody) return;
   const problem = await mdxProblem(input.body);
   if (problem) throw new ContentError(problem);
@@ -231,7 +259,7 @@ export async function createEntry(
   return slug;
 }
 
-/** Saves an edit. Kind and slug never change once created (incident slugs are stored in completions). */
+/** Saves an edit. Kind and slug never change once created (slugs are stored in completions). */
 export async function updateEntry(kind: ContentKind, slug: string, input: ContentInput): Promise<void> {
   const r = await getRow(kind, slug);
   await checkBody(kind, input);

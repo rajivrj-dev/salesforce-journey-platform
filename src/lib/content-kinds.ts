@@ -4,8 +4,20 @@
  * validates every save with the same rules.
  */
 import { roles, type Role, type Source } from "@/content/updates";
+import { levels } from "@/content/registry";
 
-export type ContentKind = "incident" | "error" | "release" | "deadline" | "highlight" | "cert-update";
+export type ContentKind =
+  | "incident"
+  | "error"
+  | "release"
+  | "deadline"
+  | "highlight"
+  | "cert-update"
+  | "module"
+  | "deep-dive"
+  | "war-room"
+  | "decision"
+  | "scenario";
 export type ContentStatus = "draft" | "published" | "retired";
 export type ContentSource = "seed" | "admin" | "ai";
 
@@ -14,8 +26,8 @@ export const errorCategories = ["Data", "Security", "Automation", "Apex", "Locki
 export const deadlineKinds = ["Retirement", "Enforced update", "Security change"] as const;
 export const roleIds = roles.map((r) => r.id);
 
-type FieldType = "text" | "textarea" | "select" | "date" | "roles" | "sources" | "milestones";
-export type FieldSpec = { key: string; label: string; type: FieldType; required?: boolean; options?: readonly string[]; hint?: string; max?: number };
+type FieldType = "text" | "textarea" | "select" | "date" | "roles" | "sources" | "milestones" | "number" | "tags";
+export type FieldSpec = { key: string; label: string; type: FieldType; required?: boolean; options?: readonly string[]; hint?: string; max?: number; min?: number };
 
 export type KindSpec = {
   id: ContentKind;
@@ -27,9 +39,36 @@ export type KindSpec = {
   /** Incidents and errors have an MDX page body. */
   hasBody: boolean;
   fields: FieldSpec[];
+  /**
+   * Course pages (lessons, deep dives, war rooms, decisions, scenario sets): they form the catalog
+   * (src/lib/catalog.ts) that XP, badges, the guided path and the Pro paywall read.
+   */
+  catalog?: boolean;
   /** Where a published entry shows up. */
-  path: (slug: string) => string;
+  path: (slug: string, meta?: Record<string, unknown>) => string;
 };
+
+export const levelSlugs = levels.map((l) => l.slug);
+const levelField: FieldSpec = {
+  key: "level",
+  label: "Level",
+  type: "select",
+  required: true,
+  options: levelSlugs,
+  hint: `Levels ${levels.map((l) => `${l.number} = ${l.slug}`).join(", ")}. Levels 2 and up are Pro.`,
+};
+
+const lesson = (id: ContentKind, label: string, plural: string, path: KindSpec["path"], fields: FieldSpec[]): KindSpec => ({
+  id,
+  label,
+  plural,
+  titleLabel: "Title",
+  hasSummary: true,
+  hasBody: true,
+  catalog: true,
+  fields,
+  path,
+});
 
 const sourcesField: FieldSpec = {
   key: "sources",
@@ -127,9 +166,30 @@ export const contentKinds: KindSpec[] = [
       sourcesField,
     ],
   },
+  lesson("module", "Lesson", "Lessons", (s, meta) => (typeof meta?.level === "string" ? `/path/${meta.level}/${s}` : "/path"), [
+    levelField,
+    { key: "number", label: "Module number", type: "number", required: true, min: 1, max: 999, hint: "Sets the order within the level (and the “Module 12” label)." },
+  ]),
+  lesson("deep-dive", "Deep dive", "Deep dives", (s) => `/deep-dive/${s}`, [
+    levelField,
+    { key: "module", label: "Lesson it belongs to (slug)", type: "text", required: true, max: 80, hint: "e.g. triggers. It is listed under that lesson." },
+    { key: "minutes", label: "Minutes to read", type: "number", required: true, min: 1, max: 120 },
+    { key: "tags", label: "Tags", type: "tags", hint: "Comma separated, e.g. Apex, Async" },
+  ]),
+  lesson("war-room", "War room", "War rooms", (s) => `/war-rooms/${s}`, [
+    { key: "number", label: "War room number", type: "number", required: true, min: 1, max: 999, hint: "Sets the order. War rooms are Pro." },
+  ]),
+  lesson("decision", "Decision", "Decisions", (s) => `/decisions/${s}`, []),
+  lesson("scenario", "Scenario set", "Scenario sets", (s) => `/scenarios/${s}`, [
+    { key: "difficulty", label: "Difficulty", type: "select", required: true, options: ["Beginner", "Intermediate", "Expert"] },
+  ]),
 ];
 
 export const getKind = (id: string) => contentKinds.find((k) => k.id === id);
+
+/** Cache tags of stored content: everything, and one kind. */
+export const TAG = "content";
+export const kindTag = (kind: string) => `content:${kind}`;
 
 export class ContentError extends Error {
   constructor(
@@ -226,6 +286,24 @@ export function validateContent(kindId: string, body: Record<string, unknown>): 
       case "sources":
         meta[f.key] = sources(v, f.label, Boolean(f.required));
         break;
+      case "number": {
+        const raw = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+        if (Number.isNaN(raw)) {
+          if (f.required) throw new ContentError(`${f.label} is required.`);
+          break;
+        }
+        if (!Number.isInteger(raw) || raw < (f.min ?? 0) || raw > (f.max ?? 1e6))
+          throw new ContentError(`${f.label} must be a whole number from ${f.min ?? 0} to ${f.max ?? 1e6}.`);
+        meta[f.key] = raw;
+        break;
+      }
+      case "tags": {
+        const list = (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [])
+          .map((t) => (typeof t === "string" ? t.trim().slice(0, 30) : ""))
+          .filter(Boolean);
+        meta[f.key] = [...new Set(list)].slice(0, 8);
+        break;
+      }
       case "milestones": {
         const list = (Array.isArray(v) ? v : []).slice(0, 20).map((m) => {
           const o = (m ?? {}) as Record<string, unknown>;
@@ -242,6 +320,7 @@ export function validateContent(kindId: string, body: Record<string, unknown>): 
   if (kind.id === "incident" && meta.kind === "Real public event" && !/\]\(https:\/\//.test(mdx))
     throw new ContentError("A real incident must link its public sources in the body (a “## Sources” list of https links).");
   if (kind.id === "incident" && meta.kind === "Illustrative") meta.when = "Illustrative";
+  if (kind.id === "deep-dive") meta.module = slugify(String(meta.module ?? ""));
   return { slug, title, summary, meta, body: mdx };
 }
 

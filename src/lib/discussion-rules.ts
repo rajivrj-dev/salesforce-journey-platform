@@ -2,7 +2,7 @@
  * Post-submit discussions: shared by the server and the browser. Client-safe.
  * A discussion is tied to one lab, war room or decision by its ref, e.g. "lab:ai-erp-flow-retry".
  */
-import { decisions, labs, warRooms } from "@/content/registry";
+import type { Catalog } from "@/lib/catalog-data";
 import type { ExplanationFields } from "@/db/schema";
 
 export type DiscussionKind = "lab" | "war-room" | "decision";
@@ -29,17 +29,18 @@ export const EXPLANATION_LIMITS = {
 export const TOP_MIN_SCORE = 1;
 export const TOP_COUNT = 3;
 
-const sources: Record<DiscussionKind, { slug: string; title: string }[]> = { lab: labs, "war-room": warRooms, decision: decisions };
+const sources = (cat: Catalog): Record<DiscussionKind, { slug: string; title: string }[]> => ({ lab: cat.labs, "war-room": cat.warRooms, decision: cat.decisions });
 const paths: Record<DiscussionKind, string> = { lab: "/labs", "war-room": "/war-rooms", decision: "/decisions" };
 
 /** The content a ref points at, or null when it names nothing on the site. */
-export function parseRef(ref: unknown): { kind: DiscussionKind; slug: string; title: string; href: string } | null {
+export function parseRef(ref: unknown, cat: Catalog): { kind: DiscussionKind; slug: string; title: string; href: string } | null {
   if (typeof ref !== "string") return null;
   const i = ref.indexOf(":");
   const kind = ref.slice(0, i) as DiscussionKind;
   const slug = ref.slice(i + 1);
-  if (!Object.hasOwn(sources, kind)) return null;
-  const item = sources[kind].find((s) => s.slug === slug);
+  const all = sources(cat);
+  if (!Object.hasOwn(all, kind)) return null;
+  const item = all[kind].find((s) => s.slug === slug);
   return item ? { kind, slug, title: item.title, href: `${paths[kind]}/${slug}#discussion` } : null;
 }
 

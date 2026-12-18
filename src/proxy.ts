@@ -3,6 +3,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { getAuth, isAuthConfigured } from "@/lib/auth";
 import { isProPath } from "@/lib/billing-rules";
 import { hasPro } from "@/lib/billing-store";
+import { catalogForProxy } from "@/lib/catalog-read";
 import { PRO_COOKIE, PRO_COOKIE_SECONDS, proCookieValid, proCookieValue } from "@/lib/pro-cookie";
 import { isBillingEnabled } from "@/lib/razorpay";
 
@@ -55,7 +56,7 @@ export async function proxy(request: NextRequest) {
   // Pro pages: checked here so the pages themselves stay prerendered. APIs check again on their own.
   let proCookie: string | undefined;
   const userId = result.response.user.id;
-  if (isBillingEnabled() && isProPath(request.nextUrl.pathname) && !proCookieValid(request.cookies.get(PRO_COOKIE)?.value, userId)) {
+  if (isBillingEnabled() && isProPath(request.nextUrl.pathname, await catalogForProxy()) && !proCookieValid(request.cookies.get(PRO_COOKIE)?.value, userId)) {
     try {
       if (!(await hasPro(userId))) return toUpgrade(request);
       proCookie = proCookieValue(userId);

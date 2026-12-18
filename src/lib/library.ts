@@ -1,12 +1,12 @@
 import "server-only";
 import type { ErrorEntry, IncidentEntry } from "@/content/registry";
 import type { CertUpdate, Deadline, Highlight, Source } from "@/content/updates";
-import { publishedCards as cachedCards, publishedEntry, seedCards, type ContentCard } from "@/lib/content-store";
+import { publishedCards as cachedCards, publishedEntry, seedBody, seedCards, type ContentCard } from "@/lib/content-store";
 import type { ContentKind } from "@/lib/content-kinds";
 
 /**
  * List reads fall back to the code seed if the database fails, so public pages (the landing page,
- * /updates, the libraries) never break on a database outage. The fallback isn't cached.
+ * /updates, the libraries) never break on a database outage. The fallback is cached for a minute only.
  */
 async function publishedCards(kind: ContentKind): Promise<ContentCard[]> {
   try {
@@ -14,6 +14,19 @@ async function publishedCards(kind: ContentKind): Promise<ContentCard[]> {
   } catch (e) {
     console.error(`[library] reading ${kind} failed, showing the seed`, e);
     return seedCards(kind);
+  }
+}
+
+/**
+ * The body of a lesson, deep dive, war room, decision or scenario set (their list is in the registry).
+ * Falls back to the code seed if the database fails; null only if the entry is missing everywhere.
+ */
+export async function courseBody(kind: "module" | "deep-dive" | "war-room" | "decision" | "scenario", slug: string): Promise<string | null> {
+  try {
+    return (await publishedEntry(kind, slug))?.body ?? (await seedBody(kind, slug));
+  } catch (e) {
+    console.error(`[library] reading ${kind}/${slug} failed, showing the seed`, e);
+    return seedBody(kind, slug);
   }
 }
 

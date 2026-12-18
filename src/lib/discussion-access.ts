@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { isAdmin } from "@/lib/admin";
 import { parseRef } from "@/lib/discussion-rules";
+import { getCatalog } from "@/lib/catalog";
 
 const { labAttempt, discussionUnlock } = schema;
 
@@ -14,7 +15,7 @@ type Db = Pick<ReturnType<typeof getDb>, "select">;
  */
 export async function canJoinDiscussion(userId: string | null, ref: string | null, db: Db = getDb()) {
   if (!userId || !ref) return false;
-  const target = parseRef(ref);
+  const target = parseRef(ref, await getCatalog());
   if (!target) return false;
   if (await isAdmin(userId)) return true;
   const rows =

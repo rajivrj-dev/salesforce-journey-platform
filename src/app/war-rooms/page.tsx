@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { warRooms } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "War Rooms" };
 
-export default function ListPage() {
+export default async function ListPage() {
+  const { warRooms } = await getCatalog();
   return (
     <div className="space-y-6">
       <h1 className="text-4xl font-semibold text-ink-900">War Rooms</h1>

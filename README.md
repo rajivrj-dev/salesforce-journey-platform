@@ -18,24 +18,16 @@ npm run build   # production build
 - **Incidents, the Error Encyclopedia and the release notes on /updates**: `/admin/content`. Code seed: `src/content/seed/library.json`, inserted once by `npm run build` (`scripts/migrate.mjs`); after that the database is the source of truth. Bodies are MDX, checked on save so they can only use the components listed below with plain values (no imports or code).
 - **Daily additions**: Vercel Cron calls `/api/cron/daily-content` at 01:00 UTC. It adds 3 practice questions, 1 exam question, 1 incident and 1 error entry a day, and on Mondays checks official Salesforce sources for release changes. What goes live on its own is chosen on `/admin/content` (default: practice questions, illustrative incidents and errors; exam questions, real incidents and release changes wait as drafts). Needs `ANTHROPIC_API_KEY` and `CRON_SECRET`.
 
-**In code** (MDX, one file per piece, laid out by a fixed template):
+- **Lessons, deep dives, war rooms, decisions and scenario sets** (the course catalog): added, edited, published and retired on `/admin/content`. Each has a title, summary, MDX body and its own fields (a lesson's level and module number, a deep dive's level, lesson, minutes and tags, a war room's number, a scenario set's difficulty). Code seed: `src/content/seed/lessons.json`. Everything that depends on the catalog reads it through `getCatalog()` (`src/lib/catalog.ts`): pages, XP checks, badges, the guided path and the Pro paywall (the proxy keeps a one-minute copy). The browser gets it from `/api/catalog`. Slugs are stored in learners' completions, so they never change; retiring a page hides it but keeps the XP learners earned from it. Levels stay in code (`src/content/registry.ts`). `content-templates/` has the layout each kind follows.
 
-| Type | Body file | Template |
-| --- | --- | --- |
-| Module | `src/content/modules/<slug>.mdx` | `content-templates/module.mdx` |
-| War room | `src/content/war-rooms/<slug>.mdx` | `content-templates/war-room.mdx` |
-| Decision question | `src/content/decisions/<slug>.mdx` | `content-templates/decision.mdx` |
-| Scenario question set | `src/content/scenarios/<slug>.mdx` | `content-templates/scenario-set.mdx` |
-
-To add a piece: copy its template into the right folder, then add an entry (slug, title, summary) to `src/content/registry.ts`. The page, navigation and static route are generated from the registry.
-
-MDX files can use these components without importing them:
+Stored MDX bodies can use these components (and nothing else):
 
 - `<Callout type="bug|architect|lab|note" title="...">` for real bugs, architect lessons and labs
 - `<DebugFlow title="..." steps={["...", "..."]} />` for step-by-step diagnosis paths
 - `<ChoiceQuiz question="..." choices={[{ label, verdict: "best|possible|wrong", explanation }]} />` for war room diagnoses, decisions and scenario questions
 - `<Reveal label="...">` to hide a root cause until the learner opens it
 - `<Compare>`, `<Flow>`, `<Mermaid chart={`...`} />` and `<DeepDive slug="..." />` for comparisons, flows, diagrams and deep-dive links
+- `<QuestionSet bank="..." />` for a scored set of published practice questions
 
 ## Stack
 

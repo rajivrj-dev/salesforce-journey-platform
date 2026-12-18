@@ -8,7 +8,7 @@ import { useReducedMotion } from "motion/react";
 import { tween } from "@/lib/tween";
 import * as m from "motion/react-m";
 import { kindLabel, nextRankHint } from "@/lib/gamification";
-import { nextStep, pathProgress, upcoming, type PathStep } from "@/lib/learning-path";
+import { learningPath, type PathStep } from "@/lib/learning-path";
 import { useProgress, XP, type ActivityKind } from "@/lib/progress";
 
 const AUTO_KEY = "sfj-auto-advance";
@@ -51,9 +51,10 @@ export function CompletionMoment({ id, kind, before, onClose }: { id: string; ki
   const xpRef = useRef<HTMLSpanElement>(null);
 
   const done = useMemo(() => new Set([...p.done, id]), [p.done, id]);
-  const next = useMemo(() => nextStep(done, id), [done, id]);
-  const later = useMemo(() => (next ? upcoming(done, next, 2) : []), [done, next]);
-  const prog = pathProgress(done, next);
+  const path = learningPath(p.catalog);
+  const next = useMemo(() => path.nextStep(done, id), [done, id, path]);
+  const later = useMemo(() => (next ? path.upcoming(done, next, 2) : []), [done, next, path]);
+  const prog = path.pathProgress(done, next);
   const rankedUp = p.rankIndex > before.rankIndex;
   const counting = Boolean(next) && auto && !cancelled;
 
