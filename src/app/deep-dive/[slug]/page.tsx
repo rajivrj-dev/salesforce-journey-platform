@@ -12,7 +12,8 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateStaticParams() {
   const { deepDives } = await getCatalog();
-  return deepDives.map((d) => ({ slug: d.slug }));
+  // An empty list fails the build: a placeholder renders the not-found page.
+  return deepDives.length ? deepDives.map((d) => ({ slug: d.slug })) : [{ slug: "unknown" }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

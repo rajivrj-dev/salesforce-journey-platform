@@ -4,7 +4,7 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { getDb, isDbConfigured, schema } from "@/db";
 import seed from "@/content/seed/library.json";
 import lessonSeed from "@/content/seed/lessons.json";
-import { ContentError, getKind, type ContentInput, type ContentKind, type ContentSource, type ContentStatus } from "@/lib/content-kinds";
+import { ContentError, getKind, kindTag, TAG, type ContentInput, type ContentKind, type ContentSource, type ContentStatus } from "@/lib/content-kinds";
 import { mdxProblem } from "@/lib/mdx-content";
 
 /**
@@ -42,8 +42,6 @@ export type ContentEntry = {
 /** What list pages need: everything but the body. */
 export type ContentCard = Omit<ContentEntry, "body" | "note" | "status" | "source">;
 
-export const TAG = "content";
-export const kindTag = (kind: string) => `content:${kind}`;
 
 type SeedEntry = { kind: string; slug: string; title: string; summary: string; meta: Record<string, unknown>; body: string; sort: number };
 

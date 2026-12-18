@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { CommunityError, checkLinks, pointsByUser } from "@/lib/community-store";
-import { getCatalog } from "@/lib/catalog";
+import { getCatalogStrict } from "@/lib/catalog";
 import { earnedBadges, rankFor, totalXp, isKnownActivity, type BadgeTone } from "@/lib/gamification";
 import { levels } from "@/content/registry";
 import { cleanProfile, TALENT_PAGE_SIZE, type ProfileInput } from "@/lib/talent-rules";
@@ -58,7 +58,7 @@ export async function saveProfile(userId: string, input: Record<string, unknown>
 async function doneByUser(ids: string[]) {
   const map = new Map<string, Set<string>>();
   if (!ids.length) return map;
-  const cat = await getCatalog();
+  const cat = await getCatalogStrict();
   const rows = await getDb()
     .select({ userId: completion.userId, id: completion.activityId })
     .from(completion)
@@ -144,7 +144,7 @@ export async function publicProfile(userId: string): Promise<PublicProfile | nul
     joinedAt: u.createdAt.toISOString(),
     hasProfile: Boolean(p),
     ...verified(d),
-    badges: earnedBadges(d, await getCatalog()).map(({ id, name, icon, tone }) => ({ id, name, icon, tone })),
+    badges: earnedBadges(d, await getCatalogStrict()).map(({ id, name, icon, tone }) => ({ id, name, icon, tone })),
     points: pts.get(userId) ?? 0,
     accepted: counts.get(userId)?.accepted ?? 0,
     solved: counts.get(userId)?.solved ?? 0,

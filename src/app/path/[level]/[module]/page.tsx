@@ -16,7 +16,8 @@ const find = (cat: Catalog, level: string, slug: string) => cat.modules.find((m)
 
 export async function generateStaticParams() {
   const { modules } = await getCatalog();
-  return modules.map((m) => ({ level: m.level, module: m.slug }));
+  // An empty list fails the build: a placeholder renders the not-found page.
+  return modules.length ? modules.map((m) => ({ level: m.level, module: m.slug })) : [{ level: "fundamentals", module: "unknown" }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

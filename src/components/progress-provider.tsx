@@ -250,9 +250,12 @@ export type Progress = ReturnType<typeof useProgressState>;
 
 const ProgressContext = createContext<Progress | null>(null);
 
-const EMPTY_CATALOG: Catalog = { modules: [], deepDives: [], warRooms: [], decisions: [], scenarioSets: [], labs: [], retired: [] };
+const EMPTY_CATALOG: Catalog = { modules: [], deepDives: [], warRooms: [], decisions: [], scenarioSets: [], labs: [], retired: [], retiredLevels: {} };
 
-/** The course catalog comes from the database through /api/catalog, once per page load. */
+/**
+ * The course catalog comes from the database through /api/catalog, once per page load. It is retried
+ * until it arrives: progress isn't loaded (and completions aren't recorded) without it.
+ */
 function useCatalog(): Catalog | null {
   const [cat, setCat] = useState<Catalog | null>(null);
   useEffect(() => {
@@ -261,7 +264,7 @@ function useCatalog(): Catalog | null {
       fetch("/api/catalog")
         .then((r) => (r.ok ? (r.json() as Promise<Catalog>) : Promise.reject(new Error(`catalog ${r.status}`))))
         .then((c) => !cancelled && setCat(c))
-        .catch(() => !cancelled && attempt < 3 && setTimeout(() => load(attempt + 1), 2000 * attempt));
+        .catch(() => !cancelled && setTimeout(() => load(attempt + 1), Math.min(30_000, 2000 * attempt)));
     load(1);
     return () => {
       cancelled = true;

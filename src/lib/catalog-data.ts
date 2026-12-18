@@ -19,6 +19,8 @@ export type Catalog = {
    * still count, so retiring a page never takes XP away from learners.
    */
   retired: string[];
+  /** Level of each retired lesson and deep dive, so the Pro check still knows them. */
+  retiredLevels: Record<string, string>;
 };
 
 export type CatalogKind = "module" | "deep-dive" | "war-room" | "decision" | "scenario";

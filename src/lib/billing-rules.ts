@@ -47,8 +47,10 @@ export function isProPath(pathname: string, cat: Catalog): boolean {
   const [, a, b, c] = pathname.split("/");
   if (a === "path" && b && c) return isProLevel(b);
   // Unknown slugs fall through to the page's own not-found.
-  if (a === "deep-dive" && b) return cat.deepDives.some((d) => d.slug === b) ? isProLevel(levelIn(cat.deepDives, b)) : false;
-  if (a === "labs" && b) return cat.labs.some((l) => l.slug === b) ? isProLevel(levelIn(cat.labs, b)) : false;
+  // An unknown slug counts as Pro (isProLevel(undefined)): it may be a page added since the proxy's copy
+  // of the catalog was read. Free members then see the upgrade page instead of a not-found.
+  if (a === "deep-dive" && b) return isProLevel(levelIn(cat.deepDives, b));
+  if (a === "labs" && b) return isProLevel(levelIn(cat.labs, b));
   if (a === "war-rooms" && b) return true;
   // The Gauntlet overview and Hall of Fame stay open as a teaser; running a trial is Pro.
   if (a === "gauntlet" && b === "attempt") return true;
@@ -61,9 +63,9 @@ export function isProActivity(id: string, cat: Catalog): boolean {
   if (!p) return false;
   switch (p.kind) {
     case "module":
-      return isProLevel(levelIn(cat.modules, p.slug));
+      return isProLevel(levelIn(cat.modules, p.slug) ?? cat.retiredLevels[id]);
     case "deep-dive":
-      return isProLevel(levelIn(cat.deepDives, p.slug));
+      return isProLevel(levelIn(cat.deepDives, p.slug) ?? cat.retiredLevels[id]);
     case "lab":
       return isProLevel(levelIn(cat.labs, p.slug));
     case "exam":

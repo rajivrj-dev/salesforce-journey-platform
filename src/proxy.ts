@@ -3,7 +3,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { getAuth, isAuthConfigured } from "@/lib/auth";
 import { isProPath } from "@/lib/billing-rules";
 import { hasPro } from "@/lib/billing-store";
-import { catalogForProxy } from "@/lib/catalog";
+import { catalogForProxy } from "@/lib/catalog-read";
 import { PRO_COOKIE, PRO_COOKIE_SECONDS, proCookieValid, proCookieValue } from "@/lib/pro-cookie";
 import { isBillingEnabled } from "@/lib/razorpay";
 

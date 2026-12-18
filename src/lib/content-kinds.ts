@@ -187,6 +187,10 @@ export const contentKinds: KindSpec[] = [
 
 export const getKind = (id: string) => contentKinds.find((k) => k.id === id);
 
+/** Cache tags of stored content: everything, and one kind. */
+export const TAG = "content";
+export const kindTag = (kind: string) => `content:${kind}`;
+
 export class ContentError extends Error {
   constructor(
     message: string,

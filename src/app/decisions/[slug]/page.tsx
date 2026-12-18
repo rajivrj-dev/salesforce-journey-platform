@@ -9,7 +9,8 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateStaticParams() {
   const { decisions } = await getCatalog();
-  return decisions.map((item) => ({ slug: item.slug }));
+  // An empty list fails the build: a placeholder renders the not-found page.
+  return decisions.length ? decisions.map((item) => ({ slug: item.slug })) : [{ slug: "unknown" }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
