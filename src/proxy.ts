@@ -75,11 +75,11 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === "/") return home(request);
   // Internal names for the two prerendered versions of "/".
   // Only page loads redirect: the router may still fetch their data by these names (it learns them from the rewrite).
-  if (HOME_VERSIONS.has(request.nextUrl.pathname)) {
-    const pageLoad = request.headers.get("sec-fetch-dest") === "document";
-    return pageLoad ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();
+  // Anything else goes through the usual gate below: /welcome is public, /home needs a session.
+  if (HOME_VERSIONS.has(request.nextUrl.pathname) && request.headers.get("sec-fetch-dest") === "document") {
+    return NextResponse.redirect(new URL("/", request.url));
   }
-  if (isPublic(request.nextUrl.pathname)) return NextResponse.next();
+  if (isPublic(request.nextUrl.pathname) || request.nextUrl.pathname === "/welcome") return NextResponse.next();
   // Fast path: no session cookie at all.
   if (!getSessionCookie(request)) return toLanding(request);
 
