@@ -1,4 +1,6 @@
 import "server-only";
+import { isProLevel } from "@/lib/billing-rules";
+import { hasPro } from "@/lib/billing-store";
 import { LEAGUE_XP } from "@/lib/engagement-rules";
 import { awardLeagueXpSafely } from "@/lib/league-store";
 import { and, eq, sql } from "drizzle-orm";
@@ -58,6 +60,7 @@ export async function labChoiceCounts(slug: string, options: number) {
 export async function submitLab(userId: string, slug: string, input: { choice?: unknown; reasoning?: unknown }) {
   const lab = getLab(slug);
   if (!lab) throw new LabError("That lab doesn't exist.", 404);
+  if (isProLevel(lab.level) && !(await hasPro(userId))) throw new LabError("This lab is part of Pro. Upgrade to submit.", 402);
   const choice = input.choice;
   if (typeof choice !== "number" || !Number.isInteger(choice) || choice < 0 || choice >= lab.body.options.length)
     throw new LabError("Pick one of the options.");

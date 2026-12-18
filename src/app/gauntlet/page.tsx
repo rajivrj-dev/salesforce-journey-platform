@@ -62,10 +62,19 @@ async function Trials() {
     <div className="space-y-6">
       {overview && !overview.access.allowed && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-          <strong>Locked.</strong> {overview.access.reason} Earn XP across the courses and pass the level exams to get there.{" "}
-          <Link href="/exams" className="font-semibold underline">
-            Go to exams
-          </Link>
+          <strong>Locked.</strong> {overview.access.reason}{" "}
+          {overview.access.needsPro ? (
+            <Link href="/pro" className="font-semibold underline">
+              See Pro
+            </Link>
+          ) : (
+            <>
+              Earn XP across the courses and pass the level exams to get there.{" "}
+              <Link href="/exams" className="font-semibold underline">
+                Go to exams
+              </Link>
+            </>
+          )}
         </p>
       )}
       <div className="grid gap-5 lg:grid-cols-2">

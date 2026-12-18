@@ -270,7 +270,7 @@ export type TrialStatus = {
 };
 
 export type GauntletOverview = {
-  access: { allowed: boolean; reason: string | null; rank: string; requiredRank: string };
+  access: { allowed: boolean; reason: string | null; rank: string; requiredRank: string; needsPro: boolean };
   trials: TrialStatus[];
 };
 
@@ -319,7 +319,7 @@ export async function gauntletOverview(userId: string): Promise<GauntletOverview
   const mine = await myStatuses(userId, db);
   const [access, stats] = await Promise.all([gauntletAccess(userId), trialStats(db)]);
   return {
-    access: { allowed: access.allowed, reason: access.reason, rank: access.rank, requiredRank: access.requiredRank },
+    access: { allowed: access.allowed, reason: access.reason, rank: access.rank, requiredRank: access.requiredRank, needsPro: access.needsPro },
     trials: mine.map((m) => ({ ...m, challengers: stats.get(m.slug)?.challengers ?? 0, clears: stats.get(m.slug)?.clears ?? 0 })),
   };
 }

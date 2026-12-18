@@ -5,6 +5,9 @@ const isDev = process.env.NODE_ENV === "development";
 const isPreview = process.env.VERCEL_ENV === "preview";
 const onVercel = Boolean(process.env.VERCEL);
 
+/** Razorpay's checkout widget: its script, the iframe it opens, and the calls it makes. */
+const razorpay = { script: "https://checkout.razorpay.com", frame: "https://api.razorpay.com https://checkout.razorpay.com", connect: "https://api.razorpay.com https://lumberjack.razorpay.com" };
+
 /**
  * Content Security Policy without nonces, so pages stay statically prerendered and cached.
  * Scripts, styles, fonts and API calls may only come from this site. 'unsafe-inline' scripts are
@@ -13,14 +16,14 @@ const onVercel = Boolean(process.env.VERCEL);
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${isPreview ? " https://vercel.live" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${razorpay.script}${isDev ? " 'unsafe-eval'" : ""}${isPreview ? " https://vercel.live" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   // Avatars from Google or GitHub sign-in.
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws:" : ""}${isPreview ? " https://vercel.live wss://ws-us3.pusher.com" : ""}`,
+  `connect-src 'self' ${razorpay.connect}${isDev ? " ws:" : ""}${isPreview ? " https://vercel.live wss://ws-us3.pusher.com" : ""}`,
   "worker-src 'self' blob:",
-  `frame-src ${isPreview ? "https://vercel.live" : "'none'"}`,
+  `frame-src ${razorpay.frame}${isPreview ? " https://vercel.live" : ""}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -33,8 +36,9 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
-  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Permissions-Policy", value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), usb=(), browsing-topics=()' },
+  // Razorpay opens bank and 3-D Secure pages in a popup that reports back to the opener.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ...(onVercel ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
 ];
 

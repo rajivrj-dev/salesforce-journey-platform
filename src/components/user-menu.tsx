@@ -8,6 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { nextRankHint } from "@/lib/gamification";
 import { useProgress } from "@/components/progress-provider";
 import { Pending } from "@/components/spinner";
+import { usePlan } from "@/components/billing/use-plan";
 
 const item =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-ink-700 transition hover:bg-ink-50 hover:text-ink-900 focus-visible:bg-ink-50 focus-visible:outline-none";
@@ -182,6 +183,11 @@ function AccountMenu() {
                 </span>
               ) : null}
             </Link>
+            <PlanLink className={item} />
+            <Link href="/certificates" className={item}>
+              <Icon d="M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm-3 4.5L9 14m6 5.5V14M9 19.5l3-1.5 3 1.5" />
+              Certificates
+            </Link>
             <Link href="/settings" className={item}>
               <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.3 7.3 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.3 7.3 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1c.6.5 1.3.9 2 1.2l.4 2.6h5l.4-2.6c.7-.3 1.4-.7 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" />
               Settings
@@ -213,6 +219,23 @@ function AccountMenu() {
         </div>
       )}
     </div>
+  );
+}
+
+/** "Go Pro" for free members, "Pro membership" for members who have it. Hidden while billing is off. */
+function PlanLink({ className }: { className: string }) {
+  const { plan } = usePlan();
+  if (!plan?.billing) return null;
+  return (
+    <Link href="/pro" className={className}>
+      <Icon d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7L12 3Z" />
+      <span className="flex-1">{plan.pro ? "Pro membership" : "Go Pro"}</span>
+      {plan.pro ? (
+        <span className="rounded-full bg-gold-400 px-2 py-0.5 text-[10px] font-bold text-ink-900">PRO</span>
+      ) : (
+        <span className="text-xs font-semibold text-brand-700">Upgrade</span>
+      )}
+    </Link>
   );
 }
 

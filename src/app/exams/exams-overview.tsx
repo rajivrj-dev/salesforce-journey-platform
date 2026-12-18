@@ -7,6 +7,9 @@ import { levels, modules } from "@/content/registry";
 import { examRules } from "@/lib/exam-rules";
 import { useProgress } from "@/components/progress-provider";
 import { Pending, Spinner } from "@/components/spinner";
+import { ProBadge } from "@/components/billing/pro-badge";
+import { showsLock, usePlan } from "@/components/billing/use-plan";
+import { isProLevel } from "@/lib/billing-rules";
 
 type Status = {
   level: string;
@@ -28,6 +31,7 @@ export default function ExamsOverview() {
   const [exams, setExams] = useState<Status[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const { plan } = usePlan();
 
   useEffect(() => {
     if (!signedIn) return;
@@ -84,6 +88,7 @@ export default function ExamsOverview() {
                   <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Level {lvl?.number}</p>
                   <h2 className="mt-1 font-display text-xl font-semibold text-ink-900">{lvl?.title}</h2>
                 </div>
+                <ProBadge level={slug} />
                 {s?.passed ? (
                   <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Passed</span>
                 ) : s && s.attempts > 0 ? (
@@ -119,6 +124,10 @@ export default function ExamsOverview() {
                   <Link href={`/exams/attempt?id=${s.openAttemptId}`} className="inline-block rounded-full bg-gold-400 px-5 py-2.5 text-sm font-semibold text-ink-900">
                     Resume attempt
                   </Link>
+                ) : showsLock(plan) && isProLevel(slug) ? (
+                  <Link href="/pro?locked=/exams" className="inline-block rounded-full bg-ink-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-700">
+                    Unlock with Pro
+                  </Link>
                 ) : !s?.available ? (
                   <span className="text-sm text-ink-500">Opening soon: the question pool is still growing.</span>
                 ) : s.nextAttemptAt ? (
@@ -133,6 +142,11 @@ export default function ExamsOverview() {
                   </button>
                 )}
               </div>
+              {s?.passed && plan?.billing && (
+                <Link href="/certificates" className="mt-3 inline-block text-sm font-semibold text-brand-700 hover:underline">
+                  Get your verified certificate →
+                </Link>
+              )}
               {!!s?.history.length && (
                 <ul className="mt-5 divide-y divide-ink-100 border-t border-ink-100 text-sm">
                   {s.history.map((h) => (
