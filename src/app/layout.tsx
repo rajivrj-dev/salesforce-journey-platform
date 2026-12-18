@@ -49,6 +49,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* At least a screen tall, so the footer never starts on screen and jumps down as the page streams in. */}
         <main className="mx-auto min-h-[calc(100svh-var(--header-h))] w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
         <footer data-chrome className="border-t border-ink-100 bg-white py-8 text-center text-xs text-ink-500">
+          <nav aria-label="Site policies" className="mb-3 flex flex-wrap justify-center gap-x-4 gap-y-1">
+            <Link href="/pro" className="hover:text-brand-700">Pricing</Link>
+            <Link href="/terms" className="hover:text-brand-700">Terms</Link>
+            <Link href="/refunds" className="hover:text-brand-700">Refunds</Link>
+            <Link href="/privacy" className="hover:text-brand-700">Privacy</Link>
+            <Link href="/contact" className="hover:text-brand-700">Contact</Link>
+          </nav>
           Independent learning resource. Not affiliated with or endorsed by Salesforce, Inc.
         </footer>
         </MotionProvider>

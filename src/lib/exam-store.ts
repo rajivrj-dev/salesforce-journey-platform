@@ -9,6 +9,8 @@ import { XP } from "@/lib/gamification";
 import { beginSession, finishSession, lockSession, markReviewed, recordEvents, sessionId, sessionState, sessionsFor, type IncomingEvent } from "@/lib/proctor-store";
 import { MAX_STRIKES, TERMINATED_COOLDOWN_HOURS, type ProctorState } from "@/lib/proctor-rules";
 import { LEAGUE_XP } from "@/lib/engagement-rules";
+import { isProLevel } from "@/lib/billing-rules";
+import { hasPro } from "@/lib/billing-store";
 import { awardLeagueXpSafely, revokeLeagueXp } from "@/lib/league-store";
 import type { Question } from "@/content/question-bank/types";
 
@@ -252,6 +254,7 @@ export type AttemptResult = {
 /** Starts a new attempt, or returns the one already running (so refreshing can't re-roll questions). */
 export async function startAttempt(userId: string, level: string): Promise<string> {
   if (!Object.hasOwn(examRules, level)) throw new ExamError("This level has no exam.", 404);
+  if (isProLevel(level) && !(await hasPro(userId))) throw new ExamError("This exam is part of Pro. Upgrade to take it.", 402);
   const rules = examRules[level];
   // One start at a time per learner and level, so parallel requests can't open several attempts.
   return getDb().transaction(async (tx) => {

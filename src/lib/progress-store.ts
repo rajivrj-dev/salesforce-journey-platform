@@ -1,4 +1,6 @@
 import "server-only";
+import { isProActivity } from "@/lib/billing-rules";
+import { hasPro } from "@/lib/billing-store";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { awardLeagueXpSafely } from "@/lib/league-store";
@@ -30,7 +32,9 @@ export async function listCompletions(userId: string) {
 
 export async function addCompletions(userId: string, ids: string[]) {
   // Exam passes and lab submissions are only recorded by the server, never claimed from the browser.
-  const valid = [...new Set(ids)].filter((id) => isKnownActivity(id) && !isServerAwarded(id)).slice(0, 500);
+  let valid = [...new Set(ids)].filter((id) => isKnownActivity(id) && !isServerAwarded(id)).slice(0, 500);
+  // Pro lessons count only for members who can open them.
+  if (valid.some(isProActivity) && !(await hasPro(userId))) valid = valid.filter((id) => !isProActivity(id));
   if (!valid.length) return;
   const added = await getDb()
     .insert(completion)

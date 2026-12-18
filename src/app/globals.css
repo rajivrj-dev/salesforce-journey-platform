@@ -219,3 +219,9 @@ html[data-focus] body { background: #fbf8f1; }
 @media (prefers-reduced-motion: reduce) {
   .daily-card, .daily-pop, .league-row { animation: none !important; }
 }
+
+/* Printing (certificates): just the page content, no site header or footer. */
+@media print {
+  [data-chrome] { display: none !important; }
+  main { min-height: 0 !important; padding: 0 !important; }
+}
