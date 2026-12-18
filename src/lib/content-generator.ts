@@ -28,6 +28,7 @@ Attribute values must be plain strings, arrays or objects (no variables or funct
 const client = () => new Anthropic({ timeout: 240_000, maxRetries: 1 });
 
 function apiError(e: unknown): never {
+  if (e instanceof Anthropic.APIUserAbortError) throw new ContentError("Timed out before saving.", 504);
   if (e instanceof Anthropic.AuthenticationError) throw new ContentError("The Anthropic API key was rejected. Check ANTHROPIC_API_KEY in Vercel.", 502);
   if (e instanceof Anthropic.RateLimitError) throw new ContentError("The generator is rate limited. Try again later.", 429);
   if (e instanceof Anthropic.APIError) throw new ContentError(`The generator failed (${e.status ?? "network"}).`, 502);
@@ -36,7 +37,7 @@ function apiError(e: unknown): never {
 }
 
 /** One structured-output call. */
-async function write<T extends z.ZodType>(schema: T, system: string, brief: string): Promise<z.infer<T>> {
+async function write<T extends z.ZodType>(schema: T, system: string, brief: string, signal?: AbortSignal): Promise<z.infer<T>> {
   let response;
   try {
     response = await client()
@@ -48,7 +49,7 @@ async function write<T extends z.ZodType>(schema: T, system: string, brief: stri
         output_config: { effort: "high", format: betaZodOutputFormat(schema) },
         system,
         messages: [{ role: "user", content: brief }],
-      })
+      }, { signal })
       .finalMessage();
   } catch (e) {
     apiError(e);
@@ -63,7 +64,7 @@ async function write<T extends z.ZodType>(schema: T, system: string, brief: stri
  * Researches a question on the web and returns plain-text notes with source links.
  * Kept separate from the structured write, because search citations and structured outputs can't share a request.
  */
-async function research(question: string, allowedDomains?: string[]): Promise<string> {
+async function research(question: string, allowedDomains?: string[], signal?: AbortSignal): Promise<string> {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: question }];
   const tools: Anthropic.Beta.BetaToolUnion[] = [
     { type: "web_search_20260318", name: "web_search", max_uses: 6, ...(allowedDomains ? { allowed_domains: allowedDomains } : {}) },
@@ -81,7 +82,7 @@ async function research(question: string, allowedDomains?: string[]): Promise<st
           system: `${HOUSE}\n\nYou are researching. Use web search, prefer official and primary sources, and report only what the sources say. Finish with notes: each fact on its own line followed by the https link it came from. Say plainly if you found nothing solid.`,
           tools,
           messages,
-        })
+        }, { signal })
         .finalMessage();
       if (response.stop_reason !== "pause_turn") break;
       messages.push({ role: "assistant", content: response.content });
@@ -127,7 +128,7 @@ const examplesJson = (list: { title: string; summary: string; meta: unknown; bod
 
 /* ---------- Incidents ---------- */
 
-export async function generateIncident(real: boolean): Promise<ContentInput> {
+export async function generateIncident(real: boolean, signal?: AbortSignal): Promise<ContentInput> {
   if (!isGeneratorConfigured()) throw new ContentError("The generator isn't set up yet: add ANTHROPIC_API_KEY in Vercel.", 503);
   const [titles, examples] = await Promise.all([kindTitles("incident"), kindExamples("incident", 1, { kind: real ? "Real public event" : "Illustrative" })]);
   const have = titles.map((t) => `- ${t}`).join("\n");
@@ -138,6 +139,8 @@ export async function generateIncident(real: boolean): Promise<ContentInput> {
   if (real) {
     notes = await research(
       `Find one real, publicly documented production incident from the last few years that holds a lesson for Salesforce teams: a Salesforce platform incident or security campaign affecting Salesforce customers, or a major cloud, SaaS or deployment failure elsewhere. It must have a published root-cause analysis or solid reporting. Avoid these, which are already covered:\n${have}\n\nReport: what happened, the date, the impact, the root cause, the fixes announced, and the source links.`,
+      undefined,
+      signal,
     );
   }
   const brief = [
@@ -152,7 +155,7 @@ export async function generateIncident(real: boolean): Promise<ContentInput> {
   ]
     .filter(Boolean)
     .join("\n\n");
-  const { incident } = await write(Out, `${HOUSE}\n\n${MDX_RULES}`, brief);
+  const { incident } = await write(Out, `${HOUSE}\n\n${MDX_RULES}`, brief, signal);
   const input = await accept("incident", {
     title: incident.title,
     summary: incident.summary,
@@ -165,7 +168,7 @@ export async function generateIncident(real: boolean): Promise<ContentInput> {
 
 /* ---------- Errors ---------- */
 
-export async function generateError(): Promise<ContentInput> {
+export async function generateError(signal?: AbortSignal): Promise<ContentInput> {
   if (!isGeneratorConfigured()) throw new ContentError("The generator isn't set up yet: add ANTHROPIC_API_KEY in Vercel.", 503);
   const [titles, examples] = await Promise.all([kindTitles("error"), kindExamples("error", 1)]);
   const Out = z.object({ error: Entry.extend({ category: z.enum(errorCategories) }) });
@@ -178,7 +181,7 @@ export async function generateError(): Promise<ContentInput> {
   ]
     .filter(Boolean)
     .join("\n\n");
-  const { error } = await write(Out, `${HOUSE}\n\n${MDX_RULES}`, brief);
+  const { error } = await write(Out, `${HOUSE}\n\n${MDX_RULES}`, brief, signal);
   const input = await accept("error", { title: error.title, summary: error.summary, body: error.body, meta: { category: error.category } });
   if (!input) throw new ContentError("The generated error entry didn't pass the format checks.", 502);
   return input;
@@ -189,13 +192,14 @@ export async function generateError(): Promise<ContentInput> {
 const OFFICIAL = ["salesforce.com", "help.salesforce.com", "admin.salesforce.com", "developer.salesforce.com", "trailhead.salesforce.com", "trailheadacademy.salesforce.com", "status.salesforce.com"];
 
 /** Checks official sources for release changes the site doesn't list yet. Returns new entries, never edits. */
-export async function generateReleaseChanges(today: string): Promise<{ kind: Kind; input: ContentInput }[]> {
+export async function generateReleaseChanges(today: string, signal?: AbortSignal): Promise<{ kind: Kind; input: ContentInput }[]> {
   if (!isGeneratorConfigured()) throw new ContentError("The generator isn't set up yet: add ANTHROPIC_API_KEY in Vercel.", 503);
   const [deadlines, highlights, certs] = await Promise.all([kindTitles("deadline"), kindTitles("highlight"), kindTitles("cert-update")]);
   const known = [...deadlines, ...highlights, ...certs].map((t) => `- ${t}`).join("\n");
   const notes = await research(
     `Today is ${today}. Check Salesforce's official release notes, release updates, admin and developer blogs and Trailhead for: (1) release updates, retirements or security changes with an enforcement date in the next 6 months, (2) notable new features in the current or next release, (3) certification changes. List only items that are NOT already in this list:\n${known}\n\nFor each item give the exact date if Salesforce published one, who it affects, and the official link.`,
     OFFICIAL,
+    signal,
   );
   const Out = z.object({
     deadlines: z.array(z.object({ title: z.string(), date: z.string().nullable(), dateNote: z.string().nullable(), kind: z.enum(deadlineKinds), roles: z.array(z.enum(roleIds as [string, ...string[]])), meaning: z.string(), action: z.string(), sources: z.array(Source) })),
@@ -210,6 +214,7 @@ export async function generateReleaseChanges(today: string): Promise<{ kind: Kin
       `Already on the page (don't repeat):\n${known}`,
       `Research notes:\n${notes}`,
     ].join("\n\n"),
+    signal,
   );
   const out: { kind: Kind; input: ContentInput }[] = [];
   const clean = <T extends Record<string, unknown>>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));

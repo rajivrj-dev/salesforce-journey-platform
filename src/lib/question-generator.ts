@@ -54,6 +54,8 @@ export type GenerateRequest = {
   topics?: QuestionTopic[];
   count: number;
   focus?: string;
+  /** Cancels the request (the daily job uses it when its time is up). */
+  signal?: AbortSignal;
 };
 
 function shuffle<T>(items: T[]): T[] {
@@ -109,9 +111,10 @@ export async function generateQuestions(req: GenerateRequest): Promise<QuestionI
       output_config: { effort: "high", format: betaZodOutputFormat(Output) },
       system: SYSTEM,
       messages: [{ role: "user", content: brief }],
-    });
+    }, { signal: req.signal });
     response = await stream.finalMessage();
   } catch (e) {
+    if (e instanceof Anthropic.APIUserAbortError) throw new QuestionError("Timed out before saving.", 504);
     if (e instanceof Anthropic.AuthenticationError) throw new QuestionError("The Anthropic API key was rejected. Check ANTHROPIC_API_KEY in Vercel.", 502);
     if (e instanceof Anthropic.RateLimitError) throw new QuestionError("The generator is busy (rate limited). Try again in a minute.", 429);
     if (e instanceof Anthropic.APIError) throw new QuestionError(`The generator failed (${e.status ?? "network"}). Try again.`, 502);

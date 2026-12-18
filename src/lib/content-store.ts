@@ -103,6 +103,9 @@ export async function publishedEntry(kind: ContentKind, slug: string): Promise<C
   return r ? toEntry(r) : null;
 }
 
+/** The seed, as cards: what list pages show if the database can't be reached. Never cached. */
+export const seedCards = (kind: ContentKind): ContentCard[] => seedEntries(kind).map(card);
+
 /** Marks every cached library read stale, so the next visit reads the database. */
 export function contentChanged(kind?: ContentKind) {
   revalidateTag(kind ? kindTag(kind) : TAG, { expire: 0 });

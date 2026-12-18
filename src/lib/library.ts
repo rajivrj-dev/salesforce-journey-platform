@@ -1,7 +1,21 @@
 import "server-only";
 import type { ErrorEntry, IncidentEntry } from "@/content/registry";
 import type { CertUpdate, Deadline, Highlight, Source } from "@/content/updates";
-import { publishedCards, publishedEntry, type ContentCard } from "@/lib/content-store";
+import { publishedCards as cachedCards, publishedEntry, seedCards, type ContentCard } from "@/lib/content-store";
+import type { ContentKind } from "@/lib/content-kinds";
+
+/**
+ * List reads fall back to the code seed if the database fails, so public pages (the landing page,
+ * /updates, the libraries) never break on a database outage. The fallback isn't cached.
+ */
+async function publishedCards(kind: ContentKind): Promise<ContentCard[]> {
+  try {
+    return await cachedCards(kind);
+  } catch (e) {
+    console.error(`[library] reading ${kind} failed, showing the seed`, e);
+    return seedCards(kind);
+  }
+}
 
 /** Typed views of the library content stored in the database (see content-store.ts). */
 

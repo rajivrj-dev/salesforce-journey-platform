@@ -86,7 +86,7 @@ function check(node: UnistNode, problems: string[]) {
     case "link":
     case "image":
     case "definition":
-      if (typeof node.url === "string" && !/^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(node.url.trim()))
+      if (typeof node.url === "string" && (node.url.includes("\\") || !/^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(node.url.trim())))
         problems.push(`Links must be https://, a site path like /errors/..., #section or mailto:${at}.`);
       break;
     case "mdxJsxFlowElement":

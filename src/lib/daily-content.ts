@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, like } from "drizzle-orm";
+import { and, desc, eq, like, lt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { levels } from "@/content/registry";
 import { createEntry, getAutoPublish, type AutoPublish } from "@/lib/content-store";
@@ -31,14 +31,22 @@ export type DailyResult = { day: string; ran: boolean; policy?: AutoPublish; ite
 
 const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
 
-/** Claims the day so two cron calls can't both run it. Returns false when it already ran. */
+const RUNNING = "running";
+
+/**
+ * Claims the day so two cron calls can't both run it. Returns false when it already ran or is running.
+ * A claim still "running" after 10 minutes is from a run that died (the function limit is 5), so it can be taken over.
+ */
 async function claim(day: string): Promise<boolean> {
-  const rows = await getDb()
-    .insert(schema.appSetting)
-    .values({ key: `daily_content:${day}`, value: "running" })
-    .onConflictDoNothing()
+  const key = `daily_content:${day}`;
+  const rows = await getDb().insert(schema.appSetting).values({ key, value: RUNNING }).onConflictDoNothing().returning({ key: schema.appSetting.key });
+  if (rows.length) return true;
+  const stale = await getDb()
+    .update(schema.appSetting)
+    .set({ updatedAt: new Date() })
+    .where(and(eq(schema.appSetting.key, key), eq(schema.appSetting.value, RUNNING), lt(schema.appSetting.updatedAt, sql`now() - interval '10 minutes'`)))
     .returning({ key: schema.appSetting.key });
-  return rows.length > 0;
+  return stale.length > 0;
 }
 
 async function record(day: string, result: DailyResult) {
@@ -67,8 +75,14 @@ export async function recentRuns(n = 7): Promise<{ day: string; items: DailyResu
   });
 }
 
-async function addQuestions(bankId: string, count: number, publish: boolean, note: string) {
-  const drafts = await generateQuestions({ bank: bankId, count });
+/** Throws if the run's time is up, so a late task never saves after its result was recorded. */
+function stillOn(signal: AbortSignal) {
+  if (signal.aborted) throw new ContentError("Timed out before saving.");
+}
+
+async function addQuestions(bankId: string, count: number, publish: boolean, note: string, signal: AbortSignal) {
+  const drafts = await generateQuestions({ bank: bankId, count, signal });
+  stillOn(signal);
   const ids = await createDrafts(bankId, drafts, { userId: null, source: "ai", note });
   let live = 0;
   if (publish) {
@@ -90,6 +104,23 @@ export async function runDailyContent(opts: { force?: boolean; now?: Date } = {}
   if (!isGeneratorConfigured()) return { day, ran: false, items: [{ task: "setup", ok: false, detail: "ANTHROPIC_API_KEY isn't set." }] };
   if (!(await claim(day)) && !opts.force) return { day, ran: false, items: [{ task: "already ran", ok: true, detail: `The job already ran for ${day}.` }] };
 
+  try {
+    return await run(day, now);
+  } catch (e) {
+    console.error("[daily-content] run failed", e);
+    const result: DailyResult = { day, ran: false, items: [{ task: "run", ok: false, detail: "The run failed before finishing (see the server logs). It can be run again." }] };
+    await getDb()
+      .delete(schema.appSetting)
+      .where(and(eq(schema.appSetting.key, `daily_content:${day}`), eq(schema.appSetting.value, RUNNING)))
+      .catch(() => {});
+    return result;
+  }
+}
+
+async function run(day: string, now: Date): Promise<DailyResult> {
+  // One signal for the whole run: when the time is up, unfinished tasks stop and save nothing.
+  const abort = new AbortController();
+  const signal = abort.signal;
   const policy = await getAutoPublish();
   const n = dayNumber(day);
   const note = `Daily job, ${GENERATOR_MODEL}, ${day}`;
@@ -101,15 +132,16 @@ export async function runDailyContent(opts: { force?: boolean; now?: Date } = {}
   const realIncident = n % 2 === 0;
 
   const tasks: { task: string; run: () => Promise<string> }[] = [
-    { task: "practice questions", run: () => addQuestions(practiceBank.id, PRACTICE_PER_DAY, policy !== "review", note) },
+    { task: "practice questions", run: () => addQuestions(practiceBank.id, PRACTICE_PER_DAY, policy !== "review", note, signal) },
     {
       task: "exam question",
-      run: () => addQuestions(examBank.id, 1, policy === "all", `${note}${examRules[examBank.level] ? "" : " (exam not switched on yet)"}`),
+      run: () => addQuestions(examBank.id, 1, policy === "all", `${note}${examRules[examBank.level] ? "" : " (exam not switched on yet)"}`, signal),
     },
     {
       task: realIncident ? "real incident" : "illustrative incident",
       run: async () => {
-        const input = await generateIncident(realIncident);
+        const input = await generateIncident(realIncident, signal);
+        stillOn(signal);
         const publish = policy === "all" || (policy === "practice" && !realIncident);
         const slug = await createEntry("incident", input, { userId: null, source: "ai", note, status: publish ? "published" : "draft" });
         return `${input.title} (/incidents/${slug})${publish ? " published" : " saved as a draft"}`;
@@ -118,7 +150,8 @@ export async function runDailyContent(opts: { force?: boolean; now?: Date } = {}
     {
       task: "error entry",
       run: async () => {
-        const input = await generateError();
+        const input = await generateError(signal);
+        stillOn(signal);
         const publish = policy !== "review";
         const slug = await createEntry("error", input, { userId: null, source: "ai", note, status: publish ? "published" : "draft" });
         return `${input.title} (/errors/${slug})${publish ? " published" : " saved as a draft"}`;
@@ -129,7 +162,8 @@ export async function runDailyContent(opts: { force?: boolean; now?: Date } = {}
     tasks.push({
       task: "release check",
       run: async () => {
-        const items = await generateReleaseChanges(day);
+        const items = await generateReleaseChanges(day, signal);
+        stillOn(signal);
         const publish = policy === "all";
         for (const { kind, input } of items) await createEntry(kind, input, { userId: null, source: "ai", note, status: publish ? "published" : "draft" });
         return items.length ? `${items.length} new release items${publish ? " published" : " saved as drafts"}: ${items.map((i) => i.input.title).join("; ")}` : "Nothing new on the official sources.";
@@ -138,8 +172,17 @@ export async function runDailyContent(opts: { force?: boolean; now?: Date } = {}
   }
 
   // Finish inside the function's 300 s limit even if one task hangs: it's reported as timed out.
-  const timeout = () => new Promise<never>((_, reject) => setTimeout(() => reject(new ContentError("Timed out; it will try again tomorrow.")), TASK_TIMEOUT_MS));
-  const settled = await Promise.allSettled(tasks.map((t) => Promise.race([t.run(), timeout()])));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      reject(new ContentError("Timed out before saving; it will try again tomorrow."));
+    }, TASK_TIMEOUT_MS);
+  });
+  timeout.catch(() => {});
+  const settled = await Promise.allSettled(tasks.map((t) => Promise.race([t.run(), timeout])));
+  clearTimeout(timer);
+  abort.abort(); // anything still running after the results are recorded must not save
   const items = settled.map((s, i) => ({
     task: tasks[i].task,
     ok: s.status === "fulfilled",
