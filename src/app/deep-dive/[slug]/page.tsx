@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { courseBody } from "@/lib/library";
+import { StoredMdx } from "@/lib/mdx-content";
 import { deepDives, getLevel, modules } from "@/content/registry";
 import { CompleteButton } from "@/components/complete-button";
 import FocusMode from "@/components/focus-mode";
@@ -23,7 +25,7 @@ export default async function DeepDivePage({ params }: Props) {
   if (!d) notFound();
   const lvl = getLevel(d.level);
   const mod = modules.find((m) => m.slug === d.module);
-  const { default: Body } = await import(`@/content/deep-dives/${d.slug}.mdx`);
+  const body = await courseBody("deep-dive", d.slug);
   const related = deepDives.filter((x) => x.slug !== d.slug && (x.module === d.module || x.tags.some((t) => d.tags.includes(t)))).slice(0, 4);
 
   return (
@@ -54,7 +56,7 @@ export default async function DeepDivePage({ params }: Props) {
       </header>
 
       <div className="prose prose-slate max-w-none prose-headings:text-ink-900 prose-a:text-brand-700">
-        <Body />
+        <StoredMdx source={body} />
       </div>
 
       <CompleteButton id={`deep-dive:${d.slug}`} kind="deep-dive" label="I understand this" />

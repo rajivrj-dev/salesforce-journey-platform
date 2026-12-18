@@ -4,8 +4,20 @@
  * validates every save with the same rules.
  */
 import { roles, type Role, type Source } from "@/content/updates";
+import { decisions, deepDives, modules, scenarioSets, warRooms } from "@/content/registry";
 
-export type ContentKind = "incident" | "error" | "release" | "deadline" | "highlight" | "cert-update";
+export type ContentKind =
+  | "incident"
+  | "error"
+  | "release"
+  | "deadline"
+  | "highlight"
+  | "cert-update"
+  | "module"
+  | "deep-dive"
+  | "war-room"
+  | "decision"
+  | "scenario";
 export type ContentStatus = "draft" | "published" | "retired";
 export type ContentSource = "seed" | "admin" | "ai";
 
@@ -27,9 +39,27 @@ export type KindSpec = {
   /** Incidents and errors have an MDX page body. */
   hasBody: boolean;
   fields: FieldSpec[];
+  /**
+   * Course content whose list (slugs, titles, levels, order) lives in code, src/content/registry.ts,
+   * because XP, badges, the Pro paywall and the proxy read it. Only the body is edited here: these
+   * entries can't be added, renamed, unpublished or retired on the admin page.
+   */
+  catalog?: boolean;
   /** Where a published entry shows up. */
   path: (slug: string) => string;
 };
+
+const lesson = (id: ContentKind, label: string, plural: string, path: (slug: string) => string): KindSpec => ({
+  id,
+  label,
+  plural,
+  titleLabel: "Title",
+  hasSummary: false,
+  hasBody: true,
+  catalog: true,
+  fields: [],
+  path,
+});
 
 const sourcesField: FieldSpec = {
   key: "sources",
@@ -127,9 +157,25 @@ export const contentKinds: KindSpec[] = [
       sourcesField,
     ],
   },
+  lesson("module", "Lesson", "Lessons", (s) => {
+    const m = modules.find((x) => x.slug === s);
+    return m ? `/path/${m.level}/${s}` : "/path";
+  }),
+  lesson("deep-dive", "Deep dive", "Deep dives", (s) => `/deep-dive/${s}`),
+  lesson("war-room", "War room", "War rooms", (s) => `/war-rooms/${s}`),
+  lesson("decision", "Decision", "Decisions", (s) => `/decisions/${s}`),
+  lesson("scenario", "Scenario set", "Scenario sets", (s) => `/scenarios/${s}`),
 ];
 
 export const getKind = (id: string) => contentKinds.find((k) => k.id === id);
+
+/** The code list behind a catalog kind: its titles are the ones shown, whatever the database row says. */
+export function catalogTitle(kind: string, slug: string): string | undefined {
+  const list: { slug: string; title: string }[] | undefined = (
+    { module: modules, "deep-dive": deepDives, "war-room": warRooms, decision: decisions, scenario: scenarioSets } as Record<string, { slug: string; title: string }[]>
+  )[kind];
+  return list?.find((x) => x.slug === slug)?.title;
+}
 
 export class ContentError extends Error {
   constructor(

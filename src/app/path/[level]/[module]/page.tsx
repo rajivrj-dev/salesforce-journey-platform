@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { courseBody } from "@/lib/library";
+import { StoredMdx } from "@/lib/mdx-content";
 import { deepDivesForModule, getLevel, modules } from "@/content/registry";
 import FocusMode from "@/components/focus-mode";
 import { CompleteButton } from "@/components/complete-button";
@@ -24,7 +26,7 @@ export default async function ModulePage({ params }: Props) {
   const mod = find(level, module);
   const lvl = getLevel(level);
   if (!mod || !lvl) notFound();
-  const { default: Body } = await import(`@/content/modules/${mod.slug}.mdx`);
+  const body = await courseBody("module", mod.slug);
   const dives = deepDivesForModule(mod.slug);
   const idx = modules.indexOf(mod);
   const next = modules[idx + 1];
@@ -68,7 +70,7 @@ export default async function ModulePage({ params }: Props) {
       )}
 
       <div className="prose prose-slate max-w-none prose-headings:text-ink-900 prose-a:text-brand-700">
-        <Body />
+        <StoredMdx source={body} />
       </div>
 
       <CompleteButton id={`module:${mod.slug}`} kind="module" />

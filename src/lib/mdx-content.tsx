@@ -11,6 +11,7 @@ import { DebugFlow } from "@/components/debug-flow";
 import { DeepDive } from "@/components/deep-dive-link";
 import { Flow } from "@/components/flow";
 import { Mermaid } from "@/components/mermaid";
+import { QuestionSet } from "@/components/question-set";
 import { Reveal } from "@/components/reveal";
 
 /**
@@ -22,7 +23,7 @@ import { Reveal } from "@/components/reveal";
  * any JavaScript beyond literals are refused, so a body can't run code on the server.
  */
 
-const components = { Callout, ChoiceQuiz, Compare, DebugFlow, DeepDive, Flow, Mermaid, Reveal } satisfies MDXComponents;
+const components = { Callout, ChoiceQuiz, Compare, DebugFlow, DeepDive, Flow, Mermaid, QuestionSet, Reveal } satisfies MDXComponents;
 export const allowedComponents = Object.keys(components);
 
 export class MdxError extends Error {}
@@ -138,8 +139,9 @@ export async function mdxProblem(source: string): Promise<string | null> {
   }
 }
 
-/** Renders a stored MDX body with the site's components. */
-export async function StoredMdx({ source }: { source: string }) {
+/** Renders a stored MDX body with the site's components. Null (no body stored) shows a short notice. */
+export async function StoredMdx({ source }: { source: string | null }) {
+  if (source === null) return <p className="not-prose rounded-lg border border-ink-100 bg-ink-50 p-4 text-sm text-ink-600">This page is being updated. Please check back soon.</p>;
   let Content;
   try {
     ({ default: Content } = await compile(source));

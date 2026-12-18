@@ -6,12 +6,16 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 /**
- * Inserts library entries (incidents, errors, release notes) from src/content/seed/library.json whose
- * kind and slug aren't in content_entry yet. Never overwrites a row: after the first insert, the
- * database is the source of truth (edited on /admin/content), and a retired seed entry stays retired.
+ * Inserts content entries from a seed file whose kind and slug aren't in content_entry yet. Never
+ * overwrites a body: after the first insert, the database is the source of truth (edited on
+ * /admin/content), and a retired seed entry stays retired.
+ *
+ * - library.json: incidents, errors, release notes.
+ * - lessons.json: bodies of lessons, deep dives, war rooms, decisions and scenario sets. Their list,
+ *   titles and order live in src/content/registry.ts; to add one, add it there and its body here.
  */
-async function seedContent(pool) {
-  const { seededAt, entries } = JSON.parse(readFileSync(new URL("../src/content/seed/library.json", import.meta.url), "utf8"));
+async function seedContent(pool, file) {
+  const { seededAt, entries } = JSON.parse(readFileSync(new URL(`../src/content/seed/${file}`, import.meta.url), "utf8"));
   const at = new Date(`${seededAt}T00:00:00Z`);
   let added = 0;
   for (const e of entries) {
@@ -23,7 +27,7 @@ async function seedContent(pool) {
     );
     added += r.rowCount ?? 0;
   }
-  console.log(`[migrate] Content seed: ${added} new of ${entries.length}.`);
+  console.log(`[migrate] Content seed ${file}: ${added} new of ${entries.length}.`);
 }
 
 if (!process.env.DATABASE_URL) {
@@ -31,7 +35,8 @@ if (!process.env.DATABASE_URL) {
 } else {
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
-  await seedContent(pool);
+  await seedContent(pool, "library.json");
+  await seedContent(pool, "lessons.json");
   await pool.end();
   console.log("[migrate] Database is up to date.");
 }

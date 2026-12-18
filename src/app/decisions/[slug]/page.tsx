@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { courseBody } from "@/lib/library";
+import { StoredMdx } from "@/lib/mdx-content";
 import { DetailShell } from "@/components/detail-shell";
 import { decisions } from "@/content/registry";
 
@@ -18,10 +20,10 @@ export default async function DetailPage({ params }: Props) {
   const { slug } = await params;
   const item = decisions.find((i) => i.slug === slug);
   if (!item) notFound();
-  const { default: Body } = await import(`@/content/decisions/${item.slug}.mdx`);
+  const body = await courseBody("decision", item.slug);
   return (
     <DetailShell kind="decision" id={`decision:${item.slug}`} back={{ href: "/decisions", label: "Design Decisions" }}  title={item.title} summary={item.summary}>
-      <Body />
+      <StoredMdx source={body} />
     </DetailShell>
   );
 }

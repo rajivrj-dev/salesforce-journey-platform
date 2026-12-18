@@ -3,13 +3,16 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { getDb, isDbConfigured, schema } from "@/db";
 import seed from "@/content/seed/library.json";
-import { ContentError, getKind, type ContentInput, type ContentKind, type ContentSource, type ContentStatus } from "@/lib/content-kinds";
+import lessonSeed from "@/content/seed/lessons.json";
+import { catalogTitle, ContentError, getKind, type ContentInput, type ContentKind, type ContentSource, type ContentStatus } from "@/lib/content-kinds";
 import { mdxProblem } from "@/lib/mdx-content";
 
 /**
- * Library content in Postgres (table content_entry): incidents, errors and the curated release notes.
+ * Library content in Postgres (table content_entry): incidents, errors, the curated release notes,
+ * and the bodies of lessons, deep dives, war rooms, decisions and scenario sets (their list stays in
+ * src/content/registry.ts, see KindSpec.catalog).
  *
- * src/content/seed/library.json is the one-time seed, inserted by scripts/migrate.mjs at build time
+ * src/content/seed/library.json and lessons.json are the one-time seed, inserted by scripts/migrate.mjs at build time
  * (never overwriting a row that exists). After that the database is the source of truth, edited on
  * /admin/content and added to by the daily job. Without a database (local builds) the seed is read-only.
  *
@@ -50,7 +53,7 @@ function toEntry(r: Row): ContentEntry {
     slug: r.slug,
     status: r.status as ContentStatus,
     source: r.source as ContentSource,
-    title: r.title,
+    title: catalogTitle(r.kind, r.slug) ?? r.title,
     summary: r.summary,
     meta: r.meta,
     body: r.body,
@@ -63,8 +66,9 @@ function toEntry(r: Row): ContentEntry {
 }
 
 function seedEntries(kind: ContentKind): ContentEntry[] {
-  const at = new Date(`${seed.seededAt}T00:00:00Z`).toISOString();
-  return (seed.entries as SeedEntry[])
+  const file = getKind(kind)?.catalog ? lessonSeed : seed;
+  const at = new Date(`${file.seededAt}T00:00:00Z`).toISOString();
+  return (file.entries as SeedEntry[])
     .filter((e) => e.kind === kind)
     .map((e) => ({ ...e, kind, status: "published", source: "seed", note: null, createdAt: at, updatedAt: at, publishedAt: at }));
 }
@@ -105,6 +109,9 @@ export async function publishedEntry(kind: ContentKind, slug: string): Promise<C
 
 /** The seed, as cards: what list pages show if the database can't be reached. Never cached. */
 export const seedCards = (kind: ContentKind): ContentCard[] => seedEntries(kind).map(card);
+
+/** The seed body of one entry: what a page shows if the database can't be reached. Never cached. */
+export const seedBody = (kind: ContentKind, slug: string): string | null => seedEntries(kind).find((e) => e.slug === slug)?.body ?? null;
 
 /** Marks every cached library read stale, so the next visit reads the database. */
 export function contentChanged(kind?: ContentKind) {
@@ -198,6 +205,7 @@ export async function createEntry(
   input: ContentInput,
   meta: { userId: string | null; source: "admin" | "ai"; note?: string; status?: "draft" | "published" },
 ): Promise<string> {
+  if (getKind(kind)?.catalog) throw new ContentError("New lessons, deep dives, war rooms, decisions and scenario sets are added in code (src/content/registry.ts).");
   await checkBody(kind, input);
   const status = meta.status ?? "draft";
   const slug = await getDb().transaction(async (tx) => {
@@ -231,13 +239,17 @@ export async function createEntry(
   return slug;
 }
 
-/** Saves an edit. Kind and slug never change once created (incident slugs are stored in completions). */
+/**
+ * Saves an edit. Kind and slug never change once created (incident slugs are stored in completions).
+ * Catalog kinds (lessons and the like) save only the body: their title and summary come from code.
+ */
 export async function updateEntry(kind: ContentKind, slug: string, input: ContentInput): Promise<void> {
   const r = await getRow(kind, slug);
   await checkBody(kind, input);
+  const fields = getKind(kind)?.catalog ? { body: input.body } : { title: input.title, summary: input.summary, meta: input.meta, body: input.body };
   await getDb()
     .update(contentEntry)
-    .set({ title: input.title, summary: input.summary, meta: input.meta, body: input.body, updatedAt: new Date() })
+    .set({ ...fields, updatedAt: new Date() })
     .where(and(eq(contentEntry.kind, kind), eq(contentEntry.slug, slug)));
   if (r.status === "published") contentChanged(kind);
 }
@@ -245,6 +257,7 @@ export async function updateEntry(kind: ContentKind, slug: string, input: Conten
 /** Publishes, retires or returns an entry to draft. Entries are never deleted, so slugs are never reused. */
 export async function setEntryStatus(kind: ContentKind, slug: string, status: ContentStatus): Promise<void> {
   if (!["draft", "published", "retired"].includes(status)) throw new ContentError("Unknown status.");
+  if (getKind(kind)?.catalog) throw new ContentError("Lessons and other course pages stay published; edit the body instead.");
   const r = await getRow(kind, slug);
   if (status === "published") await checkBody(kind, { slug, title: r.title, summary: r.summary, meta: r.meta, body: r.body });
   await getDb()

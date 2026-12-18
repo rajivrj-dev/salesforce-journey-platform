@@ -1,8 +1,9 @@
 /**
  * What exists on the site. Incidents and errors live in the database (see src/lib/content-store.ts);
  * only their types are here.
- * Each entry's body lives in an MDX file under src/content/<type>/<slug>.mdx.
- * To add content: add an entry here and create the matching MDX file from content-templates/.
+ * Lesson, deep dive, war room, decision and scenario bodies are in the database too (content_entry,
+ * edited on /admin/content); this list stays the source of truth for slugs, titles, levels and order.
+ * To add one: add an entry here and its body to src/content/seed/lessons.json (see README).
  */
 
 export type LevelStatus = "available" | "coming-soon";
@@ -204,7 +205,7 @@ export const labs: LabEntry[] = [
 
 export const labsForLevel = (slug: string) => labs.filter((l) => l.level === slug);
 
-/** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: src/content/deep-dives/<slug>.mdx */
+/** In-depth concept pages, linked from lessons with <DeepDive slug="..." />. Body: content_entry kind "deep-dive" (seed: src/content/seed/lessons.json). */
 export const deepDives: DeepDiveEntry[] = [
   { slug: "choosing-async-apex", title: "Future, Queueable, Batch or Scheduled?", summary: "Pick the async tool by volume, trigger and failure handling, and know when async is wrong.", level: "platform-developer-2", module: "async-apex", minutes: 10, tags: ["Apex", "Async", "Integration"] },
   { slug: "batch-apex-and-scheduling", title: "Batch Apex and scheduling", summary: "Chunks, state, batch sizes and nightly schedules for millions of records.", level: "platform-developer-2", module: "async-apex", minutes: 9, tags: ["Apex", "Async", "Large Data"] },

@@ -52,7 +52,10 @@ async function send(url: string, method: string, body: unknown) {
 
 export default function ContentAdmin({ entries, summaries, filter, autoPublish, runs, daily }: Props) {
   const [creating, setCreating] = useState<ContentKind | null>(null);
-  const [newKind, setNewKind] = useState<ContentKind>((getKind(filter.kind ?? "")?.id as ContentKind) ?? "incident");
+  const [newKind, setNewKind] = useState<ContentKind>(() => {
+    const k = getKind(filter.kind ?? "");
+    return k && !k.catalog ? k.id : "incident";
+  });
   return (
     <div className="space-y-8">
       <KindTable summaries={summaries} />
@@ -89,11 +92,13 @@ export default function ContentAdmin({ entries, summaries, filter, autoPublish, 
           </form>
           <div className="flex items-end gap-2">
             <select aria-label="Type of new entry" value={newKind} onChange={(e) => setNewKind(e.target.value as ContentKind)} className={`${input} w-44`}>
-              {contentKinds.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.label}
-                </option>
-              ))}
+              {contentKinds
+                .filter((k) => !k.catalog)
+                .map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
             </select>
             <button type="button" className={`${primary} whitespace-nowrap`} onClick={() => setCreating(newKind)}>
               New entry
@@ -302,17 +307,17 @@ function Row({ entry }: { entry: ContentEntry }) {
           <button type="button" className={secondary} onClick={() => setEditing((v) => !v)} disabled={busy}>
             {editing ? "Close" : "Edit"}
           </button>
-          {entry.status !== "published" && (
+          {!kind.catalog && entry.status !== "published" && (
             <button type="button" className={primary} onClick={() => status("published")} disabled={busy}>
               <Pending when={saving}>Publish</Pending>
             </button>
           )}
-          {entry.status === "published" && (
+          {!kind.catalog && entry.status === "published" && (
             <button type="button" className={secondary} onClick={() => status("draft")} disabled={busy}>
               Unpublish
             </button>
           )}
-          {entry.status !== "retired" && (
+          {!kind.catalog && entry.status !== "retired" && (
             <button type="button" className={secondary} onClick={() => status("retired")} disabled={busy}>
               Retire
             </button>
@@ -391,10 +396,14 @@ function Editor({ kind, entry, onDone }: { kind: KindSpec; entry?: ContentEntry;
   return (
     <form onSubmit={(e) => save(e)} className="mt-4 space-y-3 rounded-xl border border-ink-100 bg-ink-50/40 p-4">
       <p className="text-sm font-semibold">{entry ? `Edit ${kind.label.toLowerCase()}` : `New ${kind.label.toLowerCase()}`}</p>
-      <label className="block text-xs font-semibold text-ink-500">
-        {kind.titleLabel}
-        <input className={`${input} mt-1`} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} />
-      </label>
+      {kind.catalog ? (
+        <p className="text-xs text-ink-500">Only the body is edited here. The title, level and order are set in code (src/content/registry.ts). Saving updates the live page at once.</p>
+      ) : (
+        <label className="block text-xs font-semibold text-ink-500">
+          {kind.titleLabel}
+          <input className={`${input} mt-1`} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} />
+        </label>
+      )}
       {!entry && (
         <label className="block text-xs font-semibold text-ink-500">
           Slug (optional, made from the title)
@@ -414,7 +423,7 @@ function Editor({ kind, entry, onDone }: { kind: KindSpec; entry?: ContentEntry;
       </div>
       {kind.hasBody && (
         <label className="block text-xs font-semibold text-ink-500">
-          Body (MDX: Markdown plus Callout, DebugFlow, ChoiceQuiz, Compare, Flow, Mermaid, Reveal, DeepDive)
+          Body (MDX: Markdown plus Callout, DebugFlow, ChoiceQuiz, Compare, Flow, Mermaid, Reveal, DeepDive, QuestionSet)
           <textarea className={`${input} mt-1 h-96 font-mono text-xs`} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} required />
         </label>
       )}
