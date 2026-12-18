@@ -5,6 +5,7 @@ import { ProgressChip } from "@/components/progress-chip";
 import { MobileNav, SiteNav } from "@/components/site-nav";
 import "./globals.css";
 import { ProgressProvider } from "@/components/progress-provider";
+import { browserCatalog } from "@/lib/catalog";
 import UserMenu from "@/components/user-menu";
 import { LogoMark } from "@/components/logo-mark";
 import { RouteProgress } from "@/components/route-progress";
@@ -21,11 +22,12 @@ export const metadata: Metadata = {
     "Learn Salesforce the way consultants, developers, architects and production support teams actually work.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const catalog = await browserCatalog();
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        <ProgressProvider>
+        <ProgressProvider catalog={catalog}>
         <MotionProvider>
         <RouteProgress />
         <ClickEffects />

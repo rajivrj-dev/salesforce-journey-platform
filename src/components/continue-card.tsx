@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { kindLabel, nextRankHint } from "@/lib/gamification";
-import { nextStep, pathProgress, upcoming, type PathStep } from "@/lib/learning-path";
+import { learningPath, type PathStep } from "@/lib/learning-path";
 import { useProgress } from "@/lib/progress";
 import { Flame, WeekDots } from "@/components/completion-moment";
 import { Snowflake } from "@/components/engagement/icons";
@@ -28,9 +28,10 @@ export function ContinueCard() {
   const reduce = useReducedMotion();
   const done = useMemo(() => new Set(p.done), [p.done]);
   // The first unfinished step of the path, so skipped lessons come back round.
-  const next = useMemo(() => nextStep(done), [done]);
-  const later = useMemo(() => (next ? upcoming(done, next, 3) : []), [done, next]);
-  const prog = pathProgress(done, next);
+  const path = learningPath(p.catalog);
+  const next = useMemo(() => path.nextStep(done), [done, path]);
+  const later = useMemo(() => (next ? path.upcoming(done, next, 3) : []), [done, next, path]);
+  const prog = path.pathProgress(done, next);
 
   if (!p.loaded) return <div className="h-56 animate-pulse rounded-3xl bg-ink-50" aria-hidden />;
 

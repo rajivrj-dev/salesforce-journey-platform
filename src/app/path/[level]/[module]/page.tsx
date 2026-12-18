@@ -3,33 +3,37 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { courseBody } from "@/lib/library";
 import { StoredMdx } from "@/lib/mdx-content";
-import { deepDivesForModule, getLevel, modules } from "@/content/registry";
+import { getLevel } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
+import { deepDivesForModule, type Catalog } from "@/lib/catalog-data";
 import FocusMode from "@/components/focus-mode";
 import { CompleteButton } from "@/components/complete-button";
 import { DeepDive } from "@/components/deep-dive-link";
 
 type Props = { params: Promise<{ level: string; module: string }> };
 
-const find = (level: string, slug: string) => modules.find((m) => m.level === level && m.slug === slug);
+const find = (cat: Catalog, level: string, slug: string) => cat.modules.find((m) => m.level === level && m.slug === slug);
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const { modules } = await getCatalog();
   return modules.map((m) => ({ level: m.level, module: m.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { level, module } = await params;
-  return { title: find(level, module)?.title };
+  return { title: find(await getCatalog(), level, module)?.title };
 }
 
 export default async function ModulePage({ params }: Props) {
   const { level, module } = await params;
-  const mod = find(level, module);
+  const cat = await getCatalog();
+  const mod = find(cat, level, module);
   const lvl = getLevel(level);
   if (!mod || !lvl) notFound();
   const body = await courseBody("module", mod.slug);
-  const dives = deepDivesForModule(mod.slug);
-  const idx = modules.indexOf(mod);
-  const next = modules[idx + 1];
+  const dives = deepDivesForModule(cat, mod.slug);
+  const idx = cat.modules.indexOf(mod);
+  const next = cat.modules[idx + 1];
 
   return (
     <article className="focus-article space-y-8">

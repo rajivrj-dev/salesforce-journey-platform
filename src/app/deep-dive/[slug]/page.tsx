@@ -3,24 +3,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { courseBody } from "@/lib/library";
 import { StoredMdx } from "@/lib/mdx-content";
-import { deepDives, getLevel, modules } from "@/content/registry";
+import { getLevel } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
 import { CompleteButton } from "@/components/complete-button";
 import FocusMode from "@/components/focus-mode";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const { deepDives } = await getCatalog();
   return deepDives.map((d) => ({ slug: d.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const d = deepDives.find((x) => x.slug === slug);
+  const d = (await getCatalog()).deepDives.find((x) => x.slug === slug);
   return { title: d ? `Deep dive: ${d.title}` : undefined, description: d?.summary };
 }
 
 export default async function DeepDivePage({ params }: Props) {
   const { slug } = await params;
+  const { deepDives, modules } = await getCatalog();
   const d = deepDives.find((x) => x.slug === slug);
   if (!d) notFound();
   const lvl = getLevel(d.level);

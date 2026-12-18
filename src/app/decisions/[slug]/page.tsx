@@ -3,21 +3,24 @@ import { notFound } from "next/navigation";
 import { courseBody } from "@/lib/library";
 import { StoredMdx } from "@/lib/mdx-content";
 import { DetailShell } from "@/components/detail-shell";
-import { decisions } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const { decisions } = await getCatalog();
   return decisions.map((item) => ({ slug: item.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
+  const { decisions } = await getCatalog();
   return { title: decisions.find((item) => item.slug === slug)?.title };
 }
 
 export default async function DetailPage({ params }: Props) {
   const { slug } = await params;
+  const { decisions } = await getCatalog();
   const item = decisions.find((i) => i.slug === slug);
   if (!item) notFound();
   const body = await courseBody("decision", item.slug);

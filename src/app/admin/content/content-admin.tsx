@@ -52,10 +52,7 @@ async function send(url: string, method: string, body: unknown) {
 
 export default function ContentAdmin({ entries, summaries, filter, autoPublish, runs, daily }: Props) {
   const [creating, setCreating] = useState<ContentKind | null>(null);
-  const [newKind, setNewKind] = useState<ContentKind>(() => {
-    const k = getKind(filter.kind ?? "");
-    return k && !k.catalog ? k.id : "incident";
-  });
+  const [newKind, setNewKind] = useState<ContentKind>((getKind(filter.kind ?? "")?.id as ContentKind) ?? "incident");
   return (
     <div className="space-y-8">
       <KindTable summaries={summaries} />
@@ -92,13 +89,11 @@ export default function ContentAdmin({ entries, summaries, filter, autoPublish, 
           </form>
           <div className="flex items-end gap-2">
             <select aria-label="Type of new entry" value={newKind} onChange={(e) => setNewKind(e.target.value as ContentKind)} className={`${input} w-44`}>
-              {contentKinds
-                .filter((k) => !k.catalog)
-                .map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.label}
-                  </option>
-                ))}
+              {contentKinds.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.label}
+                </option>
+              ))}
             </select>
             <button type="button" className={`${primary} whitespace-nowrap`} onClick={() => setCreating(newKind)}>
               New entry
@@ -300,24 +295,24 @@ function Row({ entry }: { entry: ContentEntry }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {entry.status === "published" && (
-            <Link href={kind.path(entry.slug)} className={secondary} target="_blank">
+            <Link href={kind.path(entry.slug, entry.meta)} className={secondary} target="_blank">
               View
             </Link>
           )}
           <button type="button" className={secondary} onClick={() => setEditing((v) => !v)} disabled={busy}>
             {editing ? "Close" : "Edit"}
           </button>
-          {!kind.catalog && entry.status !== "published" && (
+          {entry.status !== "published" && (
             <button type="button" className={primary} onClick={() => status("published")} disabled={busy}>
               <Pending when={saving}>Publish</Pending>
             </button>
           )}
-          {!kind.catalog && entry.status === "published" && (
+          {entry.status === "published" && (
             <button type="button" className={secondary} onClick={() => status("draft")} disabled={busy}>
               Unpublish
             </button>
           )}
-          {!kind.catalog && entry.status !== "retired" && (
+          {entry.status !== "retired" && (
             <button type="button" className={secondary} onClick={() => status("retired")} disabled={busy}>
               Retire
             </button>
@@ -339,6 +334,8 @@ function toForm(kind: KindSpec, entry?: ContentEntry): FormState {
     if (f.type === "roles") fields[f.key] = Array.isArray(v) ? (v as string[]) : [];
     else if (f.type === "sources") fields[f.key] = formatSources((v as Source[]) ?? []);
     else if (f.type === "milestones") fields[f.key] = formatMilestones((v as { date: string; label: string }[]) ?? []);
+    else if (f.type === "tags") fields[f.key] = Array.isArray(v) ? v.join(", ") : "";
+    else if (f.type === "number") fields[f.key] = typeof v === "number" ? String(v) : "";
     else fields[f.key] = typeof v === "string" ? v : "";
   }
   return { slug: entry?.slug ?? "", title: entry?.title ?? "", summary: entry?.summary ?? "", body: entry?.body ?? "", fields };
@@ -396,14 +393,10 @@ function Editor({ kind, entry, onDone }: { kind: KindSpec; entry?: ContentEntry;
   return (
     <form onSubmit={(e) => save(e)} className="mt-4 space-y-3 rounded-xl border border-ink-100 bg-ink-50/40 p-4">
       <p className="text-sm font-semibold">{entry ? `Edit ${kind.label.toLowerCase()}` : `New ${kind.label.toLowerCase()}`}</p>
-      {kind.catalog ? (
-        <p className="text-xs text-ink-500">Only the body is edited here. The title, level and order are set in code (src/content/registry.ts). Saving updates the live page at once.</p>
-      ) : (
-        <label className="block text-xs font-semibold text-ink-500">
-          {kind.titleLabel}
-          <input className={`${input} mt-1`} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} />
-        </label>
-      )}
+      <label className="block text-xs font-semibold text-ink-500">
+        {kind.titleLabel}
+        <input className={`${input} mt-1`} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} />
+      </label>
       {!entry && (
         <label className="block text-xs font-semibold text-ink-500">
           Slug (optional, made from the title)
@@ -491,7 +484,14 @@ function Field({ spec, value, onChange }: { spec: FieldSpec; value: string | str
       ) : wide ? (
         <textarea className={`${input} mt-1 h-24`} value={v} onChange={(e) => onChange(e.target.value)} required={spec.required} maxLength={spec.max} />
       ) : (
-        <input type={spec.type === "date" ? "date" : "text"} className={`${input} mt-1`} value={v} onChange={(e) => onChange(e.target.value)} required={spec.required} maxLength={spec.max} />
+        <input
+          type={spec.type === "date" ? "date" : spec.type === "number" ? "number" : "text"}
+          className={`${input} mt-1`}
+          value={v}
+          onChange={(e) => onChange(e.target.value)}
+          required={spec.required}
+          {...(spec.type === "number" ? { min: spec.min, max: spec.max, step: 1 } : { maxLength: spec.max })}
+        />
       )}
       {hint}
     </label>

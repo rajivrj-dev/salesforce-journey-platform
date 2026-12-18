@@ -2,7 +2,8 @@
  * What's free, what's Pro, and what it costs. Client-safe: no keys, no database.
  * Change a price here; Razorpay plans for a new price are created automatically on first use.
  */
-import { deepDives, labs, levels, modules } from "@/content/registry";
+import { levels } from "@/content/registry";
+import type { Catalog } from "@/lib/catalog-data";
 import { parseActivity } from "@/lib/gamification";
 
 export type PlanId = "monthly" | "yearly";
@@ -36,19 +37,18 @@ const levelNumber = new Map(levels.map((l) => [l.slug, l.number]));
 /** True when a level (by slug) needs Pro. Unknown levels count as Pro, so new content is never free by accident. */
 export const isProLevel = (levelSlug: string | undefined) => (levelNumber.get(levelSlug ?? "") ?? Infinity) > FREE_LEVEL_MAX;
 
-const levelOfModule = new Map(modules.map((m) => [m.slug, m.level]));
-const levelOfDive = new Map(deepDives.map((d) => [d.slug, d.level]));
-const levelOfLab = new Map(labs.map((l) => [l.slug, l.level]));
+const levelIn = (list: { slug: string; level: string }[], slug: string) => list.find((x) => x.slug === slug)?.level;
 
 /**
  * The page paths only Pro members may open. Index pages (/path, /labs, /war-rooms, /exams) stay open
  * so free members can see what Pro unlocks; the content pages behind them are gated.
  */
-export function isProPath(pathname: string): boolean {
+export function isProPath(pathname: string, cat: Catalog): boolean {
   const [, a, b, c] = pathname.split("/");
   if (a === "path" && b && c) return isProLevel(b);
-  if (a === "deep-dive" && b) return levelOfDive.has(b) ? isProLevel(levelOfDive.get(b)) : false;
-  if (a === "labs" && b) return levelOfLab.has(b) ? isProLevel(levelOfLab.get(b)) : false;
+  // Unknown slugs fall through to the page's own not-found.
+  if (a === "deep-dive" && b) return cat.deepDives.some((d) => d.slug === b) ? isProLevel(levelIn(cat.deepDives, b)) : false;
+  if (a === "labs" && b) return cat.labs.some((l) => l.slug === b) ? isProLevel(levelIn(cat.labs, b)) : false;
   if (a === "war-rooms" && b) return true;
   // The Gauntlet overview and Hall of Fame stay open as a teaser; running a trial is Pro.
   if (a === "gauntlet" && b === "attempt") return true;
@@ -56,16 +56,16 @@ export function isProPath(pathname: string): boolean {
 }
 
 /** True when an activity id ("module:triggers", "exam:admin", ...) belongs to Pro content. */
-export function isProActivity(id: string): boolean {
+export function isProActivity(id: string, cat: Catalog): boolean {
   const p = parseActivity(id);
   if (!p) return false;
   switch (p.kind) {
     case "module":
-      return isProLevel(levelOfModule.get(p.slug));
+      return isProLevel(levelIn(cat.modules, p.slug));
     case "deep-dive":
-      return isProLevel(levelOfDive.get(p.slug));
+      return isProLevel(levelIn(cat.deepDives, p.slug));
     case "lab":
-      return isProLevel(levelOfLab.get(p.slug));
+      return isProLevel(levelIn(cat.labs, p.slug));
     case "exam":
       return isProLevel(p.slug);
     case "war-room":

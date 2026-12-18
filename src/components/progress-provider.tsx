@@ -12,6 +12,7 @@ import {
   type Badge,
 } from "@/lib/gamification";
 import { streakFrom, type Streak } from "@/lib/streak";
+import type { Catalog } from "@/lib/catalog-data";
 
 const NO_STREAK: Streak = { current: 0, best: 0, activeToday: false, week: Array(7).fill(false), frozenWeek: Array(7).fill(false) };
 
@@ -36,11 +37,11 @@ type Times = Record<string, string>;
  */
 const TIMES_KEY = "sfj-activity-v1";
 
-function readLocalTimes(): Times {
+function readLocalTimes(cat: Catalog): Times {
   try {
     const v = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}");
     if (!v || typeof v !== "object" || Array.isArray(v)) return {};
-    return Object.fromEntries(Object.entries(v).filter(([k, t]) => isKnownActivity(k) && typeof t === "string")) as Times;
+    return Object.fromEntries(Object.entries(v).filter(([k, t]) => isKnownActivity(k, cat) && typeof t === "string")) as Times;
   } catch {
     return {};
   }
@@ -59,7 +60,7 @@ function readLegacy(): string[] {
   }
 }
 
-function readGuest(): string[] {
+function readGuest(cat: Catalog): string[] {
   let ids: unknown[] = [];
   try {
     const v = JSON.parse(localStorage.getItem(GUEST_KEY) ?? "[]");
@@ -68,7 +69,7 @@ function readGuest(): string[] {
     /* ignore corrupt storage */
   }
   const legacy = readLegacy();
-  const merged = [...new Set([...ids, ...legacy])].filter((x): x is string => typeof x === "string" && isKnownActivity(x));
+  const merged = [...new Set([...ids, ...legacy])].filter((x): x is string => typeof x === "string" && isKnownActivity(x, cat));
   if (legacy.length) {
     localStorage.setItem(GUEST_KEY, JSON.stringify(merged));
     localStorage.removeItem(LEGACY_KEY);
@@ -89,7 +90,7 @@ async function api(method: "GET" | "POST" | "DELETE", body?: unknown) {
   return (await res.json()) as Snapshot;
 }
 
-function useProgressState() {
+function useProgressState(cat: Catalog) {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [done, setDone] = useState<string[]>([]);
@@ -102,10 +103,10 @@ function useProgressState() {
   const applySnapshot = useCallback((snap: Snapshot) => {
     setDone(snap.done);
     // Times from this browser win: they are the real ones for merged guest progress.
-    setTimes({ ...snap.times, ...readLocalTimes() });
+    setTimes({ ...snap.times, ...readLocalTimes(cat) });
     setStanding({ position: snap.position, learners: snap.learners });
     setIce({ frozen: snap.frozen ?? [], freezes: snap.freezes ?? null });
-  }, []);
+  }, [cat]);
 
   useEffect(() => {
     fetch("/api/auth-config")
@@ -121,8 +122,8 @@ function useProgressState() {
     (async () => {
       if (!userId) {
         if (!cancelled) {
-          setDone(readGuest());
-          setTimes(readLocalTimes());
+          setDone(readGuest(cat));
+          setTimes(readLocalTimes(cat));
           setStanding(null);
           setIce({ frozen: [], freezes: null });
           setLoaded(true);
@@ -130,14 +131,14 @@ function useProgressState() {
         return;
       }
       try {
-        const guest = readGuest();
+        const guest = readGuest(cat);
         const snap = guest.length ? await api("POST", { ids: guest }) : await api("GET");
         if (guest.length) writeGuest([]);
         if (!cancelled) applySnapshot(snap);
       } catch {
         if (!cancelled) {
-          setDone(readGuest());
-          setTimes(readLocalTimes());
+          setDone(readGuest(cat));
+          setTimes(readLocalTimes(cat));
         }
       } finally {
         if (!cancelled) setLoaded(true);
@@ -146,7 +147,7 @@ function useProgressState() {
     return () => {
       cancelled = true;
     };
-  }, [userId, sessionPending, applySnapshot]);
+  }, [userId, sessionPending, applySnapshot, cat]);
 
   /** Re-read server progress, e.g. after an exam pass the server recorded. */
   const refresh = useCallback(async () => {
@@ -178,9 +179,9 @@ function useProgressState() {
     // kind is accepted for API compatibility; it is derived from the id.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     (id: ActivityId | string, _kind?: ActivityKind) => {
-      if (!isKnownActivity(id) || done.includes(id)) return;
+      if (!isKnownActivity(id, cat) || done.includes(id)) return;
       if (!userId) {
-        const next = { ...readLocalTimes(), [id]: new Date().toISOString() };
+        const next = { ...readLocalTimes(cat), [id]: new Date().toISOString() };
         writeLocalTimes(next);
         setTimes(next);
       } else {
@@ -188,13 +189,13 @@ function useProgressState() {
       }
       void apply([...done, id], () => api("POST", { ids: [id] }));
     },
-    [done, apply, userId],
+    [done, apply, userId, cat],
   );
 
   const markUndone = useCallback(
     (id: ActivityId | string) => {
       if (!done.includes(id)) return;
-      const local = readLocalTimes();
+      const local = readLocalTimes(cat);
       if (id in local) {
         delete local[id];
         writeLocalTimes(local);
@@ -208,14 +209,16 @@ function useProgressState() {
         () => api("DELETE", { id }),
       );
     },
-    [done, apply],
+    [done, apply, cat],
   );
 
   return useMemo(() => {
     const set = new Set(done);
     const xp = totalXp(set);
-    const badges = allBadges.map((b) => ({ ...b, value: b.progress(set) }));
+    const badges = allBadges.map((b) => ({ ...b, value: b.progress(set, cat) }));
     return {
+      /** The course catalog (lessons, deep dives, ...) as the server read it from the database. */
+      catalog: cat,
       loaded,
       signedIn: Boolean(userId),
       user: session?.user
@@ -239,15 +242,15 @@ function useProgressState() {
       markUndone,
       refresh,
     };
-  }, [done, times, ice, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
+  }, [cat, done, times, ice, loaded, userId, session, authConfig, standing, markDone, markUndone, refresh]);
 }
 
 export type Progress = ReturnType<typeof useProgressState>;
 
 const ProgressContext = createContext<Progress | null>(null);
 
-export function ProgressProvider({ children }: { children: ReactNode }) {
-  const value = useProgressState();
+export function ProgressProvider({ catalog, children }: { catalog: Catalog; children: ReactNode }) {
+  const value = useProgressState(catalog);
   return <ProgressContext value={value}>{children}</ProgressContext>;
 }
 

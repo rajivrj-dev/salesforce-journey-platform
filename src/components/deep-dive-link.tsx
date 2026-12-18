@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { deepDives } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
 
 /** A card-style button from a lesson to its in-depth page. Usage in MDX: <DeepDive slug="apex-oop-abstract-vs-interface" /> */
-export function DeepDive({ slug, label }: { slug: string; label?: string }) {
-  const d = deepDives.find((x) => x.slug === slug);
+export async function DeepDive({ slug, label }: { slug: string; label?: string }) {
+  const d = (await getCatalog()).deepDives.find((x) => x.slug === slug);
   if (!d) return null;
   return (
     <Link

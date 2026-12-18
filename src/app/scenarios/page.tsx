@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { scenarioSets, type Difficulty } from "@/content/registry";
+import { getCatalog } from "@/lib/catalog";
+import type { Difficulty } from "@/content/registry";
 
 export const metadata: Metadata = { title: "Scenario Questions" };
 
@@ -10,7 +11,8 @@ const order: { difficulty: Difficulty; blurb: string }[] = [
   { difficulty: "Expert", blurb: "You design solutions. Can you defend your choices to a CFO and a security auditor?" },
 ];
 
-export default function ListPage() {
+export default async function ListPage() {
+  const { scenarioSets } = await getCatalog();
   return (
     <div className="space-y-10">
       <header className="space-y-2">
