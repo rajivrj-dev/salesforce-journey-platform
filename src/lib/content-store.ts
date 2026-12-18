@@ -107,11 +107,27 @@ export async function publishedEntry(kind: ContentKind, slug: string): Promise<C
   return r ? toEntry(r) : null;
 }
 
-/** The seed, as cards: what list pages show if the database can't be reached. Never cached. */
-export const seedCards = (kind: ContentKind): ContentCard[] => seedEntries(kind).map(card);
+/*
+ * Seed fallbacks for when the database can't be reached. They are cached for a minute only and carry
+ * the same tags, so a page rendered from the seed is regenerated soon and still hears admin edits,
+ * instead of keeping the seed until the next deploy.
+ */
 
-/** The seed body of one entry: what a page shows if the database can't be reached. Never cached. */
-export const seedBody = (kind: ContentKind, slug: string): string | null => seedEntries(kind).find((e) => e.slug === slug)?.body ?? null;
+/** The seed, as cards: what list pages show if the database can't be reached. */
+export async function seedCards(kind: ContentKind): Promise<ContentCard[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG, kindTag(kind));
+  return seedEntries(kind).map(card);
+}
+
+/** The seed body of one entry: what a page shows if the database can't be reached. */
+export async function seedBody(kind: ContentKind, slug: string): Promise<string | null> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG, kindTag(kind));
+  return seedEntries(kind).find((e) => e.slug === slug)?.body ?? null;
+}
 
 /** Marks every cached library read stale, so the next visit reads the database. */
 export function contentChanged(kind?: ContentKind) {
