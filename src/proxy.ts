@@ -27,6 +27,41 @@ function toLanding(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
+/** The two prerendered versions of "/": the landing page and the learner's home. */
+const HOME_VERSIONS = new Set(["/welcome", "/home"]);
+
+/**
+ * The pages behind "/" are static, but which one a visitor gets depends on their cookie, so "/" itself
+ * must never sit in a shared cache (Vercel caches by the rewritten path, a plain CDN would not).
+ */
+function rewriteTo(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  const res = NextResponse.rewrite(url);
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
+}
+
+/**
+ * "/" serves one of two prerendered pages, chosen here, so its headline is in the very first HTML
+ * instead of waiting behind a loader for a per-request session check (that wait was the slow Largest
+ * Contentful Paint on phones). The URL stays "/". If the session check fails, "/" renders on demand
+ * (app/page.tsx), which works out the same thing itself.
+ */
+async function home(request: NextRequest) {
+  if (!getSessionCookie(request)) return rewriteTo(request, "/welcome");
+  let result;
+  try {
+    result = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
+  } catch (e) {
+    console.error("[proxy] session check failed", e);
+    return NextResponse.next();
+  }
+  const res = rewriteTo(request, result.response ? "/home" : "/welcome");
+  for (const cookie of result.headers.getSetCookie()) res.headers.append("set-cookie", cookie);
+  return res;
+}
+
 /**
  * Sends signed-out visitors to the landing page, remembering where they were going.
  * The session is verified, not just present: a made-up cookie no longer opens member pages.
@@ -37,7 +72,14 @@ function toLanding(request: NextRequest) {
  */
 export async function proxy(request: NextRequest) {
   if (!isAuthConfigured()) return NextResponse.next();
-  if (isPublic(request.nextUrl.pathname)) return NextResponse.next();
+  if (request.nextUrl.pathname === "/") return home(request);
+  // Internal names for the two prerendered versions of "/".
+  // Only page loads redirect: the router may still fetch their data by these names (it learns them from the rewrite).
+  // Anything else goes through the usual gate below: /welcome is public, /home needs a session.
+  if (HOME_VERSIONS.has(request.nextUrl.pathname) && request.headers.get("sec-fetch-dest") === "document") {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+  if (isPublic(request.nextUrl.pathname) || request.nextUrl.pathname === "/welcome") return NextResponse.next();
   // Fast path: no session cookie at all.
   if (!getSessionCookie(request)) return toLanding(request);
 

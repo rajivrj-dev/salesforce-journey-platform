@@ -1,8 +1,10 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { deepDives, levels, modules, warRooms, decisions, scenarioSets } from "@/content/registry";
 import { listErrors } from "@/lib/library";
 import { BadgeMedallion } from "@/components/badge-medallion";
 import { FadeIn } from "@/components/fade-in";
+import { Spinner } from "@/components/spinner";
 import { levelBadges, ranks } from "@/lib/gamification";
 import { examRules } from "@/lib/exam-rules";
 import { examPoolSize } from "@/lib/exam-bank";
@@ -38,19 +40,43 @@ function Lock({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-/** What signed-out visitors see: just enough to make them curious, plus the sign-up form. */
-export async function Landing() {
+const statLabels = ["modules", "deep dives", "exam questions", "real incidents and challenges"];
+
+/** The numbers strip. Its cells keep the same size while loading, so nothing moves when they arrive. */
+function StatsStrip({ values }: { values?: number[] }) {
+  return (
+    <section className="grid grid-cols-2 gap-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-sm sm:grid-cols-4">
+      {statLabels.map((label, i) => (
+        <div key={label} className="text-center">
+          <p className="grid h-10 place-items-center font-display text-4xl font-semibold text-brand-700">
+            {values ? values[i] : <Spinner className="text-2xl text-brand-500" />}
+          </p>
+          <p className="mt-1 text-sm text-ink-500">{label}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/**
+ * The counts need the database, which can take a second or two on a cold start. They stream in
+ * on their own, so the hero and the sign-up form never wait for them (the hero is the page's LCP).
+ */
+async function LandingStats() {
+  await connection(); // live counts, read per request
   const errors = await listErrors();
   // A database problem must never break the sign-up page: fall back to "many" exam questions.
   const sizes = await Promise.all(Object.keys(examRules).map(examPoolSize)).catch(() => null);
   const examQuestions = sizes ? sizes.reduce((n, s) => n + s, 0) : 70;
-  const stats = [
-    { n: modules.length, label: "modules" },
-    { n: deepDives.length, label: "deep dives" },
-    { n: examQuestions, label: "exam questions" },
-    { n: errors.length + warRooms.length + decisions.length + scenarioSets.length, label: "real incidents and challenges" },
-  ];
+  return (
+    <StatsStrip
+      values={[modules.length, deepDives.length, examQuestions, errors.length + warRooms.length + decisions.length + scenarioSets.length]}
+    />
+  );
+}
 
+/** What signed-out visitors see: just enough to make them curious, plus the sign-up form. */
+export function Landing() {
   return (
     <div className="space-y-20">
       {/* Hero + sign-in */}
@@ -92,14 +118,9 @@ export async function Landing() {
 
       {/* Stats */}
       <FadeIn>
-        <section className="grid grid-cols-2 gap-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-sm sm:grid-cols-4">
-          {stats.map((s) => (
-            <div key={s.label} className="text-center">
-              <p className="font-display text-4xl font-semibold text-brand-700">{s.n}</p>
-              <p className="mt-1 text-sm text-ink-500">{s.label}</p>
-            </div>
-          ))}
-        </section>
+        <Suspense fallback={<StatsStrip />}>
+          <LandingStats />
+        </Suspense>
       </FadeIn>
 
       {/* Sample question */}
