@@ -30,10 +30,16 @@ function toLanding(request: NextRequest) {
 /** The two prerendered versions of "/": the landing page and the learner's home. */
 const HOME_VERSIONS = new Set(["/welcome", "/home"]);
 
+/**
+ * The pages behind "/" are static, but which one a visitor gets depends on their cookie, so "/" itself
+ * must never sit in a shared cache (Vercel caches by the rewritten path, a plain CDN would not).
+ */
 function rewriteTo(request: NextRequest, pathname: string) {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
-  return NextResponse.rewrite(url);
+  const res = NextResponse.rewrite(url);
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
 }
 
 /**
@@ -68,7 +74,11 @@ export async function proxy(request: NextRequest) {
   if (!isAuthConfigured()) return NextResponse.next();
   if (request.nextUrl.pathname === "/") return home(request);
   // Internal names for the two prerendered versions of "/".
-  if (HOME_VERSIONS.has(request.nextUrl.pathname)) return NextResponse.redirect(new URL("/", request.url));
+  // Only page loads redirect: the router may still fetch their data by these names (it learns them from the rewrite).
+  if (HOME_VERSIONS.has(request.nextUrl.pathname)) {
+    const pageLoad = request.headers.get("sec-fetch-dest") === "document";
+    return pageLoad ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();
+  }
   if (isPublic(request.nextUrl.pathname)) return NextResponse.next();
   // Fast path: no session cookie at all.
   if (!getSessionCookie(request)) return toLanding(request);
